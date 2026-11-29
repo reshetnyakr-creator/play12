@@ -1,0 +1,243 @@
+{
+  "time": {
+    "assigned": 541,
+    "total": 541,
+    "hands": {
+      "L": {
+        "status": "exact",
+        "visited": 69234,
+        "cost": [
+          7,
+          0,
+          0,
+          2,
+          168,
+          50,
+          63962,
+          157989
+        ]
+      },
+      "R": {
+        "status": "exact",
+        "visited": 36960,
+        "cost": [
+          0,
+          0,
+          0,
+          18,
+          68,
+          0,
+          27834,
+          68240
+        ]
+      }
+    },
+    "failures": [],
+    "repeats": 7,
+    "releases": 9,
+    "special": [
+      [
+        5,
+        2,
+        1
+      ]
+    ],
+    "expected": {
+      "P1.m37.e7": 5,
+      "P1.m37.e8": 2,
+      "P1.m37.e3": 1,
+      "P1.m37.e4": 2,
+      "P1.m37.e5": 3,
+      "P1.m37.e6": 4,
+      "P1.m45.e10": 5,
+      "P1.m45.e2": 2,
+      "P1.m45.e3": 1
+    },
+    "ms": {
+      "import": 146.23100700000003,
+      "contacts": 512.244396,
+      "search": 10867.901890000001,
+      "verify": 82.43080199999986
+    }
+  },
+  "no-surprises": {
+    "assigned": 1101,
+    "total": 1101,
+    "hands": {
+      "L": {
+        "status": "exact",
+        "visited": 35360,
+        "cost": [
+          41,
+          0,
+          0,
+          43,
+          319,
+          328,
+          55834,
+          183445
+        ]
+      },
+      "R": {
+        "status": "exact",
+        "visited": 63355,
+        "cost": [
+          0,
+          0,
+          0,
+          0,
+          121,
+          2,
+          63909,
+          139786
+        ]
+      }
+    },
+    "failures": [],
+    "repeats": 41,
+    "releases": 0,
+    "special": [],
+    "expected": {},
+    "ms": {
+      "import": 191.49647599999844,
+      "contacts": 697.8107930000006,
+      "search": 2839.434851,
+      "verify": 339.56971599999997
+    }
+  },
+  "clocks": {
+    "assigned": 195,
+    "total": 195,
+    "hands": {
+      "L": {
+        "status": "exact",
+        "visited": 39055,
+        "cost": [
+          0,
+          0,
+          0,
+          1,
+          10,
+          2,
+          1915,
+          6476
+        ]
+      },
+      "R": {
+        "status": "exact",
+        "visited": 21650,
+        "cost": [
+          0,
+          0,
+          0,
+          2,
+          22,
+          0,
+          13285,
+          26594
+        ]
+      }
+    },
+    "failures": [],
+    "repeats": 0,
+    "releases": 0,
+    "special": [],
+    "expected": {},
+    "ms": {
+      "import": 74.76575500000035,
+      "contacts": 205.18398499999967,
+      "search": 346.5578949999999,
+      "verify": 3.4495869999991555
+    }
+  },
+  "interstellar": {
+    "assigned": 5249,
+    "total": 5249,
+    "hands": {
+      "L": {
+        "status": "exact",
+        "visited": 359955,
+        "cost": [
+          0,
+          0,
+          0,
+          0,
+          258,
+          12,
+          296724,
+          734648
+        ]
+      },
+      "R": {
+        "status": "exact",
+        "visited": 339635,
+        "cost": [
+          0,
+          0,
+          0,
+          54,
+          449,
+          77,
+          332614,
+          800736
+        ]
+      }
+    },
+    "failures": [],
+    "repeats": 0,
+    "releases": 0,
+    "special": [],
+    "expected": {},
+    "ms": {
+      "import": 1028.006451000001,
+      "contacts": 4213.222578000001,
+      "search": 4113.377513999996,
+      "verify": 122.60286000000269
+    }
+  },
+  "saints": {
+    "assigned": 60,
+    "total": 60,
+    "hands": {
+      "L": {
+        "status": "exact",
+        "visited": 725,
+        "cost": [
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          1300,
+          2600
+        ]
+      },
+      "R": {
+        "status": "exact",
+        "visited": 3245,
+        "cost": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "failures": [],
+    "repeats": 0,
+    "releases": 0,
+    "special": [],
+    "expected": {},
+    "ms": {
+      "import": 59.07880899999873,
+      "contacts": 87.69012999999904,
+      "search": 29.573026000001846,
+      "verify": 1.5694899999980407
+    }
+  }
+}

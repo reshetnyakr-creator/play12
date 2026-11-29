@@ -1,0 +1,121 @@
+{
+  "time": {
+    "assigned": 541,
+    "E03": 9,
+    "E07": 7,
+    "hands": {
+      "L": {
+        "layers": 273,
+        "beforeTransfers": 126,
+        "afterTransfers": 99,
+        "withoutPreviousWitness": 114
+      },
+      "R": {
+        "layers": 120,
+        "beforeTransfers": 79,
+        "afterTransfers": 67,
+        "withoutPreviousWitness": 67
+      }
+    }
+  },
+  "no-surprises": {
+    "assigned": 1101,
+    "E03": 0,
+    "E07": 41,
+    "hands": {
+      "L": {
+        "layers": 337,
+        "beforeTransfers": 67,
+        "afterTransfers": 61,
+        "withoutPreviousWitness": 154
+      },
+      "R": {
+        "layers": 557,
+        "beforeTransfers": 226,
+        "afterTransfers": 118,
+        "withoutPreviousWitness": 118
+      }
+    }
+  },
+  "clocks": {
+    "assigned": 195,
+    "E03": 0,
+    "E07": 0,
+    "hands": {
+      "L": {
+        "layers": 19,
+        "beforeTransfers": 10,
+        "afterTransfers": 6,
+        "withoutPreviousWitness": 6
+      },
+      "R": {
+        "layers": 145,
+        "beforeTransfers": 30,
+        "afterTransfers": 22,
+        "withoutPreviousWitness": 22
+      }
+    }
+  },
+  "interstellar": {
+    "assigned": 5249,
+    "E03": 0,
+    "E07": 0,
+    "hands": {
+      "L": {
+        "layers": 1936,
+        "beforeTransfers": 393,
+        "afterTransfers": 246,
+        "withoutPreviousWitness": 246
+      },
+      "R": {
+        "layers": 1959,
+        "beforeTransfers": 693,
+        "afterTransfers": 356,
+        "withoutPreviousWitness": 371,
+        "sample": {
+          "old": {
+            "transfer": true,
+            "previousPositionWitness": null,
+            "newPositionWitness": [
+              70,
+              77,
+              80,
+              82,
+              82
+            ]
+          },
+          "new": {
+            "transfer": true,
+            "previousPositionWitness": null,
+            "newPositionWitness": [
+              74,
+              82,
+              82,
+              82,
+              82
+            ]
+          }
+        }
+      }
+    }
+  },
+  "saints": {
+    "assigned": 60,
+    "E03": 0,
+    "E07": 0,
+    "hands": {
+      "L": {
+        "layers": 18,
+        "beforeTransfers": 3,
+        "afterTransfers": 2,
+        "withoutPreviousWitness": 2
+      },
+      "R": {
+        "layers": 36,
+        "beforeTransfers": 0,
+        "afterTransfers": 0,
+        "withoutPreviousWitness": 0
+      }
+    }
+  }
+}
