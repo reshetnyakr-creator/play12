@@ -59,7 +59,7 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
     return;
   }
   board.style.height='';
-  rightSlot.style.removeProperty('--main-practice-scale');
+  rightSlot.style.setProperty('--main-practice-scale','');
 
   if(!wide){left.style.paddingBottom='';leftSlot.style.left='';rightSlot.style.right='';right.style.paddingBottom='';if(skillCard){skillCard.style.height='';skillCard.style.width='';skillCard.style.marginLeft='';}
     for(const card of [left.querySelector('.main-profile'),left.querySelector('.main-library-card')])if(card)card.style.width='';rightControls.children[0].style.width='';return;}
@@ -95,7 +95,7 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
   const library=left.querySelector('.main-library-card');
   if(!library||library.classList.contains('tutorial-progress-card'))return;
   if(root.classList.contains('is-proportional')){
-    root.style.removeProperty('--training-library-height');
+    root.style.setProperty('--training-library-height','');
     return;
   }
   const bottom=doc.getElementById('playline').getBoundingClientRect().bottom;
