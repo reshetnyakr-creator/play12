@@ -1,6 +1,6 @@
 'use strict';
 const E=require('../../../editor/core');
-const {commonPosition}=require('./position-model.cjs');
+const {commonPosition,continuePosition}=require('./position-model.cjs');
 const {Q}=E;
 const cmp=(a,b)=>new Q(a).cmp(b);
 const fingers=[1,2,3,4,5];
@@ -73,7 +73,7 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
     sequence.push(...edges);
     const next=new Map();
     const poses=new Map();
-    const continuations=new Map();
+    const beginsGroup=!held.length||held.every(c=>cmp(c.end,layer[0].start)<0);
     for(const state of states.values()){
       const map=Object.fromEntries(continuing.map(c=>[c.id,state.fingers[c.id]]));
       const context=continuing.slice();
@@ -96,20 +96,15 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
           if(!poses.has(key))poses.set(key,commonPosition(context,map,profile));
           // Compare common comfort before residual geometric cost. A failure
           // of this comfort model does not invalidate an authorized wide form.
-          let lostComfort=0;
-          if(compact.length&&movement.every(m=>!m.reversed)){
-            const prior=previous[0];
-            const pathKey=state.fingers[prior.id]+':'+key;
-            if(!continuations.has(pathKey)){
-              continuations.set(pathKey,commonPosition([prior,...context],{...state.fingers,...map},profile));
-            }
-            lostComfort=Number(!continuations.get(pathKey));
-          }
-          const comfortPenalty=Number(!poses.get(key))+lostComfort;
+          const current=context.map(c=>({id:c.id,key:c.key,hand:c.hand,finger:map[c.id]}));
+          const advance=continuePosition(beginsGroup?[]:state.bindings??[],current,profile);
+          const comfortPenalty=Number(!poses.get(key))+Number(advance.transfer);
+          const stateKey=key+':'+advance.bindings.map(c=>c.finger+'='+c.key).join(',');
           const local=[repeated.length,reversal,nonadjacent,shortOnBlack,expansions+comfortPenalty,excess,shift,
             shape+shift*profile.weights.positionShift+repeated.length*profile.weights.sameFingerMove];
           const cost=state.cost.map((v,i)=>v+local[i]);
-          if(!next.has(key)||compareCost(cost,next.get(key).cost)<0)next.set(key,{
+          if(!next.has(stateKey)||compareCost(cost,next.get(stateKey).cost)<0)next.set(stateKey,{
+            bindings:advance.bindings,
             cost,fingers:{...map},path:{prev:state.path,assigned:Object.fromEntries(layer.map(c=>[c.id,map[c.id]]))}
           });
           return;

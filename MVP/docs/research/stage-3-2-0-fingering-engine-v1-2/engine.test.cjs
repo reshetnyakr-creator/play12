@@ -271,3 +271,22 @@ test('Execution grouping preserves held voices and tags an explicit arpeggio',()
   assert.deepEqual(group.voiceHolds.map(h=>h.notes),[['n0'],['n0']]);
   assert.deepEqual(group.arpeggios.map(a=>a.labels),[['a'],['a']]);
 });
+
+test('A11/A12 cumulative position detects a transfer invisible to adjacent poses',()=>{
+  const {continuePosition}=require('./position-model.cjs');
+  for(const hand of ['R','L']){
+    const sign=hand==='R'?1:-1;
+    const attacks=[1,2,1].map((finger,i)=>({id:'s'+i,finger,key:60+sign*[0,2,1][i],hand}));
+    let history=[];
+    for(const attack of attacks.slice(0,2)){
+      const next=continuePosition(history,[attack],profile);
+      assert.equal(next.transfer,false);
+      history=next.bindings;
+    }
+    assert.equal(continuePosition([attacks[1]],[attacks[2]],profile).transfer,false);
+    assert.equal(continuePosition(history,[attacks[2]],profile).transfer,true);
+    const turn={...attacks[2],key:60};
+    assert.equal(continuePosition(history,[turn],profile).transfer,false);
+    assert.equal(continuePosition([], [attacks[2]],profile).transfer,false);
+  }
+});

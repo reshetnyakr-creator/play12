@@ -30,4 +30,13 @@ function commonPosition(contacts, fingering, profile){
     basis:'directed_comfort_span',physical:'unknown'};
 }
 
-module.exports={commonPosition};
+function continuePosition(previous,current,profile){
+  const unique=new Map([...previous,...current].map(c=>[c.finger+':'+c.key,c]));
+  const combined=[...unique.values()].sort((a,b)=>a.finger-b.finger||a.key-b.key);
+  const witness=contacts=>commonPosition(contacts,Object.fromEntries(contacts.map(c=>[c.id,c.finger])),profile);
+  if(witness(combined))return {bindings:combined,transfer:false};
+  return {bindings:witness(current)?current.slice().sort((a,b)=>a.finger-b.finger):[],
+    transfer:previous.length>0};
+}
+
+module.exports={commonPosition,continuePosition};
