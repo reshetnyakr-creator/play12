@@ -543,17 +543,17 @@
       const progressRailWidth = this.stage.classList?.contains?.('has-round-progress') ? 32 : 0;
       const navigatorCount = Number(Boolean(this.roundNavigator)) + Number(Boolean(this.tempoNavigator));
       const scoreAndProgress = scoreWidth + progressRailWidth;
-      const housingWidth = (this.playline.querySelector?.("#playback-grid")?.offsetHeight || 30) + 10;
+      const blockSlotWidth = (this.playline.querySelector?.("#playback-grid")?.offsetHeight || 30) + 8;
       // Keep controls at the previous rendered size while the notation uses the width recovered from both rails.
-      const controlScale = proportional ? scoreAndProgress / (scoreAndProgress + navigatorCount * (67 - housingWidth)) : 1;
-      const navigatorWidth = proportional ? housingWidth * controlScale : compactNavigator ? 30 : 44;
+      const controlScale = proportional ? scoreAndProgress / (scoreAndProgress + navigatorCount * (67 - blockSlotWidth)) : 1;
+      const navigatorWidth = proportional ? blockSlotWidth * controlScale : compactNavigator ? 30 : 44;
       if (compactPlayer) {
         const unifiedBoardWidth = scoreWidth + progressRailWidth + shellPadding * 2 + (this.roundNavigator ? navigatorWidth : 0) + (this.tempoNavigator ? navigatorWidth : 0);
         this.stage.style.width = `${unifiedBoardWidth}px`;
         if(localWorkspace)this.stage.parentElement.style.width=`${unifiedBoardWidth}px`;
         this.stage.dataset.playerShellPadding = String(shellPadding);
         if (proportional) {
-          this.stage.style.setProperty("--main-slider-width", `${navigatorWidth}px`);
+          this.stage.style.setProperty("--main-navigator-width", `${navigatorWidth}px`);
           this.stage.style.setProperty("--main-control-scale", String(controlScale));
           this.playline.style.setProperty("--main-control-scale", String(controlScale));
         }

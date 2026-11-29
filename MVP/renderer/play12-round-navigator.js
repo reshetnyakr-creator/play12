@@ -41,65 +41,17 @@
     stage.append(root);
     stage.classList.add(tempo?'has-tempo-navigator':'has-round-navigator');
 
-    const reference=tempo?doc.createElement('span'):null;
+    const reference=tempo&&!global.__PLAY12_MAIN__?doc.createElement('span'):null;
     if(reference){
       reference.className='tempo-author-reference';
       reference.setAttribute('aria-hidden','true');
       root.append(reference);
-    }
-    const scale = global.__PLAY12_MAIN__ ? doc.createElement('div') : null;
-    let sourceMark, loopMark;
-    const fraction = i => (last ? clamp(i / last, 0, 1) : 0) * 100;
-    if (scale) {
-      scale.className = 'main-slider-scale ' + (tempo ? 'main-slider-tempo' : 'main-slider-round');
-      scale.setAttribute('aria-hidden','true');
-      const major = new Set(tempo ? [20,60,90,120,150,180,210,240] :
-        [0,.25,.5,.75,1].map(part => Math.round(1 + last * part)));
-      const minor = tempo
-        ? Array.from({length:(bpmMax-bpmMin)/10+1}, (_,i) => bpmMin+i*10)
-        : Array.from({length:Math.min(14,last)+1}, (_,i) => 1+Math.round(i*last/(Math.min(14,last)||1)));
-      for (const value of new Set([...major,...minor])) {
-        const tick = doc.createElement('span');
-        tick.className = major.has(value) ? 'main-slider-tick' : 'main-slider-division';
-        tick.style.bottom = fraction(value-(tempo?bpmMin:1))+'%';
-        if (major.has(value)) {
-          tick.textContent = value;
-          if (tick.textContent.length > 3) tick.style.fontSize = `${43 / tick.textContent.length}px`;
-        }
-        scale.append(tick);
-      }
-      const marker = doc.createElement('span');
-      marker.className = tempo ? 'main-slider-origin' : 'main-slider-loop';
-      marker.hidden = true;
-      scale.append(marker);
-      if (tempo) sourceMark = marker;
-      else loopMark = marker;
-      stage.append(scale);
-      if (!tempo) global.addEventListener('play12:round-control',syncLoop);
-    }
-    function syncLoop() {
-      if (!loopMark || tempo) return;
-      loopMark.hidden = !playback.loopInput?.checked;
-      if (loopMark.hidden) return;
-      loopMark.style.bottom = fraction(Number(playback.loopStartInput.value))+'%';
-      loopMark.style.top = (100-fraction(Number(playback.loopEndInput.value)))+'%';
     }
     let index=-1,travel=0,gesture=null,frame=0,blocked=false,author=null,original=false,label=null,positionForOutline=null;
     const offset=i=>last?travel*i/last:0;
     function placeReference(){
       if(!reference||author===null)return;
       const anchor=indexAt(rounds,Math.round(author));
-      if(sourceMark){
-        sourceMark.hidden=false;
-        const scoreTempo = playback.controller.clock.originalBpm / (playback.controller.tempoDisplayUnit ?? 1);
-        sourceMark.style.bottom=fraction(scoreTempo-bpmMin)+'%';
-        sourceMark.textContent=String(scoreTempo);
-        const digits = sourceMark.textContent.length;
-        if (digits > 3) sourceMark.style.fontSize = `${Math.min(11, 38/digits)}px`;
-        sourceMark.title=String(scoreTempo);
-        sourceMark.dataset.outside = scoreTempo < bpmMin ? 'below' : scoreTempo > bpmMax ? 'above' : '';
-        number.dataset.matchesScoreTempo=String(Math.abs(positionForOutline-scoreTempo)<1e-7);
-      }
       reference.textContent=String(author);
       reference.style.setProperty('--tempo-reference-offset',`${offset(index)-offset(anchor)}px`);
       reference.hidden=original && index===anchor;
@@ -107,13 +59,19 @@
       number.dataset.authorTempo=String(original);
     }
     function update(position,source=author,atSource=original){
-      syncLoop();
       const rounded=tempo?clamp(Math.round(position),bpmMin,bpmMax):position;
       const current=indexAt(rounds,rounded);
       const nextLabel=tempo?String(rounded):String(current+1);
       const exactPositionChanged = tempo && positionForOutline !== position;
       if(index===current&&author===source&&original===atSource&&label===nextLabel&&!exactPositionChanged)return;
-      if (tempo) positionForOutline=position;
+      if (tempo) {
+        positionForOutline=position;
+        if (global.__PLAY12_MAIN__) {
+          const controller = playback.controller;
+          const scoreTempo = controller.clock.originalBpm / (controller.tempoDisplayUnit ?? 1);
+          number.dataset.matchesScoreTempo = String(Math.abs(position - scoreTempo) < 1e-7);
+        }
+      }
       author=source;original=atSource;label=nextLabel;
       index=current;
       number.textContent=label;
@@ -138,12 +96,6 @@
       root.style.bottom=bottom+'px';
       travel=Math.max(0,area-root.offsetHeight-8);
       root.dataset.travel=String(travel*scaleY);
-      if(scale){
-        const inset = root.offsetHeight/2;
-        scale.style.bottom = (bottom+inset)+'px';
-        scale.style.height = travel+'px';
-        scale.style.setProperty('--main-slider-end-space', (inset + 4) + 'px');
-      }
       const current=index;
       index=-1;
       update(tempo&&positionForOutline!==null?positionForOutline:rounds[Math.max(0,current)].start);
