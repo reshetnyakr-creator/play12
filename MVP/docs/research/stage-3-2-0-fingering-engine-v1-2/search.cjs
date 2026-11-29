@@ -9,6 +9,10 @@ function compareCost(a,b){
   const i=a.findIndex((value,index)=>value!==b[index]);
   return i<0?0:a[i]-b[i];
 }
+function pathRank(cost){
+  return [cost[0],cost[1],cost[8],...cost.slice(2,8)];
+}
+function comparePaths(a,b){return compareCost(pathRank(a),pathRank(b));}
 function positionChange(a,b,f,g){
   // Model a narrow position only on stepwise monophonic transitions.
   // No inference about an individual player's actual wrist is made.
@@ -60,9 +64,9 @@ function position(layer,map,p){
   return layer.reduce((sum,c)=>sum+E.keyX(c.key,p)-(c.hand==='R'?1:-1)*(map[c.id]-1)*100,0)/layer.length;
 }
 
-function solveHand(contacts,before,profile,{constraints,events={},locks={},excluded=new Set(),budget=3000000,avoid=null,hardPosition=false,hardDifferent=false,force={}}){
+function solveHand(contacts,before,profile,{constraints,events={},locks={},excluded=new Set(),budget=3000000,avoid=null,hardPosition=false,hardDifferent=false,hardRetention=false,force={}}){
   const layers=groupLayers(contacts);
-  let previous=[], held=[], states=new Map([['',{cost:[0,0,0,0,0,0,0,0],fingers:{},path:null}]]);
+  let previous=[], held=[], states=new Map([['',{cost:[0,0,0,0,0,0,0,0,0],fingers:{},path:null}]]);
   const sequence=[];
   let visited=0;
   const pinned=c=>c.ids.some(id=>locks[id]!=null);
@@ -98,12 +102,13 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
           // of this comfort model does not invalidate an authorized wide form.
           const current=context.map(c=>({id:c.id,key:c.key,hand:c.hand,finger:map[c.id]}));
           const advance=continuePosition(beginsGroup?[]:state.bindings??[],current,profile);
-          const comfortPenalty=Number(!poses.get(key))+Number(advance.transfer);
+          if(hardRetention&&advance.transfer)return;
+          const comfortPenalty=Number(!poses.get(key));
           const stateKey=key+':'+advance.bindings.map(c=>c.finger+'='+c.key).join(',');
           const local=[repeated.length,reversal,nonadjacent,shortOnBlack,expansions+comfortPenalty,excess,shift,
-            shape+shift*profile.weights.positionShift+repeated.length*profile.weights.sameFingerMove];
+            shape+shift*profile.weights.positionShift+repeated.length*profile.weights.sameFingerMove,Number(advance.transfer)];
           const cost=state.cost.map((v,i)=>v+local[i]);
-          if(!next.has(stateKey)||compareCost(cost,next.get(stateKey).cost)<0)next.set(stateKey,{
+          if(!next.has(stateKey)||comparePaths(cost,next.get(stateKey).cost)<0)next.set(stateKey,{
             bindings:advance.bindings,
             cost,fingers:{...map},path:{prev:state.path,assigned:Object.fromEntries(layer.map(c=>[c.id,map[c.id]]))}
           });
@@ -141,11 +146,11 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
       contacts:[...continuing,...layer].map(c=>({id:c.id,key:c.key,start:c.start,end:c.end}))};
     states=next; previous=layer; held=[...continuing,...layer];
   }
-  const best=[...states.values()].reduce((a,b)=>compareCost(a.cost,b.cost)<=0?a:b);
+  const best=[...states.values()].reduce((a,b)=>comparePaths(a.cost,b.cost)<=0?a:b);
   const path=[];for(let node=best.path;node;node=node.prev)path.push(node.assigned);
   const map=Object.assign({},...path.reverse());
   return {status:'exact',map,cost:best.cost,visited,sequence};
 }
 
 
-module.exports={solveHand,simultaneousPair,groupLayers,transitions,compareCost,position,positionChange};
+module.exports={solveHand,simultaneousPair,groupLayers,transitions,compareCost,pathRank,position,positionChange};

@@ -23,23 +23,33 @@ test('Independent witness checks span through an unplayed finger',()=>{
   assert.equal(orderedPose(keys,'R',{...comfortSpan,'2-3':2,'3-4':2}),null);
 });
 
-test('Known L2 defect: executable complete competing paths on MIDI 60–62–61',()=>{
-  // The core produces the path under test, never the expected witness.
+test('UAS-L2-001: a witnessed common position precedes adjacent fingers',()=>{
   const {run}=require('./engine.cjs');
   const profile=require('../../../editor/beginner.json');
-  const keys=[60,62,61];
-  const contacts=keys.map((key,i)=>({id:'n'+i,ids:['n'+i],key,hand:'R',start:String(i),end:String(i+1)}));
-  const events=Object.fromEntries(contacts.map(c=>[c.id,{...c,voice:'1'}]));
-  const oraclePath=[1,3,2];
-  const witness=fingers=>inspectLayers(keys.map((key,i)=>({active:[{key,finger:fingers[i]}]})),
-    'R',profile.comfortSpan);
-  assert.ok(witness(oraclePath).every(x=>x.previousPositionWitness&&!x.transfer));
-  assert.ok(oraclePath.slice(1).every((f,i)=>(f-oraclePath[i])*(keys[i+1]-keys[i])>0));
-  for(const scale of [0,-1e6,1e6]){
-    const weights=Object.fromEntries(Object.keys(profile.weights).map(k=>[k,scale]));
-    const result=run({score:{events},events,contacts,manual:{},chords:[],profile:{...profile,weights}});
-    const actual=contacts.map(c=>result.map[c.id]);
-    assert.ok(result.validation.ok);
-    assert.ok(witness(actual).some(x=>x.transfer),'known failure has disappeared: update the acceptance disposition');
+  for(const hand of ['R','L'])for(const line of [[0,2,1],[1,2,0]])for(const held of [false,true]){
+    const direction=hand==='R'?1:-1;
+    const keys=line.map(d=>60+direction*d);
+    if(held)keys.push(60+direction*4);
+    const contacts=keys.map((key,i)=>({id:'n'+i,ids:['n'+i],key,hand,
+      start:String(i===3?0:i),end:String(i===3?3:i+1)}));
+    const events=Object.fromEntries(contacts.map((c,i)=>[c.id,{...c,voice:i===3?'hold':'1'}]));
+    const layers=fingers=>keys.slice(0,3).map((key,i)=>({active:[
+      {key,finger:fingers[i]},...(held?[{key:keys[3],finger:fingers[3]}]:[])
+    ]}));
+    const witness=fingers=>inspectLayers(layers(fingers),hand,profile.comfortSpan);
+    const oraclePath=keys.slice(0,3).map(key=>[1,2,3][(key-60)*direction]);
+    if(held)oraclePath.push(4);
+    assert.ok(witness(oraclePath).every(x=>x.previousPositionWitness&&!x.transfer));
+    for(const scale of [0,-1e6,1e6]){
+      const weights=Object.fromEntries(Object.keys(profile.weights).map(k=>[k,scale]));
+      const result=run({score:{events},events,contacts,manual:{},chords:[],profile:{...profile,weights}});
+      const actual=contacts.map(c=>result.map[c.id]);
+      assert.ok(result.validation.ok);
+      assert.ok(actual.every(Number.isInteger));
+      assert.ok(witness(actual).every(x=>x.previousPositionWitness&&!x.transfer),
+        JSON.stringify({hand,line,held,scale,actual}));
+      assert.ok(actual.slice(1,3).every((f,i)=>(f-actual[i])*(keys[i+1]-keys[i])*direction>0));
+      if(hand==='R'&&!held&&line[0]===0)assert.deepEqual(actual,[1,3,2]);
+    }
   }
 });

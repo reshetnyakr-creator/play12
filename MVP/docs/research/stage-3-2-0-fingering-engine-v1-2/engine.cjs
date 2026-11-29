@@ -2,7 +2,7 @@
 const E=require('../../../editor/core');
 const {policy,findChords,middleFingers}=require('../stage-3-0-7-wide-chord-fingering/chord-experiment.cjs');
 const {specialPositions}=require('../stage-3-0-10-fingering-priority/positions.cjs');
-const {solveHand,compareCost,groupLayers,position}=require('./search.cjs');
+const {solveHand,compareCost,pathRank,groupLayers,position}=require('./search.cjs');
 const {verify}=require('./verify.cjs');
 const {certify}=require('./feasibility.cjs');
 const {commonPosition}=require('./position-model.cjs');
@@ -134,22 +134,26 @@ function evaluate(input,{budget=3_000_000,proveRepeats=true}={}){
     attempts[hand]={status:chosen.status,visited:chosen.visited+ (chosen===exact?0:exact.visited),cost:chosen.cost,blockedAt:chosen.blockedAt,contacts:chosen.contacts};
     if(chosen.status!=='exact')continue;
     // Compare complete continuations before accepting a trade-off in the joint filter.
-    if(exact.status==='infeasible'&&chosen.cost[0]&&chosen.cost[1]){
-      const positionPath=solveHand(local,input.map??{},configuration,{...config,hardPosition:true});
-      const differentPath=solveHand(local,input.map??{},configuration,{...config,hardDifferent:true});
-      if(positionPath.status==='exact'&&differentPath.status==='exact'){
+    if(chosen.cost[8]||(exact.status==='infeasible'&&chosen.cost[0]&&chosen.cost[1])){
+      const positionPath=solveHand(local,input.map??{},configuration,{...config,hardPosition:true,hardRetention:true});
+      const differentPath=chosen.cost[0]===0?chosen:
+        solveHand(local,input.map??{},configuration,{...config,hardDifferent:true});
+      attempts[hand].visited+=positionPath.visited+(differentPath===chosen?0:differentPath.visited);
+      if(positionPath.status==='exact'&&positionPath.cost[0]===0){
+        chosen=positionPath;
+      }else if(positionPath.status==='budget'||differentPath.status==='budget'){
+        attempts[hand].status='budget';
+        continue;
+      }else if(positionPath.status==='exact'&&differentPath.status==='exact'){
         witnesses[hand]={position:positionPath.map,different:differentPath.map};
         attempts[hand].status='joint_priority_conflict';
         continue;
+      }else if(positionPath.status==='exact'){
+        chosen=positionPath;
+      }else if(differentPath.status==='exact'){
+        chosen=differentPath;
       }
-      if(positionPath.status==='budget'||differentPath.status==='budget'){
-        attempts[hand].status='budget';
-        continue;
-      }
-      if(positionPath.status==='exact')chosen=positionPath;
-      if(differentPath.status==='exact')chosen=differentPath;
       attempts[hand].cost=chosen.cost;
-      attempts[hand].visited+=positionPath.visited+differentPath.visited;
     }
     const localExceptions=[];
     for(const [a,b] of chosen.sequence){
@@ -281,8 +285,9 @@ function run(input,options={}){
     if(Object.values(current.result.attempts).some(a=>a.status==='budget'))incomplete=true;
     if(Object.values(current.result.attempts).every(a=>a.status==='exact')&&current.result.validation.ok){
       const score=Object.values(current.result.attempts).reduce((sum,a)=>sum.map((n,i)=>n+a.cost[i]),
-        Array(8).fill(0));
-      const rank=[...score.slice(0,4),depth,...score.slice(4)];
+        Array(9).fill(0));
+      const ordered=pathRank(score);
+      const rank=[...ordered.slice(0,5),depth,...ordered.slice(5)];
       if(!best||compareCost(rank,best.rank)<0)best={...current,rank};
       continue;
     }
@@ -316,8 +321,8 @@ function run(input,options={}){
     const status=attempts.some(a=>a.status==='budget')?'budget':
       attempts.some(a=>a.status==='infeasible')?'infeasible':
       attempts.every(a=>a.status==='exact')&&trial.validation.ok?'exact':'unproven';
-    const rank=status==='exact'?attempts.reduce((sum,a)=>sum.map((n,i)=>n+a.cost[i]),[0,0,0,0]):null;
-    if(status==='budget'||status==='unproven'||rank&&compareCost(rank,best.rank.slice(0,4))<=0){
+    const rank=status==='exact'?attempts.reduce((sum,a)=>sum.map((n,i)=>n+pathRank(a.cost)[i]),[0,0,0,0,0]):null;
+    if(status==='budget'||status==='unproven'||rank&&compareCost(rank,best.rank.slice(0,5))<=0){
       literal.releaseSearch={status:'release_necessity_unproven',explored,release:release.id};
       return literal;
     }
