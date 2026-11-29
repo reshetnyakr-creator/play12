@@ -290,3 +290,17 @@ test('A11/A12 cumulative position detects a transfer invisible to adjacent poses
     assert.equal(continuePosition([], [attacks[2]],profile).transfer,false);
   }
 });
+
+test('R02 verifier rejects missing assignments and inconsistent assignment status',()=>{
+  const input=fixture([[60,0,1]]);
+  const result=run(input);
+  const mutate=change=>{
+    const copy={...result,assignments:structuredClone(result.assignments)};
+    change(copy.assignments);
+    return verify(input,copy).failures;
+  };
+  for(const value of [0,2.5,6])assert.ok(mutate(a=>{a.n0.finger=value;}).includes('R02:n0'));
+  assert.ok(mutate(a=>{delete a.n0;}).includes('R02_MISSING:n0'));
+  assert.ok(mutate(a=>{a.n0.finger=null;}).includes('R02_STATUS:n0'));
+  assert.ok(mutate(a=>{a.n0.status='unassigned';}).includes('R02_STATUS:n0'));
+});

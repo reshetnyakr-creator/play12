@@ -14,7 +14,11 @@ function verify(source,result,{budget}={}){
     if(finger!==result.assignments[id]?.finger)failures.push('R45:'+id);
   if(!isDeepStrictEqual(source.contacts,result.contacts))failures.push('CONTACT_PLAN_CHANGED');
   if(!isDeepStrictEqual(source.manual??{},result.manual))failures.push('R45_LOCKS_CHANGED');
+  for(const id of Object.keys(source.events))
+    if(!Object.hasOwn(result.assignments,id))failures.push('R02_MISSING:'+id);
   for(const [id,assignment] of Object.entries(result.assignments)){
+    const expectedStatus=source.manual?.[id]!=null?'manual':assignment.finger===null?'unassigned':'assigned';
+    if(assignment.status!==expectedStatus||assignment.finger===undefined)failures.push('R02_STATUS:'+id);
     if(!Object.hasOwn(source.events,id))failures.push('R01_UNKNOWN_EVENT:'+id);
     if(assignment.finger!=null&&(!Number.isInteger(assignment.finger)||assignment.finger<1||assignment.finger>5))
       failures.push('R02:'+id);

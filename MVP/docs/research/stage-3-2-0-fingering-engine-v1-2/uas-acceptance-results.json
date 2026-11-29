@@ -1,0 +1,1240 @@
+{
+  "baselineSHA": "b6e0e98e9d6f02485cbd8c745e07a0cb8f863c0d",
+  "baseline": {
+    "version": "1.0",
+    "defects": {},
+    "results": [
+      {
+        "id": "node-regression",
+        "rootCause": "NODE_TEST_FAILURE",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": [
+          "ℹ tests 457",
+          "ℹ pass 457",
+          "ℹ fail 0",
+          "ℹ skipped 0"
+        ]
+      },
+      {
+        "id": "independent-L2",
+        "rootCause": "L2_POSITION_PRIORITY",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": [
+          "ℹ tests 3",
+          "ℹ pass 3",
+          "ℹ fail 0",
+          "ℹ skipped 0"
+        ]
+      },
+      {
+        "id": "python-regression",
+        "rootCause": "PYTHON_TEST_FAILURE",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": [
+          "Ran 9 tests in 0.426s",
+          "OK"
+        ]
+      },
+      {
+        "id": "historical-scenarios",
+        "rootCause": "HISTORICAL_TEST_FAILURE",
+        "status": "PASS",
+        "exitCode": 0,
+        "data": {
+          "cases": 15
+        }
+      },
+      {
+        "id": "browser-import",
+        "status": "NOT_RUN",
+        "rootCause": "BROWSER_OR_SOURCE_UNAVAILABLE"
+      },
+      {
+        "id": "corpus-comparison",
+        "status": "BLOCKED",
+        "because": [
+          "browser-import"
+        ]
+      }
+    ],
+    "directCorpus": {
+      "time": {
+        "assigned": 541,
+        "total": 541,
+        "failures": [],
+        "releases": 9,
+        "repeats": 7
+      },
+      "no-surprises": {
+        "assigned": 1101,
+        "total": 1101,
+        "failures": [],
+        "releases": 0,
+        "repeats": 41
+      },
+      "clocks": {
+        "assigned": 195,
+        "total": 195,
+        "failures": [],
+        "releases": 0,
+        "repeats": 0
+      },
+      "interstellar": {
+        "assigned": 5249,
+        "total": 5249,
+        "failures": [],
+        "releases": 0,
+        "repeats": 0
+      },
+      "saints": {
+        "assigned": 60,
+        "total": 60,
+        "failures": [],
+        "releases": 0,
+        "repeats": 0
+      }
+    }
+  },
+  "final": {
+    "version": "1.0",
+    "ready": false,
+    "defects": {
+      "INCOMPLETE_CONTRACT_COVERAGE": [
+        "contract-coverage"
+      ]
+    },
+    "results": [
+      {
+        "id": "historical-scenarios",
+        "rootCause": "HISTORICAL_TEST_FAILURE",
+        "status": "PASS",
+        "exitCode": 0,
+        "ms": 72.44108699999998,
+        "data": {
+          "cases": 15
+        }
+      },
+      {
+        "id": "source-integrity",
+        "rootCause": "SOURCE_FILES_UNAVAILABLE",
+        "status": "PASS",
+        "exitCode": 0,
+        "ms": 110.58835300000001
+      },
+      {
+        "id": "independent-L2",
+        "rootCause": "L2_POSITION_PRIORITY",
+        "status": "PASS",
+        "exitCode": 0,
+        "ms": 554.264864,
+        "summary": [
+          "ℹ tests 3",
+          "ℹ pass 3",
+          "ℹ fail 0",
+          "ℹ skipped 0"
+        ]
+      },
+      {
+        "id": "python-regression",
+        "rootCause": "PYTHON_TEST_FAILURE",
+        "status": "PASS",
+        "exitCode": 0,
+        "ms": 1167.073025,
+        "summary": [
+          "Ran 9 tests in 1.063s",
+          "OK"
+        ]
+      },
+      {
+        "id": "node-regression",
+        "rootCause": "NODE_TEST_FAILURE",
+        "status": "PASS",
+        "exitCode": 0,
+        "ms": 1886.172349,
+        "summary": [
+          "ℹ tests 458",
+          "ℹ pass 458",
+          "ℹ fail 0",
+          "ℹ skipped 0"
+        ]
+      },
+      {
+        "id": "research-import",
+        "rootCause": "RESEARCH_IMPORT_FAILURE",
+        "status": "PASS",
+        "exitCode": 0,
+        "ms": 2663.691286,
+        "data": {
+          "time": {
+            "sourceSHA256": "e21ca014aed6fdd890c2ab1ce5c9a0d5585caa3a0b13bc0779b9dff83dc37544",
+            "scoreSHA256": "ce8043aba2184769ea1f3bb003c06130e2a23fc14665ba6dda38e1bcb53cd7de",
+            "importMs": 658.947899
+          },
+          "no-surprises": {
+            "sourceSHA256": "bcf263f62270100f20092006fb1f78c551e398f67ea87494d8a01c10380e39c9",
+            "scoreSHA256": "e2caf13dd140abaa22924b54062168ca44d451fb43509aeffc0d529b339952e8",
+            "importMs": 593.18643
+          },
+          "clocks": {
+            "sourceSHA256": "200386bc1cd722569ad6ff9af8bb6b65238c1c474a67ba6e9c20e67a44389ad0",
+            "scoreSHA256": "1d64d6ff64d7776d5508959567d208d1c4c2b0c58ec752bc2658167b97f9184c",
+            "importMs": 81.085417
+          },
+          "interstellar": {
+            "sourceSHA256": "a8c4e243f9b62cabf04cfe5d7e19dec020a6b74b4799f1a181066bbf1b98da5d",
+            "scoreSHA256": "5fdd6bffe1bdbb7adad39c3b6eb5e570a4b54be3d2f1796959686108df8088ed",
+            "importMs": 1066.8009849999999
+          },
+          "saints": {
+            "sourceSHA256": "b23ac73a450e6a3d92b6622a53da4ea1030f9156fff9da6fe9d19f92f9fc7ba2",
+            "scoreSHA256": "7e8d4adf10a47279cb9f69018d7c201dc1b97e07978d1739de082a94600dcd5e",
+            "importMs": 57.07804399999986
+          }
+        }
+      },
+      {
+        "id": "corpus-comparison",
+        "rootCause": "MUSICAL_REGRESSION",
+        "status": "PASS",
+        "exitCode": 0,
+        "ms": 75227.962956,
+        "data": {
+          "time": {
+            "assigned": 541,
+            "reproducible": true,
+            "ms": {
+              "contacts": 675.795732,
+              "search": 13066.892515,
+              "verify": 138.16389900000104
+            },
+            "E03": 9,
+            "E07": 7,
+            "hands": {
+              "L": {
+                "before": 70,
+                "after": 70
+              },
+              "R": {
+                "before": 53,
+                "after": 53
+              }
+            },
+            "pairs": [
+              {
+                "ids": [
+                  "P1.m35.e8",
+                  "P1.m35.e3"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m37.e7",
+                  "P1.m37.e3"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m37.e7",
+                  "P1.m37.e4"
+                ],
+                "fingers": [
+                  5,
+                  2
+                ],
+                "simultaneous": false
+              },
+              {
+                "ids": [
+                  "P1.m39.e8",
+                  "P1.m39.e3"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m57.e4",
+                  "P1.m57.e3"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              }
+            ],
+            "triads": [
+              {
+                "ids": [
+                  "P1.m35.e8",
+                  "P1.m35.e2",
+                  "P1.m35.e3"
+                ],
+                "fingers": [
+                  5,
+                  2,
+                  1
+                ]
+              },
+              {
+                "ids": [
+                  "P1.m39.e8",
+                  "P1.m39.e2",
+                  "P1.m39.e3"
+                ],
+                "fingers": [
+                  5,
+                  2,
+                  1
+                ]
+              },
+              {
+                "ids": [
+                  "P1.m37.e7",
+                  "P1.m37.e8",
+                  "P1.m37.e3"
+                ],
+                "fingers": [
+                  5,
+                  2,
+                  1
+                ]
+              }
+            ],
+            "fingerChanges": []
+          },
+          "no-surprises": {
+            "assigned": 1101,
+            "reproducible": true,
+            "ms": {
+              "contacts": 762.2803869999989,
+              "search": 3024.610538000001,
+              "verify": 331.95570099999895
+            },
+            "E03": 0,
+            "E07": 41,
+            "hands": {
+              "L": {
+                "before": 48,
+                "after": 48
+              },
+              "R": {
+                "before": 94,
+                "after": 94
+              }
+            },
+            "pairs": [
+              {
+                "ids": [
+                  "P1.m8.e8",
+                  "P1.m8.e11"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m9.e8",
+                  "P1.m9.e11"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m9.e8",
+                  "P1.m9.e12"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m9.e10",
+                  "P1.m9.e16"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m10.e8",
+                  "P1.m9.e16"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m10.e10",
+                  "P1.m10.e14"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m13.e9",
+                  "P1.m13.e12"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m13.e9",
+                  "P1.m13.e13"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m13.e9",
+                  "P1.m13.e14"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m14.e12",
+                  "P1.m13.e17"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m16.e8",
+                  "P1.m16.e11"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m17.e8",
+                  "P1.m17.e11"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m17.e8",
+                  "P1.m17.e12"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m17.e8",
+                  "P1.m17.e13"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m18.e10",
+                  "P1.m18.e13"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m21.e9",
+                  "P1.m21.e12"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m21.e9",
+                  "P1.m21.e13"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m21.e9",
+                  "P1.m21.e14"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m22.e12",
+                  "P1.m22.e15"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m24.e8",
+                  "P1.m24.e11"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m25.e8",
+                  "P1.m25.e11"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m25.e8",
+                  "P1.m25.e12"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m25.e10",
+                  "P1.m25.e16"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m26.e8",
+                  "P1.m26.e11"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m29.e9",
+                  "P1.m28.e19"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m29.e9",
+                  "P1.m29.e13"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m29.e9",
+                  "P1.m29.e14"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m31.e9",
+                  "P1.m30.e19"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m31.e9",
+                  "P1.m31.e13"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m31.e9",
+                  "P1.m31.e14"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m33.e9",
+                  "P1.m33.e12"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m33.e9",
+                  "P1.m33.e13"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m33.e9",
+                  "P1.m33.e14"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m43.e9",
+                  "P1.m43.e12"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m43.e9",
+                  "P1.m43.e13"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m43.e9",
+                  "P1.m43.e14"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m45.e9",
+                  "P1.m44.e19"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m45.e9",
+                  "P1.m45.e13"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m45.e9",
+                  "P1.m45.e14"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m47.e9",
+                  "P1.m46.e19"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m47.e9",
+                  "P1.m47.e13"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m47.e9",
+                  "P1.m47.e14"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m52.e12",
+                  "P1.m52.e20"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m54.e15",
+                  "P1.m54.e9"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m56.e10",
+                  "P1.m56.e8"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m56.e11",
+                  "P1.m56.e9"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m56.e12",
+                  "P1.m56.e9"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m57.e14",
+                  "P1.m57.e8"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m57.e14",
+                  "P1.m57.e9"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m57.e14",
+                  "P1.m57.e10"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m57.e15",
+                  "P1.m57.e10"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m57.e16",
+                  "P1.m57.e10"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m57.e16",
+                  "P1.m57.e12"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m57.e16",
+                  "P1.m57.e13"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m61.e14",
+                  "P1.m60.e16"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m61.e14",
+                  "P1.m61.e10"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m61.e14",
+                  "P1.m61.e11"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m63.e14",
+                  "P1.m62.e16"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m63.e14",
+                  "P1.m63.e10"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m63.e14",
+                  "P1.m63.e11"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m65.e15",
+                  "P1.m65.e9"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m65.e15",
+                  "P1.m65.e10"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              },
+              {
+                "ids": [
+                  "P1.m65.e15",
+                  "P1.m65.e11"
+                ],
+                "fingers": [
+                  5,
+                  1
+                ],
+                "simultaneous": true
+              }
+            ],
+            "triads": [],
+            "fingerChanges": []
+          },
+          "clocks": {
+            "assigned": 195,
+            "reproducible": true,
+            "ms": {
+              "contacts": 277.298741000006,
+              "search": 328.28119799999695,
+              "verify": 2.762620000001334
+            },
+            "E03": 0,
+            "E07": 0,
+            "hands": {
+              "L": {
+                "before": 2,
+                "after": 2
+              },
+              "R": {
+                "before": 6,
+                "after": 6
+              }
+            },
+            "pairs": [],
+            "triads": [],
+            "fingerChanges": []
+          },
+          "interstellar": {
+            "assigned": 5249,
+            "reproducible": true,
+            "ms": {
+              "contacts": 4619.191185000003,
+              "search": 4486.481830999997,
+              "verify": 112.92351100000087
+            },
+            "E03": 0,
+            "E07": 0,
+            "hands": {
+              "L": {
+                "before": 173,
+                "after": 173
+              },
+              "R": {
+                "before": 262,
+                "after": 262
+              }
+            },
+            "pairs": [],
+            "triads": [],
+            "fingerChanges": []
+          },
+          "saints": {
+            "assigned": 60,
+            "reproducible": true,
+            "ms": {
+              "contacts": 49.884462000001804,
+              "search": 44.510788999992656,
+              "verify": 1.108053000003565
+            },
+            "E03": 0,
+            "E07": 0,
+            "hands": {
+              "L": {
+                "before": 2,
+                "after": 2
+              },
+              "R": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "pairs": [],
+            "triads": [],
+            "fingerChanges": []
+          }
+        }
+      },
+      {
+        "id": "contract-coverage",
+        "rootCause": "INCOMPLETE_CONTRACT_COVERAGE",
+        "status": "FAIL",
+        "total": 126,
+        "open": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10",
+          "T11",
+          "T12",
+          "T13",
+          "T14",
+          "T15",
+          "T16",
+          "T17",
+          "T18",
+          "T19",
+          "T20",
+          "T21",
+          "T22",
+          "T23",
+          "T24",
+          "T25",
+          "T26",
+          "T27",
+          "T28",
+          "T29",
+          "T30",
+          "T31",
+          "T32",
+          "T33",
+          "T34",
+          "T35",
+          "T36",
+          "T37",
+          "T38",
+          "T39",
+          "T40",
+          "T41",
+          "T42",
+          "T43",
+          "T44",
+          "T45",
+          "T46",
+          "T53",
+          "T54",
+          "T55",
+          "T56",
+          "T57",
+          "T58",
+          "T59",
+          "T60",
+          "T61",
+          "T62",
+          "T63",
+          "T64",
+          "T65",
+          "T66",
+          "T67",
+          "T68",
+          "T69",
+          "T71",
+          "M01",
+          "M02",
+          "M03",
+          "M04",
+          "M05",
+          "M06",
+          "M07",
+          "M08",
+          "M09",
+          "M10",
+          "M11",
+          "M12",
+          "M13",
+          "M14",
+          "M15",
+          "M16",
+          "M17",
+          "M18",
+          "M19",
+          "M20",
+          "M21",
+          "M22",
+          "M23",
+          "M24",
+          "M25",
+          "M26",
+          "M27",
+          "M29",
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05",
+          "A06",
+          "A07",
+          "A08",
+          "A09",
+          "A10",
+          "A11",
+          "A12",
+          "A13",
+          "A15",
+          "A18",
+          "A19",
+          "A20",
+          "A21",
+          "A22",
+          "A24"
+        ]
+      },
+      {
+        "id": "browser-import",
+        "status": "OUT_OF_SCOPE"
+      }
+    ]
+  }
+}

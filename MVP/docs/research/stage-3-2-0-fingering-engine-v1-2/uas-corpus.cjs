@@ -34,7 +34,17 @@ const report={};
 for(const [name,expected] of Object.entries(amounts)){
   try{
     const {score}=JSON.parse(fs.readFileSync(path.join(folder,name+'.json'),'utf8'));
-    const input=snapshot(score), previous=baseline.run(baseline.snapshot(score)), actual=run(input);
+    const start=performance.now();
+    const input=snapshot(score);
+    const contactMs=performance.now()-start;
+    const searchStart=performance.now();
+    const actual=run(input);
+    const searchMs=performance.now()-searchStart-actual.verificationMs;
+    const previous=baseline.run(baseline.snapshot(score));
+    const repeat=run(input);
+    assert.deepEqual(actual.assignments,repeat.assignments);
+    assert.deepEqual(actual.contacts,repeat.contacts);
+    assert.deepEqual(actual.exceptions,repeat.exceptions);
     assert.ok(actual.validation.ok,JSON.stringify(actual.validation.failures));
     assert.deepEqual(actual.events,previous.events);
     assert.deepEqual(actual.manual,previous.manual);
@@ -69,7 +79,7 @@ for(const [name,expected] of Object.entries(amounts)){
       assert.deepEqual(fingers,[5,2,1]);
       return {ids:e.ids,fingers};
     });
-    report[name]={assigned:expected,E03:actual.releases.length,E07:actual.exceptions.length,hands,
+    report[name]={assigned:expected,reproducible:true,ms:{contacts:contactMs,search:searchMs,verify:actual.verificationMs},E03:actual.releases.length,E07:actual.exceptions.length,hands,
       pairs,triads,fingerChanges:Object.entries(actual.assignments).flatMap(([id,a])=>{
         const before=previous.assignments[id]?.finger;
         return before===a.finger?[]:[[id,before,a.finger]];
