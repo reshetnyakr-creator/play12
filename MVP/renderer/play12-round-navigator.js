@@ -62,7 +62,10 @@
         const tick = doc.createElement('span');
         tick.className = major.has(value) ? 'main-slider-tick' : 'main-slider-division';
         tick.style.bottom = fraction(value-(tempo?bpmMin:1))+'%';
-        if (major.has(value)) tick.textContent = value;
+        if (major.has(value)) {
+          tick.textContent = value;
+          if (tick.textContent.length > 3) tick.style.fontSize = `${43 / tick.textContent.length}px`;
+        }
         scale.append(tick);
       }
       const marker = doc.createElement('span');
@@ -139,6 +142,7 @@
         const inset = root.offsetHeight/2;
         scale.style.bottom = (bottom+inset)+'px';
         scale.style.height = travel+'px';
+        scale.style.setProperty('--main-slider-end-space', (inset + 4) + 'px');
       }
       const current=index;
       index=-1;

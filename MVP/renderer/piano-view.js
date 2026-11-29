@@ -228,6 +228,19 @@
     fitReferenceAspect() {
       const parent=this.mount.parentElement, availableHeight=Math.max(0,parent.clientHeight*.22-42);
 
+      const footer = parent.parentElement;
+      if (this.desktopWindow && footer?.previousElementSibling?.classList.contains("is-proportional")) {
+        // Fit the existing card-and-key SVG as a unit inside the symmetric MIDI clearance.
+        const box = getComputedStyle(parent);
+        const bounds = parent.getBoundingClientRect();
+        const width = Math.max(0, bounds.width - parseFloat(box.borderLeftWidth) - parseFloat(box.borderRightWidth)
+          - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight));
+        const height = Math.max(0, bounds.height - parseFloat(box.borderTopWidth) - parseFloat(box.borderBottomWidth));
+        const scale = Math.min(width / this.cropWidth, height / VIEW_HEIGHT);
+        this.mount.style.width = `${this.cropWidth * scale}px`;
+        this.mount.style.height = `${VIEW_HEIGHT * scale}px`;
+        return;
+      }
       if(parent.classList.contains("mvp-piano-host")||this.mount.classList.contains("is-fixed-piano-view")){
         const availableWidth=this.mount.classList.contains("is-fixed-piano-view")
           ? Math.max(0,global.innerWidth-24)

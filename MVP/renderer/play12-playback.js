@@ -540,14 +540,23 @@
       const proportional = this.stage.closest(".is-proportional");
       const shellPadding = proportional ? 0 : 7;
       const compactNavigator = this.tempoNavigator && (global.innerWidth<=375||['phone-portrait','tablet-landscape'].includes(global.Play12Responsive?.state));
-      const navigatorWidth = proportional ? 67 : compactNavigator ? 30 : 44;
       const progressRailWidth = this.stage.classList?.contains?.('has-round-progress') ? 32 : 0;
+      const navigatorCount = Number(Boolean(this.roundNavigator)) + Number(Boolean(this.tempoNavigator));
+      const scoreAndProgress = scoreWidth + progressRailWidth;
+      const housingWidth = (this.playline.querySelector?.("#playback-grid")?.offsetHeight || 30) + 10;
+      // Keep controls at the previous rendered size while the notation uses the width recovered from both rails.
+      const controlScale = proportional ? scoreAndProgress / (scoreAndProgress + navigatorCount * (67 - housingWidth)) : 1;
+      const navigatorWidth = proportional ? housingWidth * controlScale : compactNavigator ? 30 : 44;
       if (compactPlayer) {
         const unifiedBoardWidth = scoreWidth + progressRailWidth + shellPadding * 2 + (this.roundNavigator ? navigatorWidth : 0) + (this.tempoNavigator ? navigatorWidth : 0);
         this.stage.style.width = `${unifiedBoardWidth}px`;
         if(localWorkspace)this.stage.parentElement.style.width=`${unifiedBoardWidth}px`;
         this.stage.dataset.playerShellPadding = String(shellPadding);
-        if (proportional) this.stage.style.setProperty("--main-slider-width", `${navigatorWidth}px`);
+        if (proportional) {
+          this.stage.style.setProperty("--main-slider-width", `${navigatorWidth}px`);
+          this.stage.style.setProperty("--main-control-scale", String(controlScale));
+          this.playline.style.setProperty("--main-control-scale", String(controlScale));
+        }
         this.stage.style.setProperty('--mvp-score-start',`${shellPadding+(this.tempoNavigator?navigatorWidth:0)}px`);
         this.stage.style.setProperty('--mvp-score-width',`${scoreWidth}px`);
         this.stage.style.setProperty('--mvp-progress-rail-width',`${progressRailWidth}px`);
@@ -561,7 +570,7 @@
         : pianoRect.left - stageRect.left + (pianoRect.width - scoreWidth) / 2;
       this.svg.parentElement.style.left = `${scoreLeft}px`;
       if (proportional) {
-        this.playline.style.setProperty('--main-count-axis', `${scoreLeft + Number(this.svg.dataset.countAxisFromLeft)}px`);
+        this.playline.style.setProperty('--main-count-axis', `${(scoreLeft + Number(this.svg.dataset.countAxisFromLeft)) / controlScale}px`);
       }
       if (compactPlayer) {
         const scoreRect = this.svg.getBoundingClientRect();

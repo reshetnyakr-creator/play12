@@ -234,10 +234,6 @@ body.play12-main .main-library-heading .main-add-melody::after {
   border-top: 0;
   padding-top: 0;
 }
-.is-proportional .music-workspace {
-  --main-slider-axis: 19px;
-  --main-tempo-axis: 39px;
-}
 .main-slider-scale { display: none; }
 .is-proportional .main-slider-scale {
   display: block;
@@ -246,69 +242,91 @@ body.play12-main .main-library-heading .main-add-melody::after {
   pointer-events: none;
   color: #333;
   font: 600 13px/1 Inter,Arial,sans-serif;
-  background: linear-gradient(#8e918a,#8e918a) left var(--main-slider-axis) center / 2px 100% no-repeat;
+  isolation: isolate;
 }
-.is-proportional .main-slider-tempo {
-  --main-slider-axis: var(--main-tempo-axis);
-  left: 0;
+.is-proportional .main-slider-scale::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--main-slider-end-space)) 0;
+  z-index: -3;
+  box-sizing: border-box;
+  border: 1px solid #d1d3ce;
+  border-radius: 999px;
+  background: #f1f1ee;
+  box-shadow: inset 0 0 3px #1112;
 }
+.is-proportional .main-slider-scale::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(50% - 1px);
+  z-index: -2;
+  width: 2px;
+  background: #a9aca5;
+}
+.is-proportional .main-slider-tempo { left: 0; }
 .is-proportional .main-slider-round { right: 0; }
 .is-proportional .music-workspace #tempo-navigator,
 .is-proportional .music-workspace #round-navigator {
-  left: calc(var(--main-tempo-axis) + 1px) !important;
+  left: calc(var(--main-slider-width) / 2) !important;
   right: auto !important;
   transform: translate(-50%, calc(-1 * var(--round-nav-offset, 0px))) !important;
   outline: 1px solid #111;
+  padding: calc(3px * var(--main-control-scale, 1));
+  gap: calc(3px * var(--main-control-scale, 1));
+}
+.is-proportional .music-workspace .round-navigator button {
+  font-size: calc(12px * var(--main-control-scale, 1));
 }
 .is-proportional .music-workspace #round-navigator {
-  left: calc(100% - var(--main-slider-width) + var(--main-slider-axis) + 1px) !important;
+  left: calc(100% - var(--main-slider-width) / 2) !important;
 }
 .is-proportional .tempo-author-reference { display: none; }
 .main-slider-division,.main-slider-tick,.main-slider-origin,.main-slider-loop {
   position: absolute;
+  left: 50%;
 }
 .main-slider-division,.main-slider-tick,.main-slider-origin {
-  transform: translateY(50%);
+  transform: translate(-50%, 50%);
 }
 .main-slider-division {
-  left: calc(var(--main-slider-axis) + 2px);
   height: 1px;
-  width: 5px;
+  width: 9px;
   background: #777b73;
 }
-.main-slider-tempo .main-slider-division { left: calc(var(--main-slider-axis) - 5px); }
-.main-slider-tick { left: calc(var(--main-slider-axis) + 21px); }
-.main-slider-tempo .main-slider-tick {
-  left: auto;
-  right: calc(100% - var(--main-slider-axis) + 17px);
+.main-slider-tick {
+  padding-inline: 2px;
+  background: #f1f1ee;
 }
 .main-slider-origin {
-  right: 0;
-  z-index: 25;
   background: #CEF932;
   color: #111;
   border-radius: 3px;
   padding: 1px 2px;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  max-width: calc(100% - var(--main-slider-axis));
 }
 .main-slider-origin[data-outside="above"]::before,
 .main-slider-origin[data-outside="below"]::before {
   position: absolute;
-  right: 0;
+  left: 50%;
+  transform: translateX(-50%);
 }
 .main-slider-origin[data-outside="above"]::before { content: "↑"; bottom: 100%; }
 .main-slider-origin[data-outside="below"]::before { content: "↓"; top: 100%; }
 .main-slider-loop {
-  left: var(--main-slider-axis);
+  left: calc(50% - 1px);
+  z-index: -1;
   width: 2px;
   min-height: 3px;
   background: #CEF932;
 }
+
 .play12-main #tempo-navigator .round-navigator-number[data-matches-score-tempo="true"] { border-color: #CEF932; }
 .play12-main #tempo-navigator .round-navigator-number[data-matches-score-tempo="false"] { border-color: #E96E40; }
 
+.is-proportional .music-workspace > .playback-zone {
+  zoom: var(--main-control-scale, 1);
+}
 .is-proportional .music-workspace .playback-zone > .playback-zone-transport {
   position: absolute;
   inset: 0 auto 0 var(--main-count-axis, 50%);
@@ -326,7 +344,7 @@ body.play12-main .main-library-heading .main-add-melody::after {
   --midi-panel-width: calc(94 * var(--midi-unit));
   position: relative;
   box-sizing: border-box;
-  padding-inline: calc(var(--midi-panel-width) + 2px);
+  padding-inline: calc(var(--midi-panel-width) + 1px);
   border: 1px solid #d1d3ce;
   border-radius: var(--main-radius-panel);
   background: #f5f5f2;
@@ -334,7 +352,7 @@ body.play12-main .main-library-heading .main-add-melody::after {
 .is-proportional + .main-footer .mvp-piano-host .play12-piano-view {
   --playback-shell-inline-padding: 0px;
   --playback-shell-block-padding: 0px;
-  height: 100% !important;
+  border-radius: 0;
   max-width: 100%;
   border: 0;
   box-shadow: none;
