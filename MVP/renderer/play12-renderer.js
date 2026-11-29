@@ -249,7 +249,7 @@
     const measureSteps = time.beats * beatSteps;
     const metricMap = cfg.metricMaps[meter] || (cfg.editorTimeline ? Array.from({length:time.beats}, (_,i) => i === 0 ? "primary" : "weak") : undefined);
     const countLabels = [];
-    const metricRounds=cfg.editorTimeline&&(document.editor?.fermataTimeline?.metricRounds??document.editor?.metricMap?.rounds);
+    const metricRounds=cfg.editorTimeline&&document.editor?.metricMap?.rounds;
     if(metricRounds){
       const lower=firstRow*stepQ, upper=lastRow*stepQ;
       const words=cfg.countAnd==='И'
@@ -272,23 +272,30 @@
           beat:!!level,primary:level==='primary',fit:true,
         });
       };
+      // Grid rows come from the meter. Note attacks and releases already
+      // have their own continuous timeline coordinates, including in Grab.
+      const performed=q=>holds.reduce((time,hold)=>
+        q+1e-9>=fraction(hold.q)?time+fraction(hold.extra):time,q);
       for(const round of metricRounds.slice(0,measureCount)){
         const start=fraction(round.start),end=fraction(round.end);
-        if(end<=lower||start>=upper)continue;
-        if(!round.counts.length){drawStep(start,end,null,null);continue;}
+        if(performed(end)<=lower||performed(start)>=upper)continue;
+        if(!round.counts.length){drawStep(performed(start),performed(end),null,null);continue;}
+        const pulse=fraction(round.pulseUnit);
+        const divisions=round.defaultSubdivisions===3?3:pulse>=1?2:1;
+        const unit=pulse/divisions;
+        const origin=start-fraction(round.metricPhase??0);
         for(const count of round.counts){
           const at=fraction(count.start),until=at+fraction(count.duration);
-          if(until<=lower||at>=upper)continue;
-          const subdivisions=count.subdivisions;
-          if(!subdivisions.length){drawStep(at,until,null,null);continue;}
-          const first=fraction(subdivisions[0].position);
-          if(first>at)drawStep(at,first,null,null);
-          for(const step of subdivisions){
-            const start=fraction(step.position);
-            const isCount=count.pulse&&step.count===true;
-            const level=isCount?count.accent.toLowerCase():null;
-            const label=isCount?(words[count.index]??String(count.index+1)):(cfg.countAnd==='И'?step.labelRU:step.labelEN);
-            drawStep(start,start+fraction(step.duration),level,label);
+          const beatStart=origin+count.index*pulse;
+          for(let index=0;index<divisions;index++){
+            const cellStart=Math.max(at,beatStart+index*unit);
+            const cellEnd=Math.min(until,beatStart+(index+1)*unit);
+            if(cellEnd-cellStart<=1e-9)continue;
+            const isCount=index===0&&count.pulse;
+            const fullStart=Math.abs(cellStart-(beatStart+index*unit))<1e-9;
+            const label=isCount?(words[count.index]??String(count.index+1)):
+              index&&fullStart?(index===2?(cfg.countAnd==='И'?'А':'A'):cfg.countAnd):null;
+            drawStep(performed(cellStart),performed(cellEnd),isCount?count.accent.toLowerCase():null,label);
           }
         }
       }

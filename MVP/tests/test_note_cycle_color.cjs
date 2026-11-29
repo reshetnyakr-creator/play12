@@ -137,3 +137,38 @@ test('windowed mixed meter uses the actual measure boundaries on both Graph leve
     assert.deepEqual(marks.map(e=>Number(e.attrs['data-round-top-y'])),gridResolution==='1/4'?[224,96,0]:[448,192,0]);
   }
 });
+
+test('metric rows ignore internal note boundaries in simple and compound meter at both Grab levels',()=>{
+  for(const [beats,beatType,pulse,divisions,expected] of [[4,4,1,1,8],[12,8,1.5,3,12]]){
+    const doc=structuredClone(score);
+    const measure=doc.score.parts[0].measures[0],length=beats*4/beatType;
+    measure.attributes.time={beats,beat_type:beatType};
+    measure.editor_duration_q=String(length);
+    const first=structuredClone(notes[0]);
+    measure.events=[{...first,id:'a',editor_onset_q:'0',duration_quarters:'1/4'},
+      {...first,id:'b',editor_onset_q:'1/4',duration_quarters:'1/4'}];
+    doc.editor={rounds:[{start:0,end:length,measureStart:0,beats,beatType}],
+      metricMap:{rounds:[{start:0,end:length,pulseUnit:pulse,defaultSubdivisions:divisions,
+        counts:Array.from({length:length/pulse},(_,index)=>({index,start:index*pulse,duration:pulse,
+          pulse:true,accent:index?'WEAK':'PRIMARY',subdivisions:[]}))}]}};
+    for(const [gridResolution,scale] of [['1/4',1],['1/8',2]]){
+      const render=()=>window.Play12Renderer.render(doc,new Element('div'),{
+        zeroNote:'C',measureCount:1,editorTimeline:true,gridResolution
+      });
+      const rows=svg=>svg.children.filter(e=>e.attrs.class==='play12-count-space')
+        .map(e=>[Number(e.attrs.y),Number(e.attrs.height)]);
+      const unchanged=rows(render());
+      doc.editor.metricMap.rounds[0].counts[0].subdivisions=[{position:0,duration:0.25,count:true},
+        {position:0.25,duration:pulse-0.25}];
+      const svg=render();
+      assert.equal(unchanged.length,expected);
+      assert(unchanged.every(([,height])=>height===16*scale));
+      assert.deepEqual(rows(svg),unchanged);
+      const [a,b]=svg.children.filter(e=>e.attrs['data-event-id']).map(e=>e.children[0]);
+      assert.equal(Number(a.attrs.height),8*scale);
+      assert.equal(Number(b.attrs.height),8*scale);
+      assert.equal(Number(b.attrs.y)+8*scale,Number(a.attrs.y));
+      assert.equal(Number(b.attrs.y),unchanged[0][0]);
+    }
+  }
+});
