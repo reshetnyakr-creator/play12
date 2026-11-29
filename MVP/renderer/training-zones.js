@@ -37,6 +37,30 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
  }
  function scaleSlot(slot,content,width){const parent=slot.parentElement,style=getComputedStyle(parent),available=parent.clientWidth-parseFloat(style.paddingLeft||0)-parseFloat(style.paddingRight||0),s=fit(width,available);content.style.transform=`scale(${s})`;content.style.transformOrigin='top left';slot.style.width=`${width*s}px`;slot.style.height=`${content.offsetHeight*s}px`;slot.dataset.scale=String(s);return s;}
  function layoutCorridors(){
+  const board=rightControls.children[0];
+  if(root.classList.contains('is-proportional')){
+    for(const card of [left.querySelector('.main-profile'),left.querySelector('.main-library-card'),skillCard]){
+      if(card){card.style.width='';card.style.height='';card.style.marginLeft='';}
+    }
+    left.style.paddingBottom=right.style.paddingBottom='';
+    leftSlot.style.left=rightSlot.style.right=rightSlot.style.marginTop='';
+    rightSlot.style.height='';
+    const width=right.clientWidth,height=parseFloat(getComputedStyle(rightSlot).flexBasis);
+    const scale=Math.max(.01,Math.min(fit(372,width),fit(128,height)));
+    const panelWidth=width/scale;
+    board.style.width=panelWidth+'px';
+    board.style.height=(height/scale)+'px';
+    rightControls.style.transform=`scale(${scale})`;
+    rightControls.style.transformOrigin='top left';
+    rightSlot.style.width='';
+    rightSlot.dataset.scale=String(scale);
+    rightSlot.style.setProperty('--main-practice-scale',String(scale));
+    scaleSlot(leftSlot,leftControls,leftControls.scrollWidth);
+    return;
+  }
+  board.style.height='';
+  rightSlot.style.removeProperty('--main-practice-scale');
+
   if(!wide){left.style.paddingBottom='';leftSlot.style.left='';rightSlot.style.right='';right.style.paddingBottom='';if(skillCard){skillCard.style.height='';skillCard.style.width='';skillCard.style.marginLeft='';}
     for(const card of [left.querySelector('.main-profile'),left.querySelector('.main-library-card')])if(card)card.style.width='';rightControls.children[0].style.width='';return;}
   const profile=left.querySelector('.main-profile'),library=left.querySelector('.main-library-card');if(!profile||!library)return;
@@ -70,6 +94,10 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
   if(!doc.body.classList.contains('play12-main'))return;
   const library=left.querySelector('.main-library-card');
   if(!library||library.classList.contains('tutorial-progress-card'))return;
+  if(root.classList.contains('is-proportional')){
+    root.style.removeProperty('--training-library-height');
+    return;
+  }
   const bottom=doc.getElementById('playline').getBoundingClientRect().bottom;
   const top=library.getBoundingClientRect().top;
   root.style.setProperty('--training-library-height',Math.max(64,bottom-top)+'px');
@@ -85,7 +113,11 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
  const text=[n.dataset.rangeBaseMessage,message].filter(Boolean).join(' ');if(n.textContent!==text)n.textContent=text;n.dataset.rangeMessage=text;n.hidden=!text;
  }
  function updateKeyboard(){const piano=runtime.pianoView,busy=runtime.midiDiagnostic?.inputBusy?.()||piano.virtualPointers.size>0||[...piano.activeBySource].some(([,set])=>set.size>0);const physical=physicalKeyboard(runtime.midiDiagnostic);updateRangeWarning(physical);const next=wide?physical.range:rangeForComposition(),key=JSON.stringify([wide,next]);root.dataset.keyboardMode=wide?(next?'desktop-physical':'desktop-full'):'composition-range';if(key===lastRange){pendingRange=null;return;}if(busy){pendingRange=next;return;}if(piano.setWorkspaceKeyboard)piano.setWorkspaceKeyboard(wide?'desktop':'adaptive',next);else piano.setVisualWindow?.(next);lastRange=key;pendingRange=null;root.dataset.keyboardMode=wide?(next?'desktop-physical':'desktop-full'):'composition-range';}
- function layout(){if(!mounted)return;const viewportHeight=G.visualViewport?.height||G.innerHeight;doc.body.style.setProperty('--training-viewport-height',viewportHeight+'px');doc.body.style.setProperty('--training-visual-top',(G.visualViewport?.offsetTop||0)+'px');runtime.playback.layoutCoreGeometry();const music=parseFloat(runtime.stage.style.width)||runtime.stage.offsetWidth,l=desktopLeft,r=desktopRight,m=metrics(widthProbe.clientWidth,l,music,r);const nextWide=G.Play12Responsive?.state==='tablet-landscape'?true:['tablet-portrait','phone-portrait','phone-landscape'].includes(G.Play12Responsive?.state)?false:m.wide;const changed=wide!==nextWide;wide=nextWide;root.classList.toggle('is-three-wide',wide);root.classList.toggle('is-three-narrow',!wide);root.dataset.wideThreshold=String(m.threshold);root.dataset.unscaledThreshold=String(m.unscaledThreshold);root.dataset.keyboardMode=wide?'desktop-full':'composition-range';nav.hidden=wide;root.style.setProperty('--training-music-width',music+'px');
+ function layout(){if(!mounted)return;const viewportHeight=G.visualViewport?.height||G.innerHeight;doc.body.style.setProperty('--training-viewport-height',viewportHeight+'px');doc.body.style.setProperty('--training-visual-top',(G.visualViewport?.offsetTop||0)+'px');runtime.playback.layoutCoreGeometry();const music=parseFloat(runtime.stage.style.width)||runtime.stage.offsetWidth,l=desktopLeft,r=desktopRight,m=metrics(widthProbe.clientWidth,l,music,r);const proportional=doc.body.classList.contains('play12-main')&&!doc.body.classList.contains('tutorial-main-aligned')&&
+   !['phone-landscape','phone-portrait','tablet-portrait'].includes(G.Play12Responsive?.state)&&
+   G.matchMedia?.('(min-width: 1024px) and (orientation: landscape)').matches;
+  root.classList.toggle('is-proportional',Boolean(proportional));
+  const nextWide=proportional||G.Play12Responsive?.state==='tablet-landscape'?true:['tablet-portrait','phone-portrait','phone-landscape'].includes(G.Play12Responsive?.state)?false:m.wide;const changed=wide!==nextWide;wide=nextWide;root.classList.toggle('is-three-wide',wide);root.classList.toggle('is-three-narrow',!wide);root.dataset.wideThreshold=String(m.threshold);root.dataset.unscaledThreshold=String(m.unscaledThreshold);root.dataset.keyboardMode=wide?'desktop-full':'composition-range';nav.hidden=wide;root.style.setProperty('--training-music-width',music+'px');
   // Keep measured intrinsic sizes stable: CSS removes legacy viewport-based widths only in these slots.
   if(!wide){layoutCorridors();scaleSlot(leftSlot,leftControls,leftControls.scrollWidth);scaleSlot(rightSlot,rightControls,rightControls.scrollWidth);}
   layoutCorridors();const s=fit(music,center.clientWidth);workspace.style.transform=`scale(${s})`;workspace.style.transformOrigin='top left';musicSlot.style.width=music*s+'px';const footerHeight=footer.getBoundingClientRect().height;root.style.setProperty('--training-footer-height',footerHeight+'px');document.body.style.setProperty('--training-footer-height',footerHeight+'px');

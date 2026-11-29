@@ -95,3 +95,118 @@ body.play12-main #main-status:empty {display:none}
 .main-title-form:not([hidden]) {display:flex;align-items:center;gap:2px;width:100%;min-width:0;flex-wrap:wrap}
 .main-title-form input {flex:1 1 6ch}
 .main-title-form button {min-width:44px;min-height:44px;padding:0;border:1px solid #dedcd9;background:#fff;border-radius:8px;color:inherit;cursor:pointer}
+
+/* MVP Main landscape proportions. The mobile training zones keep their layout. */
+@media (min-width: 1024px) and (orientation: landscape) {
+  html:not([data-device-mode^="phone"],[data-device-mode="tablet-portrait"]) body.play12-main:not(.tutorial-main-aligned) {
+    --main-gap: .5vw;
+    --main-side: 2.5vw;
+    --main-panel-height: calc(var(--training-viewport-height, 100dvh) * .12);
+    --main-radius-panel: 20px;
+    --main-radius-button: 16px;
+    --main-radius-detail: 9px;
+    grid-template-rows: 7% minmax(0,69%) 24%;
+  }
+  .play12-main:not(.tutorial-main-aligned) > .main-layout.is-proportional {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    gap: var(--main-gap);
+    padding: var(--main-gap) calc(var(--main-side) + var(--main-gap));
+  }
+  .main-layout.is-proportional > .training-zone { gap: var(--main-gap); }
+  .main-layout.is-proportional .main-profile {
+    flex: 0 0 var(--main-panel-height);
+    padding: var(--main-gap);
+  }
+  .main-layout.is-proportional .main-plant {
+    width: min(78px, calc(var(--main-panel-height) - 2 * var(--main-gap) - 2px));
+    height: auto;
+    aspect-ratio: 1;
+    min-width: 0;
+    flex: none;
+  }
+  .main-layout.is-proportional .main-plant svg { width: 78%; height: 82%; }
+  .main-layout.is-proportional .main-profile small { margin: 2px 0; }
+  .main-layout.is-proportional .main-profile > div { max-height: 100%; overflow-y: auto; }
+  .play12-main .training-three-zones.is-proportional .main-library-card:not(.tutorial-progress-card),
+  .main-layout.is-proportional .training-skill-card {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .main-layout.is-proportional .training-skill-card {
+    order: 0;
+    flex-direction: column;
+    gap: 0;
+  }
+  .main-layout.is-proportional .training-skill-card h2 { margin: 0 0 14px; font-size: 32px; }
+  .main-layout.is-proportional .training-skill-card p { font-size: 18px; }
+  .is-proportional .training-zone-right > .training-panel-slot {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    order: 1;
+    height: var(--main-panel-height);
+    min-height: 0;
+    flex: 0 0 var(--main-panel-height);
+  }
+  .is-proportional .training-right-controls {
+    position: absolute;
+    inset: 0 auto auto 0;
+    height: auto;
+  }
+  .is-proportional .training-left-controls > .mvp-metronome-board[hidden] { display: none !important; }
+  .play12-main:not(.tutorial-main-aligned):has(> .is-proportional) > .mvp-site-header {
+    height: 100%;
+    padding: 0 calc(var(--main-side) + var(--main-gap));
+  }
+  .play12-main:has(> .is-proportional) .mvp-site-nav { gap: clamp(12px, 2vw, 44px); }
+  .play12-main:has(> .is-proportional) .mvp-site-logo {
+    width: auto;
+    max-width: 120px;
+    max-height: calc(var(--training-viewport-height, 100dvh) * .07 - 2 * var(--main-gap));
+  }
+  .play12-main:has(> .is-proportional) > .main-footer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--main-gap);
+    padding: var(--main-gap) calc(var(--main-side) + var(--main-gap));
+  }
+  .play12-main:has(> .is-proportional) .main-footer .main-midi { margin: 0; }
+  .is-proportional + .main-footer .mvp-piano-host {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .is-proportional + .main-footer .mvp-piano-host .play12-piano-view { max-height: 100%; }
+  .play12-main .is-proportional :is(.main-profile,.main-library-card,.training-skill-card,#practice-loop-board,.playback-stage),
+  .is-proportional + .main-footer .play12-piano-view { border-radius: var(--main-radius-panel); }
+  .play12-main .is-proportional #practice-loop-board {
+    border-radius: calc(var(--main-radius-panel) / var(--main-practice-scale, 1));
+  }
+  .play12-main .is-proportional :is(.main-title-board,#main-edit-tools,#main-edit-tools button,#practice-loop-board .mvp-practice-board button),
+  .is-proportional + .main-footer .main-midi button { border-radius: var(--main-radius-button); }
+  .is-proportional :is(.main-plant,.main-melody,.main-icon-action,.main-title-form button) { border-radius: var(--main-radius-detail); }
+}
+
+.play12-main:not(.tutorial-main-aligned) .mvp-site-nav,
+.play12-main:not(.tutorial-main-aligned) .mvp-language-switch { align-items: baseline; }
+.play12-main:not(.tutorial-main-aligned) .mvp-language-switch,
+.play12-main:not(.tutorial-main-aligned) .mvp-language-switch a { padding-bottom: 0; }
+.play12-main:not(.tutorial-main-aligned) .mvp-site-nav > .mvp-language-switch { padding-bottom: 8px; }
+
+body.play12-main .main-layout .main-library-heading .main-add-melody { font-size: 0; }
+body.play12-main .main-library-heading .main-add-melody::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 0;
+  background: linear-gradient(currentColor,currentColor) center / 100% 2px no-repeat,
+              linear-gradient(currentColor,currentColor) center / 2px 100% no-repeat;
+}
