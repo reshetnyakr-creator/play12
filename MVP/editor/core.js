@@ -451,6 +451,12 @@ function practicalLimit(profile, first, second) {
 function octaveMatches(hand, lowFinger, highFinger) {
   return hand==='L' ? lowFinger===5&&highFinger===1 : lowFinger===1&&highFinger===5;
 }
+function wideOuterPair(profile, lower, upper, lowFinger, highFinger) {
+  return profile.id==='beginner' && lower.hand===upper.hand &&
+    Number.isFinite(profile.practicalSpan?.['1-5']) &&
+    upper.key-lower.key>profile.practicalSpan['1-5'] &&
+    octaveMatches(lower.hand,lowFinger,highFinger);
+}
 function spanViolation(profile, lower, upper, lowFinger, highFinger) {
   const distance=upper.key-lower.key;
   if(profile.octaveFingers&&distance===12&&!octaveMatches(lower.hand,lowFinger,highFinger))return OCTAVE_FINGERING;
@@ -497,20 +503,32 @@ function checkContactSpan(a,b,first,second,options,conflicts,warnings,extensions
   const advisory=sources.includes('manual')||source==='source';
   const record=rule=>{
     const extension=rule==='PRACTICAL_EXTENSION';
-    (extension?extensions:advisory?warnings:conflicts).push({
-      code:!extension&&sources.includes('manual')?'MANUAL_ASSIGNMENT_SPAN_VIOLATION':rule,
-      rule,severity:extension?'info':advisory?'warning':'error',hand:a.hand,ids:[lower.id,upper.id],
+    const wide=rule==='WIDE_OUTER_PAIR'||rule==='WIDE_CHORD_PAIR';
+    (wide?options.wideDiagnostics:extension?extensions:advisory?warnings:conflicts).push({
+      code:!wide&&!extension&&sources.includes('manual')?'MANUAL_ASSIGNMENT_SPAN_VIOLATION':rule,
+      ...(wide?{wideIntervalException:true,physical:'unknown',comfortExcess:distance-limit,practicalExcess:distance-hardLimit}:{}),
+      rule,severity:wide?'warning':extension?'info':advisory?'warning':'error',hand:a.hand,ids:[lower.id,upper.id],
       eventIds:[lower.ids,upper.ids],midi:[lower.key,upper.key],fingers:[lowFinger,highFinger],
       distance,limit:(extension?limit:hardLimit)??null,comfortLimit:limit??null,practicalLimit:hardLimit??null,reason:extension?(advisory?'USER_OR_SOURCE_ASSIGNMENT':'MINIMUM_EXCESS_AMONG_RETAINED_FEASIBLE_PATHS'):undefined,excess:limit==null?null:Math.max(0,distance-(extension?limit:hardLimit)),source:sources,
       overlap:[overlapStart.toString(),overlapEnd.toString()],
       rounds:rounds.filter(r=>r.end>Number(overlapStart)&&r.start<Number(overlapEnd)).map(r=>r.index+1)
     });
   };
-  if(spanExceeded)record(profile.practicalSpan?'SPAN_VIOLATION':COMFORT_SPAN);
+  if(spanExceeded){
+    const chord = options.experimentalWideIntervals===true && options.researchChords?.get(lower.id);
+    const memberPair = chord && chord===options.researchChords.get(upper.id);
+    const exception = !badOctave && options.experimentalWideIntervals===true &&
+      (memberPair && !options.refinedChords ? 'WIDE_CHORD_PAIR' :
+        wideOuterPair(profile,lower,upper,lowFinger,highFinger) && (memberPair?'WIDE_CHORD_PAIR':'WIDE_OUTER_PAIR'));
+    record(exception || (profile.practicalSpan?'SPAN_VIOLATION':COMFORT_SPAN));
+  }
   if(extended&&!badOctave)record('PRACTICAL_EXTENSION');
   if(badOctave)record(OCTAVE_FINGERING);
 }
-function validate(cs,assign,options={}){const conflicts=[],unknown=[],extensions=[];for(const c of cs){const f=assign[c.id];if(f!=null&&(!Number.isInteger(f)||f<1||f>5))conflicts.push({code:'INVALID_FINGER',ids:c.ids,severity:'error'});}const timed=cs.map(c=>({c,start:new Q(c.start),end:new Q(c.end)})).sort((a,b)=>a.start.cmp(b.start));for(let i=0;i<timed.length;i++)for(let j=i+1;j<timed.length;j++){const first=timed[i],second=timed[j];if(second.start.cmp(first.end)>=0)break;if(first.start.cmp(second.end)>=0)continue;const {c:a}=first,{c:b}=second;if(a.key===b.key){unknown.push({code:'KEY_OWNERSHIP_UNKNOWN',ids:[a.id,b.id],severity:'warning'});continue;}if(a.hand===b.hand&&assign[a.id]!=null&&assign[a.id]===assign[b.id]){const confirmed=a.releaseBasis!=='assumed_score_duration'&&b.releaseBasis!=='assumed_score_duration';(confirmed?conflicts:unknown).push({code:'FINGER_OVERLAP',ids:[a.id,b.id],severity:confirmed?'error':'warning',basis:[a.releaseBasis,b.releaseBasis]});}checkContactSpan(a,b,assign[a.id],assign[b.id],options,conflicts,unknown,extensions);}
+function validate(cs,assign,options={}){
+  const wideExceptions=options.experimentalWideIntervals===true?[]:null;
+  if(wideExceptions)options={...options,wideDiagnostics:wideExceptions};
+  const conflicts=[],unknown=[],extensions=[];for(const c of cs){const f=assign[c.id];if(f!=null&&(!Number.isInteger(f)||f<1||f>5))conflicts.push({code:'INVALID_FINGER',ids:c.ids,severity:'error'});}const timed=cs.map(c=>({c,start:new Q(c.start),end:new Q(c.end)})).sort((a,b)=>a.start.cmp(b.start));for(let i=0;i<timed.length;i++)for(let j=i+1;j<timed.length;j++){const first=timed[i],second=timed[j];if(second.start.cmp(first.end)>=0)break;if(first.start.cmp(second.end)>=0)continue;const {c:a}=first,{c:b}=second;if(a.key===b.key){unknown.push({code:'KEY_OWNERSHIP_UNKNOWN',ids:[a.id,b.id],severity:'warning'});continue;}if(a.hand===b.hand&&assign[a.id]!=null&&assign[a.id]===assign[b.id]){const confirmed=a.releaseBasis!=='assumed_score_duration'&&b.releaseBasis!=='assumed_score_duration';(confirmed?conflicts:unknown).push({code:'FINGER_OVERLAP',ids:[a.id,b.id],severity:confirmed?'error':'warning',basis:[a.releaseBasis,b.releaseBasis]});}checkContactSpan(a,b,assign[a.id],assign[b.id],options,conflicts,unknown,extensions);}
   const result={conflicts,warnings:unknown,physical:'unknown'};
   if(options.profile?.practicalSpan){
     const categories=Object.fromEntries(cs.filter(c=>Number.isInteger(assign[c.id])).map(c=>[c.id,'COMFORTABLE']));
@@ -519,6 +537,11 @@ function validate(cs,assign,options={}){const conflicts=[],unknown=[],extensions
       for(const id of issue.ids)categories[id]='SPAN_VIOLATION';
     }
     Object.assign(result,{extensions,categories});
+    if(wideExceptions){
+      for(const issue of wideExceptions)for(const id of issue.ids)
+        if(categories[id]!=='SPAN_VIOLATION')categories[id]=issue.rule;
+      result.wideExceptions=wideExceptions;
+    }
   }
   return result;
 }
@@ -692,6 +715,146 @@ if(states[0]){
   alternatives.push({hand,paths:states.slice(0,cfg.search.alternatives).map(s=>({assignments:materialize(s),cost:s.cost,expandedPairs:s.expandedPairs,excess:s.excess,features:s.features}))});
 }}
 const checked=validate(all,assign,{profile:cfg,locks,rounds:score.editor?.fermataTimeline?.rounds??score.editor?.rounds});const unique=new Map();for(const c of all)for(const id of c.ids)unique.set(id,assign[c.id]??null);const notes=events(score),assigned=notes.filter(e=>unique.get(e.id)!=null).length;for(const e of notes) if(unique.get(e.id)==null&&!unassignedReasons[e.id]) unassignedReasons[e.id]=unique.has(e.id)?'NOT_PROCESSED':'EXCLUDED';return{version:VERSION,unassignedReasons,profile:clone(cfg),assignments:Object.fromEntries(unique),contactAssignments:assign,contacts:all,alternatives,stats,details,warnings:[...reasons,...checked.warnings,{code:'EXPERIMENTAL_PROFILE',message:'Экспериментальная аппликатура: проверьте с преподавателем. Физическая достижимость не подтверждена.'}],validation:checked,coverage:notes.length?assigned/notes.length:0,assigned,total:notes.length,search_status:timedOut?'budget_exhausted':assigned<notes.length?'partial':stats.pruned||truncated?'approximate_complete':'exact_complete',optimality:stats.pruned||truncated||assigned<notes.length?'not_proven':'within_declared_finite_model',ranking_status:'experimental_config',feasibility:'unknown',elapsed_ms:Date.now()-started};}
+// Ordinary recovery keeps the original beam result fixed. The research-only
+// path can revisit explicitly selected contacts without dropping them.
+function recoverPartial(score, run, locks = {}, clock = Date.now, research = null) {
+  const cfg = run.profile;
+  if (cfg.id !== 'beginner' || run.assigned === run.total) return run;
+  const started = clock();
+  const deadline = started + Math.max(0, cfg.search.maxMilliseconds - run.elapsed_ms);
+  const baseline = run.contactAssignments;
+  const experimentalWideIntervals = research?.wideIntervals === true;
+  const reconsider = experimentalWideIntervals ? research.reconsider : null;
+  const chords = experimentalWideIntervals ? research.chords : null;
+  const required = experimentalWideIntervals ? research.required : null;
+  const domains = experimentalWideIntervals ? research.domains : null;
+  const added = {};
+  const recoveredGroups = {};
+  const candidates = [1, 2, 3, 4, 5];
+  const rejected = {};
+  let states = 0;
+  let status = 'complete';
+  let failureAt;
+  const countRejected = code => { rejected[code] = (rejected[code] || 0) + 1; };
+  const overlap = (a,b) => a.from.cmp(b.to)<0 && b.from.cmp(a.to)<0;
+  const check = (a,b,fa,fb) => {
+    if (a.key === b.key) return 'KEY_OVERLAP';
+    if (a.hand !== b.hand) return null;
+    if (fa === fb) return 'FINGER_OVERLAP';
+    const [lower,upper,low,high] = a.key<b.key ? [a,b,fa,fb] : [b,a,fb,fa];
+    const chord = chords?.get(lower.id);
+    const memberPair = chord && chord===chords.get(upper.id);
+    if(memberPair && (lower.hand==='L'?low<=high:low>=high))return 'WIDE_CHORD_ORDER';
+    const violation = spanViolation(cfg,lower,upper,low,high);
+    if(violation==='SPAN_VIOLATION' && experimentalWideIntervals &&
+      ((memberPair && !research?.refinedChords) || wideOuterPair(cfg,lower,upper,low,high)))return null;
+    return violation;
+  };
+  const compare = (a,b) => b.notes-a.notes || (reconsider ? a.changes-b.changes : 0) || a.expansions-b.expansions ||
+    a.excess-b.excess || a.cost-b.cost;
+  const zero = {notes:0,changes:0,expansions:0,excess:0,cost:0};
+  function pairCost(a,b,fa,fb) {
+    const excess = Math.max(0, Math.abs(a.key-b.key)-comfortLimit(cfg,fa,fb));
+    const dx = (keyX(b.key,cfg)-keyX(a.key,cfg))*(a.hand==='R'?1:-1)/100;
+    return {expansions:Number(excess>0),excess,
+      cost:Math.round(Math.abs(Math.abs(dx)-Math.abs(fb-fa))*10)*cfg.weights.chordShape+
+        (dx*(fb-fa)<0 ? cfg.weights.chordOrder : 0)};
+  }
+  const timed = run.contacts.map(c=>({...c,from:new Q(c.start),to:new Q(c.end)}));
+  const lockByContact = Object.fromEntries(timed.map(c=>[c.id,[...new Set(c.ids.map(id=>locks[id]).filter(f=>f!=null))]]));
+  function solve(group, fixed) {
+    let active = [];
+    let layer = new Map([['',{...zero,fingers:[],path:null}]]);
+    for (const c of group) {
+      if (clock() >= deadline) return null;
+      const keep = active.map((a,i)=>a.to.cmp(c.from)>0?i:-1).filter(i=>i>=0);
+      active = keep.map(i=>active[i]);
+      const neighbors = fixed.filter(a=>overlap(a,c));
+      const existingLocks = lockByContact[c.id];
+      const previous = baseline[c.id];
+      const options = previous!=null || required?.has(c.id) ? [] : [0];
+      for(const finger of domains?.get(c.id) ?? candidates) {
+        if(existingLocks.length && !existingLocks.every(f=>f===finger)){countRejected('LOCK');continue;}
+        const violation = neighbors.map(a=>check(a,c,baseline[a.id],finger)).find(Boolean);
+        if(violation)countRejected(violation);
+        else options.push(finger);
+      }
+      const costs = new Map(options.filter(Boolean).map(f=>[f,neighbors.filter(a=>a.hand===c.hand).map(a=>pairCost(a,c,baseline[a.id],f))]));
+      const next = new Map();
+      for(const state of layer.values())for(const finger of options) {
+        if (++states>cfg.search.maxCandidatesPerLayer || (states%256===0 && clock()>=deadline)) return null;
+        const fingers = keep.map(i=>state.fingers[i]);
+        const violation = finger && active.map((a,i)=>fingers[i] && check(a,c,fingers[i],finger)).find(Boolean);
+        if(violation){countRejected(violation);continue;}
+        const paired = finger ? [...costs.get(finger),...active.flatMap((a,i)=>fingers[i]&&a.hand===c.hand?[pairCost(a,c,fingers[i],finger)]:[])] : [];
+        const result = {notes:state.notes+(finger?c.ids.length:0),
+          changes:state.changes+Number(previous!=null && previous!==finger),expansions:state.expansions,
+          excess:state.excess,cost:state.cost,fingers:[...fingers,finger],
+          path:finger?{id:c.id,finger,previous:state.path}:state.path};
+        for(const cost of paired){result.expansions+=cost.expansions;result.excess+=cost.excess;result.cost+=cost.cost;}
+        if(finger && [1,3,6,8,10].includes(c.key%12))
+          result.cost+=finger===1?cfg.weights.thumbBlack:finger===5?cfg.weights.pinkyBlack:0;
+        const key = result.fingers.join('');
+        if(!next.has(key)||compare(result,next.get(key))<0)next.set(key,result);
+      }
+      active.push(c);
+      if(!next.size){status='no_compatible_assignment';failureAt=c.id;return null;}
+      layer = next;
+    }
+    let best;
+    for(const value of layer.values())if(!best||compare(value,best)<0)best=value;
+    return best;
+  }
+  const canReconsider = c => reconsider?.has(c.id) && !lockByContact[c.id].length;
+  const fixed = timed.filter(c=>baseline[c.id]!=null && !canReconsider(c));
+  const pending = timed.filter(c=>baseline[c.id]==null || canReconsider(c))
+    .sort((a,b)=>a.from.cmp(b.from)||a.key-b.key||a.id.localeCompare(b.id));
+  let i=0;
+  while(i<pending.length){
+    let end = pending[i].to;
+    let j=i+1;
+    while(j<pending.length && pending[j].from.cmp(end)<0){
+      if(pending[j].to.cmp(end)>0)end=pending[j].to;
+      j++;
+    }
+    const solution = solve(pending.slice(i,j),fixed);
+    if(!solution){if(status==='complete')status='budget_exhausted';break;}
+    for(let p=solution.path;p;p=p.previous)if(p.finger!==baseline[p.id]){
+      added[p.id]=p.finger;recoveredGroups[p.id]=pending[i].id;
+    }
+    i=j;
+  }
+  const contactAssignments = {...baseline,...added};
+  // Recheck the proposed map by interval pairs, independent of DP pruning.
+  const validation = validate(run.contacts,contactAssignments,{profile:cfg,locks,experimentalWideIntervals,researchChords:chords,refinedChords:research?.refinedChords,
+    rounds:score.editor?.fermataTimeline?.rounds??score.editor?.rounds});
+  const duplicate = timed.some((a,i)=>contactAssignments[a.id]!=null && timed.slice(0,i).some(b=>
+    contactAssignments[b.id]!=null && (added[a.id]||added[b.id]) && overlap(a,b) &&
+    (a.key===b.key || (a.hand===b.hand && contactAssignments[a.id]===contactAssignments[b.id]))));
+  const invalid = duplicate || validation.conflicts.some(issue=>issue.ids?.some(id=>added[id]));
+  const assignments = {...run.assignments};
+  const unassignedReasons = {...run.unassignedReasons};
+  const recovered = [];
+  if(!invalid)for(const c of run.contacts){
+    const finger = added[c.id];
+    if(finger==null)continue;
+    for(const id of c.ids){assignments[id]=finger;delete unassignedReasons[id];}
+    if(baseline[c.id]!=null)continue;
+    recovered.push({id:c.id,notes:c.ids,hand:c.hand,midi:c.key,finger,group:recoveredGroups[c.id],
+      method:'interval_subsets',previous:c.ids.map(id=>run.unassignedReasons[id]),status:'assigned',
+      ergonomic:validation.categories?.[c.id],validation:'passed'});
+  }
+  const assigned = run.assigned+recovered.reduce((n,c)=>n+c.notes.length,0);
+  const elapsed = clock()-started;
+  const recovery = {baseline:run.assigned,additional:assigned-run.assigned,contacts:recovered,
+    remaining:run.total-assigned,states,rejected,elapsed_ms:elapsed,...(failureAt?{failureAt}:{}),status:invalid?'validation_rejected':status};
+  if(invalid)return {...run,recovery};
+  const warningCount = run.warnings.length-run.validation.warnings.length-1;
+  return {...run,assignments,contactAssignments,unassignedReasons,assigned,coverage:assigned/run.total,
+    validation,warnings:[...run.warnings.slice(0,warningCount),...validation.warnings,run.warnings.at(-1)],
+    elapsed_ms:run.elapsed_ms+elapsed,recovery};
+}
+
 const runtimeFingerings = new WeakMap();
 function setRuntimeFingering(doc, run) { if(run) runtimeFingerings.set(doc,run); else runtimeFingerings.delete(doc); }
 function baseAssignments(doc){return doc.mode==='source'?Object.fromEntries(events(doc.score).map(e=>[e.id,e.source_fingering])):(runtimeFingerings.get(doc)??doc.run).assignments;}
@@ -777,5 +940,5 @@ function edit(doc,id,finger){if(!Number.isInteger(finger)||finger<1||finger>5)th
 function commit(doc,trial){if(!trial.accepted)throw Error('Rejected');doc.history=doc.history.slice(0,doc.cursor);doc.history.push({before:trial.before,after:trial.after,ids:trial.ids,timestamp:new Date().toISOString(),engine:doc.run.version,profile:doc.run.profile.version});doc.cursor=doc.history.length;doc.manual=trial.after;doc.revision++;return doc;}
 const dbPromise=()=>new Promise((resolve,reject)=>{const req=indexedDB.open('play12-editor',1);req.onupgradeneeded=()=>req.result.createObjectStore('compositions',{keyPath:'id'});req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);});
 const Store={async get(id){const db=await dbPromise();return new Promise((res,rej)=>{const tx=db.transaction('compositions'),r=tx.objectStore('compositions').get(id);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>db.close();});},async list(){const db=await dbPromise();return new Promise((res,rej)=>{const tx=db.transaction('compositions'),r=tx.objectStore('compositions').getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>db.close();});},async put(doc,expected){const db=await dbPromise();return new Promise((res,rej)=>{const tx=db.transaction('compositions','readwrite'),store=tx.objectStore('compositions'),r=store.get(doc.id);r.onsuccess=()=>{if(expected!=null&&r.result&&r.result.revision!==expected){tx.abort();return;}store.put(clone(doc));};tx.oncomplete=()=>{db.close();res();};tx.onabort=()=>{db.close();rej(Error('Конфликт ревизии или ошибка сохранения. Изменения не перезаписаны.'));};tx.onerror=()=>rej(tx.error);});}};
-G.Play12Editor={VERSION,Q,hash,parseMusicXML,importXML,ARPEGGIO_SPREAD_QUARTERS,FERMATA_EXTENSION_FACTOR,realizeFermatas,realizeArpeggios,events,contacts,validate,validateDocument,sameScoreTiming,keyX,propose,setRuntimeFingering,effective,edit,commit,clone,Store};if(typeof module!=='undefined')module.exports=G.Play12Editor;
+G.Play12Editor={VERSION,Q,hash,parseMusicXML,importXML,ARPEGGIO_SPREAD_QUARTERS,FERMATA_EXTENSION_FACTOR,realizeFermatas,realizeArpeggios,events,contacts,validate,validateDocument,sameScoreTiming,keyX,propose,recoverPartial,setRuntimeFingering,effective,edit,commit,clone,Store};if(typeof module!=='undefined')module.exports=G.Play12Editor;
 })(typeof window!=='undefined'?window:globalThis);

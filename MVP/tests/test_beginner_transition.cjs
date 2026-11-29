@@ -51,29 +51,32 @@ test('bounded search derives 5–3–1 as one candidate and preserves the litera
     'constraint_violation');
 });
 
-test('production worker assigns the pedal-assisted chord and keeps no-pedal fallback', () => {
+test('v1.2 worker preserves the pedal-assisted chord and assigns the E03 case without pedal', () => {
   const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
   const root = path.join(__dirname,'../editor');
-  const sandbox = vm.createContext({onmessage: null, postMessage: value => { sandbox.reply=value; }});
+  const sandbox = vm.createContext({performance,onmessage:null,postMessage:value=>{sandbox.reply=structuredClone(value);}});
+  vm.runInContext('globalThis.structuredClone = value => JSON.parse(JSON.stringify(value));',sandbox);
   sandbox.importScripts = (...urls) => urls.forEach(url =>
     vm.runInContext(fs.readFileSync(path.join(root,url.split('?')[0]),'utf8'),sandbox));
   vm.runInContext(fs.readFileSync(path.join(root,'worker.js'),'utf8'),sandbox);
   const withPedal = score(pedal);
   withPedal.editor = {tempo:80};
-  const send = (input,transpose,profile=config) => {
-    sandbox.onmessage({data:{score:structuredClone(input),config:profile,transpose}});
+  const send = (input,transpose,locks={}) => {
+    sandbox.message=JSON.stringify({score:input,config,transpose,locks});
+    vm.runInContext('onmessage({data:JSON.parse(message)})',sandbox);
     assert(!sandbox.reply.error,sandbox.reply.error);
     return sandbox.reply.run;
   };
   const result = send(withPedal,0);
   assert.equal(result.assigned,6);
   assert.equal(result.validation.conflicts.length,0);
-  const {comfortSpan,octaveFingers,...legacy}=config;
-  assert.deepEqual(Object.values(send(withPedal,0,legacy).assignments),[5,3,1,5,3,1]);
   assert.deepEqual(Object.values(result.assignments),[5,2,1,5,2,1]);
-  assert.equal(result.releaseShift[0].release,'1/2');
-  assert.equal(result.releaseShift[0].status,'conditionally_feasible');
-  assert.equal(send(score([]),0).assigned,3);
+  assert.equal(result.version,'1.2.0');
+  assert.equal(result.contacts.find(contact=>contact.id==='a').end,'1/2');
+  const withoutPedal=send(score([]),0);
+  assert.equal(withoutPedal.assigned,6);
+  assert.equal(withoutPedal.contacts.find(contact=>contact.id==='c').end,'1/2');
+  assert.equal(send(score([]),0,{b:3}).assignments.b,3);
   assert.equal(send(withPedal,1).contacts[0].key,42);
   assert.equal(withPedal.score.parts[0].measures[0].events[0].pitch.midi,41);
 });

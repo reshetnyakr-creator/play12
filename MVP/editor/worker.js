@@ -1,4 +1,4 @@
-importScripts('core.js?v=stage242','contact-plan.js?v=stage19','beginner-transition.js?v=stage19');
+importScripts('fingering-v12.bundle.js?v=1.2.0');
 onmessage = ({data}) => {
   try {
     const score = data.score;
@@ -10,7 +10,7 @@ onmessage = ({data}) => {
         if (event.pitch.midi < 0 || event.pitch.midi > 127) event.editor_supported = false;
       }
     }
-    const run = Play12BeginnerTransition.proposeBeginner(score,data.config,data.locks,data.detailed);
+    const run = Play12FingeringV12.calculateV12(score,data.config,data.locks??{});
     postMessage({id:data.id,run});
   } catch (error) {
     postMessage({id:data.id,error:error.message});
