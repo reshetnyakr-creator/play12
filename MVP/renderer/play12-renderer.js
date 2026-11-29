@@ -181,6 +181,8 @@
     svg.dataset.cellHeight = String(height);
     svg.dataset.timelineOriginY = String(steps * height + edgePadding);
     svg.dataset.noteFieldWidth = String(noteFieldWidth);
+    const countAxis = handWidth + countWidth / 2;
+    svg.dataset.countAxisFromLeft = String(countAxis - Number(svg.getAttribute("viewBox").split(" ")[0]));
     svg.dataset.roundMarkerGap = String(markerGap);
     svg.dataset.rightRoundMarkerGutter = String(rightMarkerGutter);
     svg.dataset.roundMarkerDiameter = String(markerDiameter);
@@ -534,7 +536,9 @@
       options = {...options, roundMarkerPlacement: next};
       const box = svg.getAttribute("viewBox").split(" ").map(Number);
       const gutter = Number(svg.dataset.roundMarkerGap) + Number(svg.dataset.roundMarkerDiameter);
-      box[0] += right ? gutter : -gutter;
+      const shift = right ? gutter : -gutter;
+      box[0] += shift;
+      svg.dataset.countAxisFromLeft = String(Number(svg.dataset.countAxisFromLeft) - shift);
       box[2] = Number(svg.dataset.noteFieldWidth) + Number(svg.dataset.roundMarkerDiameter) +
         Number(right ? svg.dataset.rightRoundMarkerGutter : svg.dataset.roundMarkerGap);
       svg.style.width = `${box[2]}px`;

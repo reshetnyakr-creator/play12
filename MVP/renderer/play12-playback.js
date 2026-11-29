@@ -45,6 +45,8 @@
   const effectiveMidiPitch = (sourceMidiPitch, referenceZeroNote, runtimeZeroNote) =>
     sourceMidiPitch + runtimeZeroNote - referenceZeroNote;
 
+  const bpmMaximum = global.__PLAY12_MAIN__ ? 240 : 300;
+
   class PlaybackClock {
     constructor(audioContext, bpm, position = 0, tempoMap = null, originalBpm = bpm, pulseUnit = null) {
       this.context = audioContext;
@@ -67,10 +69,14 @@
     }
     setTempoMap(bpm, original) {
       const offset=original?0:bpm-this.originalBpm;
+      const unit = this.pulseUnit ?? 1;
       this.tempo=[];
       for(const entry of this.sourceTempo){
         const previous=this.tempo.at(-1);
-        this.tempo.push({at:entry.at,bpm:original&&this.pulseUnit!=null?entry.bpm:Math.max(20*(this.pulseUnit??1),entry.bpm+offset),
+        const mappedBpm = entry.bpm + offset;
+        const effectiveBpm = global.__PLAY12_MAIN__ ? clamp(mappedBpm, 20 * unit, bpmMaximum * unit) :
+          original && this.pulseUnit != null ? entry.bpm : Math.max(20 * unit, mappedBpm);
+        this.tempo.push({at:entry.at,bpm:effectiveBpm,
           seconds:previous?previous.seconds+(entry.at-previous.at)*60/previous.bpm:0});
       }
     }
@@ -288,8 +294,11 @@
       const pulseUnits=new Set(options.rounds.map(r=>r.pulseQ??null));
       this.tempoDisplayUnit=this.metricEnabled&&pulseUnits.size===1?(options.rounds[0].pulseQ??1):1;
       this.tempoDisplayName=this.metricEnabled&&(pulseUnits.size!==1||pulseUnits.has(null))?'QPM':'BPM';
-      this.clock = new PlaybackClock(this.audioContext, options.initialBpm, 0, options.tempoMap, options.originalTempo,this.metricEnabled?this.tempoDisplayUnit:null);
-      if(options.useOriginalTempo)this.clock.setBpm(options.initialBpm,true);
+      const initialBpm = global.__PLAY12_MAIN__
+        ? clamp(options.originalTempo, 20 * this.tempoDisplayUnit, bpmMaximum * this.tempoDisplayUnit)
+        : options.initialBpm;
+      this.clock = new PlaybackClock(this.audioContext, initialBpm, 0, options.tempoMap, options.originalTempo,this.metricEnabled?this.tempoDisplayUnit:null);
+      if(options.useOriginalTempo)this.clock.setBpm(initialBpm,true);
       this.fermataHolds=options.fermataHolds??[];
       this.scoreBeatPositions=this.fermataHolds.length ? options.rounds.flatMap(r=>r.beatsAt??[]) : [];
       this.audio = new WebAudioEngine(this.audioContext, this.stage);
@@ -551,6 +560,9 @@
         ? shellPadding + (this.tempoNavigator ? navigatorWidth : 0)
         : pianoRect.left - stageRect.left + (pianoRect.width - scoreWidth) / 2;
       this.svg.parentElement.style.left = `${scoreLeft}px`;
+      if (proportional) {
+        this.playline.style.setProperty('--main-count-axis', `${scoreLeft + Number(this.svg.dataset.countAxisFromLeft)}px`);
+      }
       if (compactPlayer) {
         const scoreRect = this.svg.getBoundingClientRect();
         const center = `${global.Play12TrainingShell ? global.Play12TrainingShell.anchorX(this.stage,scoreRect,progressRailWidth) : (scoreRect.left + scoreRect.right + progressRailWidth) / 2}px`;
@@ -1168,7 +1180,7 @@
       return true;
     }
     syncTempoControls() {
-      this.bpmInput.value = String(this.clock.bpm);
+      this.bpmInput.value = String(this.clock.bpm / (global.__PLAY12_MAIN__ ? this.tempoDisplayUnit : 1));
       this.bpmInput.classList.remove('is-original-tempo');
       this.syncTempoReference();
       this.stage.dataset.bpm = String(this.clock.bpm);
@@ -1323,14 +1335,16 @@
     }
     changeBpm(interaction = false) {
       const raw = this.bpmInput.value.trim();
-      if(/^\d+$/.test(raw)&&Number(raw)>=20&&Number(raw)<=300)this.setUserBpm(Number(raw)*(this.tempoDisplayUnit??1),interaction);
+      if(/^\d+$/.test(raw)&&Number(raw)>=20&&Number(raw)<=bpmMaximum)this.setUserBpm(Number(raw)*(this.tempoDisplayUnit??1),interaction);
       else this.syncTempoControls();
     }
     setUserBpm(value, interaction = true) {
       const original=value===null;
-      const bpm=original?this.clock.originalBpm:value;
       const unit=this.tempoDisplayUnit??1;
-      if(!Number.isFinite(bpm)||!original&&(bpm<20*unit||bpm>300*unit))return;
+      const bpm=original
+        ? global.__PLAY12_MAIN__ ? clamp(this.clock.originalBpm,20*unit,bpmMaximum*unit) : this.clock.originalBpm
+        : value;
+      if(!Number.isFinite(bpm)||!original&&(bpm<20*unit||bpm>bpmMaximum*unit))return;
       if(bpm===this.clock.bpm&&original===Boolean(this.clock.originalTempoSelected)){
         if(interaction)global.dispatchEvent(new CustomEvent('play12:tempo-change'));
         return;
@@ -1393,7 +1407,7 @@
     }
     adjustBpm(delta) {
       const unit=this.tempoDisplayUnit??1;
-      this.setUserBpm(clamp(this.clock.bpm+Number(delta||0)*unit,20*unit,300*unit));
+      this.setUserBpm(clamp(this.clock.bpm+Number(delta||0)*unit,20*unit,bpmMaximum*unit));
     }
     setLoopGapVisibility(active) {
       this.stage.classList.toggle("is-loop-gap", active);
@@ -1517,7 +1531,7 @@
     updateProgress(position) {
       const q = clamp(position, 0, this.totalQuarters);
       const progress = this.totalQuarters ? q / this.totalQuarters : 0;
-      this.progressHead.style.left = `${this.progressStartX + progress * (this.progressEndX - this.progressStartX)}px`;
+      if (this.progressHead) this.progressHead.style.left = `${this.progressStartX + progress * (this.progressEndX - this.progressStartX)}px`;
       this.timecode.textContent = `${this.formatTime(this.clock.secondsBetween(0,q))} / ${this.formatTime(this.clock.secondsBetween(0,this.totalQuarters))}`;
       this.stage.dataset.progress = String(progress);
       const roundPosition=this.countIn?.selected ?? this.loopGap?.loop.start ?? q;

@@ -13,7 +13,7 @@
     return Math.max(0,lo-1);
   }
 
-  const bpmMin=20,bpmMax=300;
+  const bpmMin=20,bpmMax=global.__PLAY12_MAIN__ ? 240 : 300;
   const tempoSteps=Array.from({length:bpmMax-bpmMin+1},(_,i)=>({start:i+bpmMin}));
   function create(playback,tempo=false){
     if(tempo)playback={stage:playback.stage,rounds:tempoSteps,executionY:()=>playback.controller.executionY(),
@@ -53,38 +53,24 @@
     if (scale) {
       scale.className = 'main-slider-scale ' + (tempo ? 'main-slider-tempo' : 'main-slider-round');
       scale.setAttribute('aria-hidden','true');
-      const middle = tempo ? bpmMax/2+bpmMin/2 : Math.max(1,Math.round(rounds.length/2));
-      const values = tempo ? [[bpmMin,0],[middle,50],[bpmMax,100]] :
-        [[1,0],[middle,fraction(middle-1)],[rounds.length,100]];
-      const divisions = Math.min(14, last);
-      for (let division = 0; division <= divisions && divisions > 0; division++) {
-        const position = fraction(tempo ? division * last / divisions : Math.round(division * last / divisions));
-        if (values.some(([, major]) => major === position)) continue;
+      const major = new Set(tempo ? [20,60,90,120,150,180,210,240] :
+        [0,.25,.5,.75,1].map(part => Math.round(1 + last * part)));
+      const minor = tempo
+        ? Array.from({length:(bpmMax-bpmMin)/10+1}, (_,i) => bpmMin+i*10)
+        : Array.from({length:Math.min(14,last)+1}, (_,i) => 1+Math.round(i*last/(Math.min(14,last)||1)));
+      for (const value of new Set([...major,...minor])) {
         const tick = doc.createElement('span');
-        tick.className = 'main-slider-division';
-        tick.style.bottom = position+'%';
+        tick.className = major.has(value) ? 'main-slider-tick' : 'main-slider-division';
+        tick.style.bottom = fraction(value-(tempo?bpmMin:1))+'%';
+        if (major.has(value)) tick.textContent = value;
         scale.append(tick);
       }
-      const seen = new Set();
-      for (const [value,position] of values) {
-        if (seen.has(value)) continue;
-        seen.add(value);
-        const tick = doc.createElement('span');
-        tick.className = 'main-slider-tick';
-        tick.style.bottom = position+'%';
-        tick.textContent = value;
-        const line = doc.createElement('span');
-        line.className = 'main-slider-division is-major';
-        line.style.bottom = position+'%';
-        scale.append(line,tick);
-      }
-      sourceMark = doc.createElement('span');
-      sourceMark.className = 'main-slider-origin';
-      sourceMark.hidden = true;
-      loopMark = doc.createElement('span');
-      loopMark.className = 'main-slider-loop';
-      loopMark.hidden = true;
-      scale.append(sourceMark,loopMark);
+      const marker = doc.createElement('span');
+      marker.className = tempo ? 'main-slider-origin' : 'main-slider-loop';
+      marker.hidden = true;
+      scale.append(marker);
+      if (tempo) sourceMark = marker;
+      else loopMark = marker;
       stage.append(scale);
       if (!tempo) global.addEventListener('play12:round-control',syncLoop);
     }
@@ -95,15 +81,21 @@
       loopMark.style.bottom = fraction(Number(playback.loopStartInput.value))+'%';
       loopMark.style.top = (100-fraction(Number(playback.loopEndInput.value)))+'%';
     }
-    let index=-1,travel=0,gesture=null,frame=0,blocked=false,author=null,original=false,label=null;
+    let index=-1,travel=0,gesture=null,frame=0,blocked=false,author=null,original=false,label=null,positionForOutline=null;
     const offset=i=>last?travel*i/last:0;
     function placeReference(){
       if(!reference||author===null)return;
       const anchor=indexAt(rounds,Math.round(author));
       if(sourceMark){
         sourceMark.hidden=false;
-        sourceMark.style.bottom=fraction(author-bpmMin)+'%';
-
+        const scoreTempo = playback.controller.clock.originalBpm / (playback.controller.tempoDisplayUnit ?? 1);
+        sourceMark.style.bottom=fraction(scoreTempo-bpmMin)+'%';
+        sourceMark.textContent=String(scoreTempo);
+        const digits = sourceMark.textContent.length;
+        if (digits > 3) sourceMark.style.fontSize = `${Math.min(11, 38/digits)}px`;
+        sourceMark.title=String(scoreTempo);
+        sourceMark.dataset.outside = scoreTempo < bpmMin ? 'below' : scoreTempo > bpmMax ? 'above' : '';
+        number.dataset.matchesScoreTempo=String(Math.abs(positionForOutline-scoreTempo)<1e-7);
       }
       reference.textContent=String(author);
       reference.style.setProperty('--tempo-reference-offset',`${offset(index)-offset(anchor)}px`);
@@ -113,10 +105,12 @@
     }
     function update(position,source=author,atSource=original){
       syncLoop();
-      const rounded=tempo?Math.round(position):position;
+      const rounded=tempo?clamp(Math.round(position),bpmMin,bpmMax):position;
       const current=indexAt(rounds,rounded);
       const nextLabel=tempo?String(rounded):String(current+1);
-      if(index===current&&author===source&&original===atSource&&label===nextLabel)return;
+      const exactPositionChanged = tempo && positionForOutline !== position;
+      if(index===current&&author===source&&original===atSource&&label===nextLabel&&!exactPositionChanged)return;
+      if (tempo) positionForOutline=position;
       author=source;original=atSource;label=nextLabel;
       index=current;
       number.textContent=label;
@@ -148,7 +142,7 @@
       }
       const current=index;
       index=-1;
-      update(tempo&&label!==null?Number(label):rounds[Math.max(0,current)].start);
+      update(tempo&&positionForOutline!==null?positionForOutline:rounds[Math.max(0,current)].start);
     }
     const canMove=direction=>!root.hidden&&index+direction>=0&&index+direction<=last;
     function jump(target){
@@ -159,7 +153,9 @@
         const clock=c.clock, position=clock.position;
         const visibleOffset=clock.effectiveBpmAt(position)-clock.originalBpmAt(position);
         const unit=c.tempoDisplayUnit??1;
-        const next=clock.originalBpm+visibleOffset+delta*unit;
+        const next=global.__PLAY12_MAIN__
+          ? clock.originalBpm+rounds[target].start*unit-clock.originalBpmAt(position)
+          : clock.originalBpm+visibleOffset+delta*unit;
         c.setUserBpm(next===clock.originalBpm?null:clamp(next,bpmMin*unit,bpmMax*unit));
       }else{
         playback.seek(rounds[target].start);
