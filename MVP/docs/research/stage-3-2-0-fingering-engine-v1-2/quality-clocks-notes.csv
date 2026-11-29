@@ -1,0 +1,23 @@
+event,hand,key,measure,pitch,before,after,group,beforePose,afterPose,at,beforeBinding,afterBinding,next,firstHandPathDifference,classification
+P1.m1.e8,L,58,2,"{""step"":""B"",""alter"":-1,""octave"":3,""midi"":58}",3,4,1,1,0,4/1,"[[3,58]]","[[2,63],[4,58]]","[""P1.m2.e8""]",comfort and transfers,undetermined_individually
+P1.m4.e5,L,55,5,"{""step"":""G"",""alter"":0,""octave"":3,""midi"":55}",5,1,2,1,1,16/1,"[[2,63],[4,58],[5,55]]",[],"[""P1.m5.e4"",""P1.m5.e5"",""P1.m5.e6""]",comfort and transfers,undetermined_individually
+P1.m4.e6,L,58,5,"{""step"":""B"",""alter"":-1,""octave"":3,""midi"":58}",4,2,2,1,1,16/1,"[[2,63],[4,58],[5,55]]",[],"[""P1.m5.e4"",""P1.m5.e5"",""P1.m5.e6""]",comfort and transfers,undetermined_individually
+P1.m4.e7,L,63,5,"{""step"":""E"",""alter"":-1,""octave"":4,""midi"":63}",2,4,2,1,1,16/1,"[[2,63],[4,58],[5,55]]",[],"[""P1.m5.e4"",""P1.m5.e5"",""P1.m5.e6""]",comfort and transfers,undetermined_individually
+P1.m12.e8,L,46,13,"{""step"":""B"",""alter"":-1,""octave"":2,""midi"":46}",3,4,3,4,3,48/1,"[[3,46]]","[[2,51],[4,46]]","[""P1.m13.e8""]",comfort and transfers,undetermined_individually
+P1.m15.e8,L,55,16,"{""step"":""G"",""alter"":0,""octave"":3,""midi"":55}",5,1,4,1,1,60/1,"[[2,63],[4,58],[5,55]]",[],"[""P1.m16.e8"",""P1.m16.e9"",""P1.m16.e10""]",comfort and transfers,undetermined_individually
+P1.m15.e9,L,58,16,"{""step"":""B"",""alter"":-1,""octave"":3,""midi"":58}",4,2,4,1,1,60/1,"[[2,63],[4,58],[5,55]]",[],"[""P1.m16.e8"",""P1.m16.e9"",""P1.m16.e10""]",comfort and transfers,undetermined_individually
+P1.m15.e10,L,63,16,"{""step"":""E"",""alter"":-1,""octave"":4,""midi"":63}",2,4,4,1,1,60/1,"[[2,63],[4,58],[5,55]]",[],"[""P1.m16.e8"",""P1.m16.e9"",""P1.m16.e10""]",comfort and transfers,undetermined_individually
+P1.m1.e4,R,70,2,"{""step"":""B"",""alter"":-1,""octave"":4,""midi"":70}",3,2,1,2,1,6/1,"[[3,70]]","[[1,65],[2,70],[4,73]]","[""P1.m1.e5""]",comfort and transfers,undetermined_individually
+P1.m2.e4,R,70,3,"{""step"":""B"",""alter"":-1,""octave"":4,""midi"":70}",3,2,1,4,1,10/1,"[[3,70]]","[[1,65],[2,70],[4,73]]","[""P1.m2.e5""]",comfort and transfers,undetermined_individually
+P1.m6.e0,R,73,7,"{""step"":""D"",""alter"":-1,""octave"":5,""midi"":73}",3,4,5,0,0,24/1,"[[3,73]]","[[4,73]]","[""P1.m6.e1""]",comfort and transfers,undetermined_individually
+P1.m6.e1,R,73,7,"{""step"":""D"",""alter"":-1,""octave"":5,""midi"":73}",3,4,6,0,0,25/1,"[[3,73]]","[[4,73]]","[""P1.m6.e2""]",comfort and transfers,undetermined_individually
+P1.m6.e2,R,73,7,"{""step"":""D"",""alter"":-1,""octave"":5,""midi"":73}",3,4,7,0,0,26/1,"[[3,73]]","[[4,73]]","[""P1.m6.e3""]",comfort and transfers,undetermined_individually
+P1.m6.e3,R,73,7,"{""step"":""D"",""alter"":-1,""octave"":5,""midi"":73}",3,4,8,0,0,27/1,"[[3,73]]","[[4,73]]","[""P1.m6.e4""]",comfort and transfers,undetermined_individually
+P1.m6.e4,R,70,7,"{""step"":""B"",""alter"":-1,""octave"":4,""midi"":70}",4,3,8,1,1,55/2,"[[4,70]]","[[3,70]]","[""P1.m7.e0""]",comfort and transfers,undetermined_individually
+P1.m7.e0,R,72,8,"{""step"":""C"",""alter"":0,""octave"":5,""midi"":72}",5,4,8,1,1,28/1,"[[4,70],[5,72]]","[[3,70],[4,72]]","[""P1.m7.e1""]",comfort and transfers,undetermined_individually
+P1.m7.e1,R,70,8,"{""step"":""B"",""alter"":-1,""octave"":4,""midi"":70}",4,3,8,1,1,57/2,"[[4,70],[5,72]]","[[3,70],[4,72]]","[""P1.m7.e2""]",comfort and transfers,undetermined_individually
+P1.m7.e2,R,68,8,"{""step"":""A"",""alter"":-1,""octave"":4,""midi"":68}",3,2,8,1,1,59/2,"[[3,68],[4,70],[5,72]]","[[2,68],[3,70],[4,72]]","[""P1.m8.e1""]",comfort and transfers,undetermined_individually
+P1.m8.e1,R,61,9,"{""step"":""D"",""alter"":-1,""octave"":4,""midi"":61}",2,3,9,0,0,35/1,"[[2,61]]","[[3,61]]","[""P1.m9.e0""]",comfort and transfers,undetermined_individually
+P1.m9.e0,R,61,10,"{""step"":""D"",""alter"":-1,""octave"":4,""midi"":61}",2,3,10,0,0,36/1,"[[2,61]]","[[3,61]]","[""P1.m9.e1""]",comfort and transfers,undetermined_individually
+P1.m12.e4,R,70,13,"{""step"":""B"",""alter"":-1,""octave"":4,""midi"":70}",3,2,10,4,3,50/1,"[[3,70]]","[[1,65],[2,70],[4,73]]","[""P1.m12.e5""]",comfort and transfers,undetermined_individually
+P1.m13.e4,R,70,14,"{""step"":""B"",""alter"":-1,""octave"":4,""midi"":70}",3,2,10,6,3,54/1,"[[3,70]]","[[1,65],[2,70],[4,73]]","[""P1.m13.e5""]",comfort and transfers,undetermined_individually

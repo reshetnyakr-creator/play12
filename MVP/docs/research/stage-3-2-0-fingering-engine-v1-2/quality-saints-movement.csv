@@ -1,0 +1,5 @@
+hand,at,delta,before,after,previous,current,beforeTransfer,afterTransfer
+L,23/1,100,0,100,"[""P2.m5.e0""]","[""P2.m6.e0""]",False,False
+L,31/1,-100,100,0,"[""P2.m7.e0""]","[""P2.m8.e0""]",True,False
+L,39/1,200,465,665,"[""P2.m9.e0""]","[""P2.m10.e0""]",True,True
+L,47/1,100,300,400,"[""P2.m11.e0""]","[""P2.m12.e0""]",True,True
