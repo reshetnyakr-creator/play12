@@ -160,10 +160,12 @@
     const rightRibbonSpace = hasRightRibbons ? ribbonWidth + ribbonGap : 0;
     const markerDiameter = cfg.roundMarkerDiameter * cfg.zoom;
     const markerGap = cfg.roundMarkerGap * cfg.zoom;
+    const rightMarkerGap = global.__PLAY12_MAIN__ ? Math.min(markerGap, 3 * cfg.zoom) : markerGap;
+    const rightMarkerGutter = Math.min(markerGap, rightMarkerGap + 3 * cfg.zoom);
     const noteFieldWidth = totalWidth + edgePadding * 2 + leftRibbonSpace + rightRibbonSpace;
-    const renderedWidth = noteFieldWidth + markerGap + markerDiameter;
     const noteFieldLeft = -edgePadding - leftRibbonSpace;
     const markersRight = cfg.roundMarkerPlacement === "right-top";
+    const renderedWidth = noteFieldWidth + (markersRight ? rightMarkerGutter : markerGap) + markerDiameter;
     const viewportY = (steps - lastRow) * height - edgePadding;
     svg.setAttribute("viewBox", `${markersRight ? noteFieldLeft : noteFieldLeft - markerGap - markerDiameter} ${viewportY} ${renderedWidth} ${(lastRow-firstRow) * height + edgePadding * 2}`);
     svg.dataset.windowShiftY = String((steps - lastRow) * height);
@@ -180,6 +182,7 @@
     svg.dataset.timelineOriginY = String(steps * height + edgePadding);
     svg.dataset.noteFieldWidth = String(noteFieldWidth);
     svg.dataset.roundMarkerGap = String(markerGap);
+    svg.dataset.rightRoundMarkerGutter = String(rightMarkerGutter);
     svg.dataset.roundMarkerDiameter = String(markerDiameter);
 
     const make = (tag, attrs = {}, text = null) => {
@@ -226,13 +229,13 @@
       roundStart += length;
       if (window && (roundStart < firstRow * stepQ || measureStart > lastRow * stepQ)) return;
       const centerY = (steps - (measureStart + length / 2 - startQ) / stepQ) * height;
-      const centerX = markersRight ? noteFieldLeft + noteFieldWidth + markerGap + markerDiameter / 2 :
+      const centerX = markersRight ? noteFieldLeft + noteFieldWidth + rightMarkerGap + markerDiameter / 2 :
         noteFieldLeft - markerGap - markerDiameter / 2;
       const marker = global.document.createElementNS(svgNS, "g");
       marker.setAttribute("class", "play12-round-marker");
       marker.setAttribute("data-round-marker", String(index + 1));
       marker.setAttribute("data-round-left-x",String(noteFieldLeft - markerGap - markerDiameter / 2));
-      marker.setAttribute("data-round-right-x",String(noteFieldLeft + noteFieldWidth + markerGap + markerDiameter / 2));
+      marker.setAttribute("data-round-right-x",String(noteFieldLeft + noteFieldWidth + rightMarkerGap + markerDiameter / 2));
       marker.setAttribute("data-round-top-x", String(noteFieldLeft + noteFieldWidth / 2));
       marker.setAttribute("data-round-top-y", String((steps - (roundStart - startQ) / stepQ) * height));
       marker.setAttribute("transform", (markersRight||cfg.roundMarkerPlacement==='left-top')?`translate(${centerX} ${marker.getAttribute("data-round-top-y")})`:cfg.roundMarkerPlacement==='top-center'?`translate(${marker.getAttribute("data-round-top-x")} ${marker.getAttribute("data-round-top-y")})`:`translate(${centerX} ${centerY})`);
@@ -532,6 +535,9 @@
       const box = svg.getAttribute("viewBox").split(" ").map(Number);
       const gutter = Number(svg.dataset.roundMarkerGap) + Number(svg.dataset.roundMarkerDiameter);
       box[0] += right ? gutter : -gutter;
+      box[2] = Number(svg.dataset.noteFieldWidth) + Number(svg.dataset.roundMarkerDiameter) +
+        Number(right ? svg.dataset.rightRoundMarkerGutter : svg.dataset.roundMarkerGap);
+      svg.style.width = `${box[2]}px`;
       svg.setAttribute("viewBox", box.join(" "));
       for (const marker of svg.querySelectorAll(".play12-round-marker")) {
         const x = marker.getAttribute(right ? "data-round-right-x" : "data-round-left-x");

@@ -528,15 +528,17 @@
       const scoreWidth = localWorkspace ? parseFloat(this.svg.style.width) : this.svg.getBoundingClientRect().width;
       const noteFieldWidth = Number(this.svg.dataset.noteFieldWidth) || scoreWidth;
       const compactPlayer = this.stage.closest(".mvp-playback-host");
-      const shellPadding = 7;
+      const proportional = this.stage.closest(".is-proportional");
+      const shellPadding = proportional ? 0 : 7;
       const compactNavigator = this.tempoNavigator && (global.innerWidth<=375||['phone-portrait','tablet-landscape'].includes(global.Play12Responsive?.state));
-      const navigatorWidth = this.stage.closest(".is-proportional") ? 64 : compactNavigator ? 30 : 44;
+      const navigatorWidth = proportional ? 67 : compactNavigator ? 30 : 44;
       const progressRailWidth = this.stage.classList?.contains?.('has-round-progress') ? 32 : 0;
       if (compactPlayer) {
         const unifiedBoardWidth = scoreWidth + progressRailWidth + shellPadding * 2 + (this.roundNavigator ? navigatorWidth : 0) + (this.tempoNavigator ? navigatorWidth : 0);
         this.stage.style.width = `${unifiedBoardWidth}px`;
         if(localWorkspace)this.stage.parentElement.style.width=`${unifiedBoardWidth}px`;
         this.stage.dataset.playerShellPadding = String(shellPadding);
+        if (proportional) this.stage.style.setProperty("--main-slider-width", `${navigatorWidth}px`);
         this.stage.style.setProperty('--mvp-score-start',`${shellPadding+(this.tempoNavigator?navigatorWidth:0)}px`);
         this.stage.style.setProperty('--mvp-score-width',`${scoreWidth}px`);
         this.stage.style.setProperty('--mvp-progress-rail-width',`${progressRailWidth}px`);
@@ -563,7 +565,7 @@
       this.svg.parentElement.style.height = `${executionHeight + 1}px`;
       // Round markers sit at the left edge of the score viewport.
       this.svg.parentElement.style.overflow = "visible";
-      this.svg.parentElement.style.clipPath = this.stage.closest(".is-proportional") ? "inset(0 -5px 0 0)" : "inset(0 0 0 -5px)";
+      this.svg.parentElement.style.clipPath = proportional ? "inset(0 -5px 0 0)" : "inset(0 0 0 -5px)";
       if (compactPlayer && (document.body.classList.contains("play12-onboarding-listen") || document.body.classList.contains("play12-training-shell"))) {
         const shell = this.stage.querySelector(".unified-playback-block");
         if (shell) shell.style.height = `${executionHeight + 1}px`;

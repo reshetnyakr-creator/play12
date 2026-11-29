@@ -56,6 +56,15 @@
       const middle = tempo ? bpmMax/2+bpmMin/2 : Math.max(1,Math.round(rounds.length/2));
       const values = tempo ? [[bpmMin,0],[middle,50],[bpmMax,100]] :
         [[1,0],[middle,fraction(middle-1)],[rounds.length,100]];
+      const divisions = Math.min(14, last);
+      for (let division = 0; division <= divisions && divisions > 0; division++) {
+        const position = fraction(tempo ? division * last / divisions : Math.round(division * last / divisions));
+        if (values.some(([, major]) => major === position)) continue;
+        const tick = doc.createElement('span');
+        tick.className = 'main-slider-division';
+        tick.style.bottom = position+'%';
+        scale.append(tick);
+      }
       const seen = new Set();
       for (const [value,position] of values) {
         if (seen.has(value)) continue;
@@ -64,7 +73,10 @@
         tick.className = 'main-slider-tick';
         tick.style.bottom = position+'%';
         tick.textContent = value;
-        scale.append(tick);
+        const line = doc.createElement('span');
+        line.className = 'main-slider-division is-major';
+        line.style.bottom = position+'%';
+        scale.append(line,tick);
       }
       sourceMark = doc.createElement('span');
       sourceMark.className = 'main-slider-origin';
@@ -91,7 +103,7 @@
       if(sourceMark){
         sourceMark.hidden=false;
         sourceMark.style.bottom=fraction(author-bpmMin)+'%';
-        sourceMark.textContent=String(author);
+
       }
       reference.textContent=String(author);
       reference.style.setProperty('--tempo-reference-offset',`${offset(index)-offset(anchor)}px`);
