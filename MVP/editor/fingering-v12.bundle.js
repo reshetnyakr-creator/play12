@@ -159,7 +159,7 @@ function evaluate(input,{budget=3_000_000,proveRepeats=true}={}){
   const map={}, attempts={}, exceptions=[], unresolved=[], witnesses={};
   for(const hand of ['L','R']){
     const local=eligible.filter(c=>c.hand===hand);
-    const config={constraints,events,locks:manual,budget};
+    const config={constraints,events,locks:manual,budget,melodyVoice:score.editor?.melodyVoice};
     const exact=solveHand(local,input.map??{},configuration,{...config,hardPosition:true,hardDifferent:true});
     let chosen=exact;
     if(exact.status==='infeasible')chosen=solveHand(local,input.map??{},configuration,config);
@@ -247,7 +247,7 @@ function evaluate(input,{budget=3_000_000,proveRepeats=true}={}){
         for(const finger of [1,2,3,4,5]){
           if(finger===map[contact.id])continue;
           const trial=solveHand(local,input.map??{},configuration,{
-            constraints,events,locks:manual,budget,force:{[contact.id]:finger}
+            constraints,events,locks:manual,budget,melodyVoice:score.editor?.melodyVoice,force:{[contact.id]:finger}
           });
           paths.push({finger,status:trial.status,cost:trial.cost,
             reason:trial.status==='exact'?'compare_complete_path_with_selected':trial.status});
@@ -316,8 +316,8 @@ function run(input,options={}){
     const depth=current.input.releases?.length??0;
     if(Object.values(current.result.attempts).some(a=>a.status==='budget'))incomplete=true;
     if(Object.values(current.result.attempts).every(a=>a.status==='exact')&&current.result.validation.ok){
-      const score=Object.values(current.result.attempts).reduce((sum,a)=>sum.map((n,i)=>n+a.cost[i]),
-        Array(9).fill(0));
+      const costs=Object.values(current.result.attempts).map(attempt=>attempt.cost);
+      const score=costs[0].map((value,i)=>value+costs[1][i]);
       const ordered=pathRank(score);
       const rank=[...ordered.slice(0,5),depth,...ordered.slice(5)];
       if(!best||compareCost(rank,best.rank)<0)best={...current,rank};
@@ -1668,6 +1668,7 @@ module.exports={solveHand,optimize,simultaneousPair,groupLayers,transitions};
 'use strict';
 const E=require("editor/core.js");
 const {commonPosition,continuePosition}=require("docs/research/stage-3-2-0-fingering-engine-v1-2/position-model.cjs");
+const {classifyMelodicEdges,link}=require("docs/research/stage-3-2-0-fingering-engine-v1-2/melodic-context.cjs");
 const {Q}=E;
 const cmp=(a,b)=>new Q(a).cmp(b);
 const fingers=[1,2,3,4,5];
@@ -1677,7 +1678,7 @@ function compareCost(a,b){
   return i<0?0:a[i]-b[i];
 }
 function pathRank(cost){
-  return [cost[0],cost[1],cost[8],...cost.slice(2,8)];
+  return [cost[0],cost[1],cost[8],...cost.slice(2,6),cost[10]??0,cost[9]??0,...cost.slice(6,8)];
 }
 function comparePaths(a,b){return compareCost(pathRank(a),pathRank(b));}
 function positionChange(a,b,f,g){
@@ -1731,9 +1732,14 @@ function position(layer,map,p){
   return layer.reduce((sum,c)=>sum+E.keyX(c.key,p)-(c.hand==='R'?1:-1)*(map[c.id]-1)*100,0)/layer.length;
 }
 
-function solveHand(contacts,before,profile,{constraints,events={},locks={},excluded=new Set(),budget=3000000,avoid=null,hardPosition=false,hardDifferent=false,hardRetention=false,force={}}){
+function solveHand(contacts,before,profile,{constraints,events={},locks={},excluded=new Set(),budget=3000000,avoid=null,hardPosition=false,hardDifferent=false,hardRetention=false,force={},melodyVoice}){
   const layers=groupLayers(contacts);
-  let previous=[], held=[], states=new Map([['',{cost:[0,0,0,0,0,0,0,0,0],fingers:{},path:null}]]);
+  const melodic=classifyMelodicEdges(layers,events);
+  const inMelody=contact=>Boolean(melodyVoice)&&contact.ids.some(id=>{
+    const note=events[id];
+    return note&&note.hand===melodyVoice.hand&&note.staff===melodyVoice.staff&&note.voice===melodyVoice.voice;
+  });
+  let previous=[], held=[], states=new Map([['',{cost:[0,0,0,0,0,0,0,0,0,0,0],fingers:{},path:null}]]);
   const sequence=[];
   let visited=0;
   const pinned=c=>c.ids.some(id=>locks[id]!=null);
@@ -1742,6 +1748,8 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
     const edges=transitions(previous,layer,events).filter(([a,b])=>a.key!==b.key&&
       !excluded.has(a.id)&&!excluded.has(b.id)&&!(pinned(a)&&pinned(b)));
     sequence.push(...edges);
+    const melodyEdges=layer.length>1||previous.length>1?
+      edges.filter(([from,to])=>inMelody(from)&&inMelody(to)&&Math.abs(from.key-to.key)<=2):[];
     const next=new Map();
     const poses=new Map();
     const beginsGroup=!held.length||held.every(c=>cmp(c.end,layer[0].start)<0);
@@ -1772,8 +1780,20 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
           if(hardRetention&&advance.transfer)return;
           const comfortPenalty=Number(!poses.get(key));
           const stateKey=key+':'+advance.bindings.map(c=>c.finger+'='+c.key).join(',');
+          // A classified, retained position favours the natural progression.
+          // The contextual preference cannot override the joint L2.1 filter.
+          const melodicBreak=advance.transfer?0:edges.filter(([a,b])=>{
+            const kind=melodic.get(link(a,b));
+            if(!kind)return false;
+            const step=positionChange(a,b,state.fingers[a.id],map[b.id]);
+            return step.reversed||kind==='scale'&&step.nonadjacent;
+          }).length;
+          const interruptedMelody=advance.transfer?0:melodyEdges.filter(([a,b])=>{
+            const step=positionChange(a,b,state.fingers[a.id],map[b.id]);
+            return step.reversed||step.nonadjacent;
+          }).length;
           const local=[repeated.length,reversal,nonadjacent,shortOnBlack,expansions+comfortPenalty,excess,shift,
-            shape+shift*profile.weights.positionShift+repeated.length*profile.weights.sameFingerMove,Number(advance.transfer)];
+            shape+shift*profile.weights.positionShift+repeated.length*profile.weights.sameFingerMove,Number(advance.transfer),melodicBreak,interruptedMelody];
           const cost=state.cost.map((v,i)=>v+local[i]);
           if(!next.has(stateKey)||comparePaths(cost,next.get(stateKey).cost)<0)next.set(stateKey,{
             bindings:advance.bindings,
@@ -1866,6 +1886,63 @@ function continuePosition(previous,current,profile){
 }
 
 module.exports={commonPosition,continuePosition};
+
+},
+"docs/research/stage-3-2-0-fingering-engine-v1-2/melodic-context.cjs":function(module,require){
+'use strict';
+
+const {Q}=require("editor/core.js");
+
+const diatonic=[2,2,1,2,2,2,1];
+const followsScale=steps=>diatonic.some((_,offset)=>
+  steps.every((step,i)=>step===diatonic[(i+offset)%diatonic.length]));
+const triads=new Set(['0,3,6','0,3,7','0,4,7','0,4,8']);
+const pc=key=>((key%12)+12)%12;
+const link=(from,to)=>JSON.stringify([from.id,to.id]);
+
+function classifyMelodicEdges(layers,events){
+  const melodic=new Map();
+  let line=[], direction=0, stepwise=null;
+  function flush(){
+    if(line.length>=3){
+      const steps=line.slice(1).map((note,i)=>Math.abs(note.key-line[i].key));
+      const scale=steps.length>=3&&(followsScale(steps)||followsScale(steps.slice().reverse()));
+      const pitches=[...new Set(line.map(note=>pc(note.key)))];
+      const arpeggio=pitches.length===3&&steps.every(step=>step>=3&&step<12)&&pitches.some(root=>
+        triads.has(pitches.map(pitch=>pc(pitch-root)).sort((a,b)=>a-b).join(',')));
+      if(scale||arpeggio)for(let i=1;i<line.length;i++)
+        melodic.set(link(line[i-1],line[i]),scale?'scale':'arpeggio');
+    }
+    line=[];
+    direction=0;
+    stepwise=null;
+  }
+  for(const layer of layers){
+    const note=layer.length===1?layer[0]:null;
+    const event=note?.ids.length===1?events[note.ids[0]]:null;
+    if(event?.voice==null){flush();continue;}
+    const previous=line.at(-1);
+    if(previous){
+      const prior=events[previous.ids[0]];
+      const distance=note.key-previous.key;
+      const delta=Math.sign(distance);
+      const step=Math.abs(distance)<=2;
+      const joined=new Q(previous.end).cmp(note.start)===0&&event.voice===prior.voice&&
+        event.staff===prior.staff&&event.hand===prior.hand;
+      if(!joined||!delta){flush();}
+      else if(direction&&(delta!==direction||step!==stepwise)){
+        flush();
+        line.push(previous);
+      }
+      if(joined&&delta){direction=delta;stepwise=step;}
+    }
+    line.push(note);
+  }
+  flush();
+  return melodic;
+}
+
+module.exports={classifyMelodicEdges,link};
 
 },
 "docs/research/stage-3-2-0-fingering-engine-v1-2/verify.cjs":function(module,require){

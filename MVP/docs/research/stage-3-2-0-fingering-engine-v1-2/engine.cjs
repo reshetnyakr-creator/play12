@@ -127,7 +127,7 @@ function evaluate(input,{budget=3_000_000,proveRepeats=true}={}){
   const map={}, attempts={}, exceptions=[], unresolved=[], witnesses={};
   for(const hand of ['L','R']){
     const local=eligible.filter(c=>c.hand===hand);
-    const config={constraints,events,locks:manual,budget};
+    const config={constraints,events,locks:manual,budget,melodyVoice:score.editor?.melodyVoice};
     const exact=solveHand(local,input.map??{},configuration,{...config,hardPosition:true,hardDifferent:true});
     let chosen=exact;
     if(exact.status==='infeasible')chosen=solveHand(local,input.map??{},configuration,config);
@@ -215,7 +215,7 @@ function evaluate(input,{budget=3_000_000,proveRepeats=true}={}){
         for(const finger of [1,2,3,4,5]){
           if(finger===map[contact.id])continue;
           const trial=solveHand(local,input.map??{},configuration,{
-            constraints,events,locks:manual,budget,force:{[contact.id]:finger}
+            constraints,events,locks:manual,budget,melodyVoice:score.editor?.melodyVoice,force:{[contact.id]:finger}
           });
           paths.push({finger,status:trial.status,cost:trial.cost,
             reason:trial.status==='exact'?'compare_complete_path_with_selected':trial.status});
@@ -284,8 +284,8 @@ function run(input,options={}){
     const depth=current.input.releases?.length??0;
     if(Object.values(current.result.attempts).some(a=>a.status==='budget'))incomplete=true;
     if(Object.values(current.result.attempts).every(a=>a.status==='exact')&&current.result.validation.ok){
-      const score=Object.values(current.result.attempts).reduce((sum,a)=>sum.map((n,i)=>n+a.cost[i]),
-        Array(9).fill(0));
+      const costs=Object.values(current.result.attempts).map(attempt=>attempt.cost);
+      const score=costs[0].map((value,i)=>value+costs[1][i]);
       const ordered=pathRank(score);
       const rank=[...ordered.slice(0,5),depth,...ordered.slice(5)];
       if(!best||compareCost(rank,best.rank)<0)best={...current,rank};

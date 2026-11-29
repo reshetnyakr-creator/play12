@@ -1,6 +1,7 @@
 'use strict';
 const E=require('../../../editor/core');
 const {commonPosition,continuePosition}=require('./position-model.cjs');
+const {classifyMelodicEdges,link}=require('./melodic-context.cjs');
 const {Q}=E;
 const cmp=(a,b)=>new Q(a).cmp(b);
 const fingers=[1,2,3,4,5];
@@ -10,7 +11,7 @@ function compareCost(a,b){
   return i<0?0:a[i]-b[i];
 }
 function pathRank(cost){
-  return [cost[0],cost[1],cost[8],...cost.slice(2,8)];
+  return [cost[0],cost[1],cost[8],...cost.slice(2,6),cost[10]??0,cost[9]??0,...cost.slice(6,8)];
 }
 function comparePaths(a,b){return compareCost(pathRank(a),pathRank(b));}
 function positionChange(a,b,f,g){
@@ -64,9 +65,14 @@ function position(layer,map,p){
   return layer.reduce((sum,c)=>sum+E.keyX(c.key,p)-(c.hand==='R'?1:-1)*(map[c.id]-1)*100,0)/layer.length;
 }
 
-function solveHand(contacts,before,profile,{constraints,events={},locks={},excluded=new Set(),budget=3000000,avoid=null,hardPosition=false,hardDifferent=false,hardRetention=false,force={}}){
+function solveHand(contacts,before,profile,{constraints,events={},locks={},excluded=new Set(),budget=3000000,avoid=null,hardPosition=false,hardDifferent=false,hardRetention=false,force={},melodyVoice}){
   const layers=groupLayers(contacts);
-  let previous=[], held=[], states=new Map([['',{cost:[0,0,0,0,0,0,0,0,0],fingers:{},path:null}]]);
+  const melodic=classifyMelodicEdges(layers,events);
+  const inMelody=contact=>Boolean(melodyVoice)&&contact.ids.some(id=>{
+    const note=events[id];
+    return note&&note.hand===melodyVoice.hand&&note.staff===melodyVoice.staff&&note.voice===melodyVoice.voice;
+  });
+  let previous=[], held=[], states=new Map([['',{cost:[0,0,0,0,0,0,0,0,0,0,0],fingers:{},path:null}]]);
   const sequence=[];
   let visited=0;
   const pinned=c=>c.ids.some(id=>locks[id]!=null);
@@ -75,6 +81,8 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
     const edges=transitions(previous,layer,events).filter(([a,b])=>a.key!==b.key&&
       !excluded.has(a.id)&&!excluded.has(b.id)&&!(pinned(a)&&pinned(b)));
     sequence.push(...edges);
+    const melodyEdges=layer.length>1||previous.length>1?
+      edges.filter(([from,to])=>inMelody(from)&&inMelody(to)&&Math.abs(from.key-to.key)<=2):[];
     const next=new Map();
     const poses=new Map();
     const beginsGroup=!held.length||held.every(c=>cmp(c.end,layer[0].start)<0);
@@ -105,8 +113,20 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
           if(hardRetention&&advance.transfer)return;
           const comfortPenalty=Number(!poses.get(key));
           const stateKey=key+':'+advance.bindings.map(c=>c.finger+'='+c.key).join(',');
+          // A classified, retained position favours the natural progression.
+          // The contextual preference cannot override the joint L2.1 filter.
+          const melodicBreak=advance.transfer?0:edges.filter(([a,b])=>{
+            const kind=melodic.get(link(a,b));
+            if(!kind)return false;
+            const step=positionChange(a,b,state.fingers[a.id],map[b.id]);
+            return step.reversed||kind==='scale'&&step.nonadjacent;
+          }).length;
+          const interruptedMelody=advance.transfer?0:melodyEdges.filter(([a,b])=>{
+            const step=positionChange(a,b,state.fingers[a.id],map[b.id]);
+            return step.reversed||step.nonadjacent;
+          }).length;
           const local=[repeated.length,reversal,nonadjacent,shortOnBlack,expansions+comfortPenalty,excess,shift,
-            shape+shift*profile.weights.positionShift+repeated.length*profile.weights.sameFingerMove,Number(advance.transfer)];
+            shape+shift*profile.weights.positionShift+repeated.length*profile.weights.sameFingerMove,Number(advance.transfer),melodicBreak,interruptedMelody];
           const cost=state.cost.map((v,i)=>v+local[i]);
           if(!next.has(stateKey)||comparePaths(cost,next.get(stateKey).cost)<0)next.set(stateKey,{
             bindings:advance.bindings,

@@ -304,3 +304,35 @@ test('R02 verifier rejects missing assignments and inconsistent assignment statu
   assert.ok(mutate(a=>{a.n0.finger=null;}).includes('R02_STATUS:n0'));
   assert.ok(mutate(a=>{a.n0.status='unassigned';}).includes('R02_STATUS:n0'));
 });
+
+test('Context recognises diatonic runs and broken triads across bars, with rests and distinct voices as boundaries',()=>{
+  const {classifyMelodicEdges}=require('./melodic-context.cjs');
+  const inspect=(keys,change=()=>{})=>{
+    const input=fixture(keys.map((key,i)=>[key,i,i+1]));
+    change(input);
+    return [...classifyMelodicEdges(input.contacts.map(contact=>[contact]),input.events).values()];
+  };
+  assert.deepEqual(inspect([60,62,64,65,67,69,71,72,74]),Array(8).fill('scale'));
+  assert.deepEqual(inspect([72,71,69,67,65]),Array(4).fill('scale'));
+  assert.deepEqual(inspect([60,61,62,63]),[]);
+  assert.deepEqual(inspect([60,64,67,72]),Array(3).fill('arpeggio'));
+  assert.deepEqual(inspect([60,64,68,73]),[]);
+  assert.deepEqual(inspect([60,64,67],input=>{input.contacts[0].end='1/2';}),[]);
+  assert.deepEqual(inspect([60,64,67],input=>{input.events.n1.voice='2';}),[]);
+});
+
+test('R32 applies the chord melody criterion only to a specified voice',()=>{
+  const {solveHand}=require('./search.cjs');
+  const input=fixture([[57,0,2],[64,0,1],[65,1,2]]);
+  Object.values(input.events).forEach(event=>{event.staff=1;});
+  input.events.n0.voice='2';
+  const options={events:input.events,constraints:{chords:new Map(),domains:new Map()},
+    force:{n0:1,n1:3,n2:5}};
+  const unspecified=solveHand(input.contacts,{},profile,options);
+  const specified=solveHand(input.contacts,{},profile,{...options,melodyVoice:{hand:'R',staff:1,voice:'1'}});
+  assert.equal(unspecified.status,'exact');
+  assert.equal(specified.status,'exact');
+  assert.equal(unspecified.cost[10],0);
+  assert.equal(specified.cost[10],1);
+  assert.deepEqual(specified.cost.slice(0,9),unspecified.cost.slice(0,9));
+});
