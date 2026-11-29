@@ -172,7 +172,42 @@ function connectMidi(){const midi=window.play12MidiDiagnostic;if(!midi)return;if
 const render=()=>{const status=midi.currentStatus?.status||'no-input',view=midiPresentation(status);label.textContent=view.text+(view.connected&&calibrationHint?' · '+calibrationHint:'');label.title=view.title;label.setAttribute('data-midi-status',view.connected?'connected':status);connect.hidden=view.connected&&!['unusual','confirm','invalid','verify-retry'].includes(midi.calibrationMode);connect.disabled=view.disabled;connect.textContent=view.connected?({unusual:t('Использовать диапазон'),confirm:t('Подтвердить диапазон'),invalid:t('Повторить калибровку'),'verify-retry':t('Проверить ещё раз')}[midi.calibrationMode]||t('Подключить MIDI')):t('Подключить MIDI');if(!view.connected)calibrationHint='';};
 const calibrateIfNeeded=()=>{const cal=midi.getCalibration();if(midi.currentStatus?.status==='connected'&&!midi.calibrationMode&&(!cal?.verified||!midi.inputHandlers.has(cal.inputId)))midi.beginCalibration();};
 const connect=button(t('Подключить MIDI'),async()=>{if(midi.currentStatus?.status==='connected'){const commands={unusual:'useUnusualRange',confirm:'confirmRange',invalid:'retryCalibration','verify-retry':'retryFunctionVerification'};const command=commands[midi.calibrationMode];if(command)midi[command]();else calibrateIfNeeded();return;}controller.playback.unlockAudio();await midi.enable();calibrateIfNeeded();});panel.append(label,connect);footer.append(panel);
-midi.addCalibrationListener(e=>{if(midi.currentStatus?.status!=='connected')return;calibrationHint=({'capture-left':t('Нажмите крайнюю левую клавишу'),'capture-right':t('Нажмите крайнюю правую клавишу'),unusual:t('Проверьте определённый диапазон'),confirm:t('Подтвердите диапазон клавиатуры'),'verify-function':t('Ещё раз нажмите крайнюю правую клавишу'),'verify-retry':t('Нажата другая клавиша'),invalid:t('Повторите калибровку'),complete:''})[e.type]||'';render();});midi.addStatusListener(()=>{render();calibrateIfNeeded();});render();controller.playback.addNoteListener(e=>{if(e.type==='note-on'&&e.velocity>0)activeInput();});if(navigator.permissions?.query)navigator.permissions.query({name:'midi',sysex:false}).then(p=>{if(p.state==='granted')midi.enable();}).catch(()=>{});}
+midi.addCalibrationListener(e=>{if(midi.currentStatus?.status!=='connected')return;calibrationHint=({'capture-left':t('Нажмите крайнюю левую клавишу'),'capture-right':t('Нажмите крайнюю правую клавишу'),unusual:t('Проверьте определённый диапазон'),confirm:t('Подтвердите диапазон клавиатуры'),'verify-function':t('Ещё раз нажмите крайнюю правую клавишу'),'verify-retry':t('Нажата другая клавиша'),invalid:t('Повторите калибровку'),complete:''})[e.type]||'';render();});midi.addStatusListener(()=>{render();calibrateIfNeeded();});render();controller.playback.addNoteListener(e=>{if(e.type==='note-on'&&e.velocity>0)activeInput();});if(typeof pianoHost!=='undefined')installMainMidiPanel(midi,panel,render);if(navigator.permissions?.query)navigator.permissions.query({name:'midi',sysex:false}).then(p=>{if(p.state==='granted')midi.enable();}).catch(()=>{});}
+
+function installMainMidiPanel(midi,controls,renderControls){
+  const label=element('strong','MIDI');
+  const off=element('span','OFF',{class:'main-midi-led midi-led-off'});
+  const on=element('span','ON',{class:'main-midi-led midi-led-on'});
+  const action=button('',()=>{
+    if(midi.currentStatus?.status==='connected')midi.disconnect();
+    else dialog.showModal();
+  });
+  const panel=element('section',null,{class:'main-midi-panel','aria-label':'MIDI'});
+  panel.append(label,off,on,action);
+  pianoHost.append(panel);
+  const ru=Play12Routes.locale()==='ru';
+  const heading=element('h2',ru?'Подключение MIDI':'MIDI connection');
+  const guide=element('img',null,{src:'/MVP/renderer/assets/midi-connection-guide.png',alt:ru?'Схема подключения MIDI':'MIDI connection diagram'});
+  const instructions=element('p',ru?'Подключите инструмент к компьютеру по USB, затем разрешите доступ к MIDI.':'Connect the instrument by USB, then allow MIDI access.');
+  const dialog=element('dialog',null,{class:'main-midi-dialog','aria-label':heading.textContent});
+  dialog.append(heading,guide,instructions,button(ru?'Закрыть':'Close',()=>dialog.close()));
+  document.body.append(dialog);
+  function update(){
+    const horizontal=layout.classList.contains('is-proportional');
+    if(horizontal&&controls.parentElement!==dialog)dialog.insertBefore(controls,dialog.lastElementChild);
+    if(!horizontal&&controls.parentElement!==footer){if(dialog.open)dialog.close();footer.append(controls);}
+    const connected=midi.currentStatus?.status==='connected';
+    panel.dataset.connected=String(connected);
+    action.textContent=connected?(ru?'Выключить':'Disconnect'):(ru?'Включить':'Connect');
+    action.disabled=midi.currentStatus?.status==='requesting';
+    renderControls();
+  }
+  const observer=new MutationObserver(update);
+  observer.observe(layout,{attributes:true,attributeFilter:['class']});
+  window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
+  midi.addStatusListener(update);
+  update();
+}
 
 window.addEventListener('play12:main-ready',ready);window.addEventListener('play12:load-error',ev=>{empty.textContent=ev.detail;error(Error(ev.detail));});if(window.play12MainController)ready();await library();
 window.addEventListener('beforeunload',ev=>{remember();if(dirty){ev.preventDefault();ev.returnValue='';}});document.addEventListener('click',ev=>{const a=ev.target.closest('a[href]');if(a&&!a.hasAttribute('data-play12-language')&&dirty&&!leave())ev.preventDefault();});window.addEventListener('pagehide',remember);

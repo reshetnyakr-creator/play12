@@ -7,6 +7,7 @@ class Element {
   constructor(tag) { this.tag = tag; this.attrs = {}; this.children = []; this.style = {}; this.dataset = {}; this.classList = {add(){}}; }
   getAttribute(k) { return this.attrs[k] ?? null; }
   querySelector() { return null; }
+  querySelectorAll(selector) { return this.children.filter(node => node.attrs.class === selector.slice(1)); }
   setAttribute(k,v) { this.attrs[k] = String(v); }
   appendChild(e) { this.children.push(e); }
   replaceChildren(...children) { this.children = children; }
@@ -171,4 +172,23 @@ test('metric rows ignore internal note boundaries in simple and compound meter a
       assert.equal(Number(b.attrs.y),unchanged[0][0]);
     }
   }
+});
+
+test('Main moves round markers between gutters without changing round or note geometry',()=>{
+  const svg=window.Play12Renderer.renderWindowed(score,new Element('div'),{
+    zeroNote:'C',measureCount:9,gridResolution:'1/4',roundMarkerPlacement:'left-top'
+  });
+  const originalBox=svg.attrs.viewBox;
+  const notes=svg.children.filter(e=>e.attrs['data-event-id']);
+  svg.setRoundMarkerSide(true);
+  assert.equal(Number(svg.attrs.viewBox.split(' ')[0])-Number(originalBox.split(' ')[0]),32);
+  const check=svg=>assert(svg.querySelectorAll('.play12-round-marker').every(marker=>
+    marker.attrs.transform===`translate(${marker.attrs['data-round-right-x']} ${marker.attrs['data-round-top-y']})`));
+  check(svg);
+  assert.deepEqual(svg.children.filter(e=>e.attrs['data-event-id']),notes);
+  assert(svg.ensureScoreWindow(30,2));
+  check(svg);
+  svg.setRoundMarkerSide(false);
+  assert(svg.querySelectorAll('.play12-round-marker').every(marker=>
+    marker.attrs.transform.startsWith(`translate(${marker.attrs['data-round-left-x']} `)));
 });

@@ -256,14 +256,15 @@ test('Geometry extends inner clip to fixed Playback at top/middle/bottom scroll 
   sandbox.document.body={classList:{contains:()=>true}};sandbox.getComputedStyle=()=>({borderLeftWidth:'1'});
   const shell=new Element(), cell=new Element();cell.getAttribute=()=> '24';
   c.svg.isConnected=true;c.svg.parentElement=new Element();c.svg.querySelector=()=>cell;c.svg.querySelectorAll=()=>Array(10).fill(cell);
-  c.stage.closest=()=>true;c.stage.querySelector=()=>shell;
+  c.stage.querySelector=()=>shell;
   c.pianoView={mount:new Element(),setActiveMidis(){}};c.pianoView.mount.isConnected=true;
-  for(const top of [200,0,-450]) for(const boundary of [350,600]){
+  for(const proportional of [false,true]) for(const top of [200,0,-450]) for(const boundary of [350,600]){
+    c.stage.closest=selector=>selector!=='.is-proportional'||proportional;
     c.stage.getBoundingClientRect=()=>({top,left:0,right:300,width:300});
     c.playline.getBoundingClientRect=()=>({top:boundary,left:0,right:300,width:300});
     c.layoutCoreGeometry();
     assert.equal(top+parseFloat(c.svg.parentElement.style.height),boundary+1);
-    assert.equal(shell.style.height,c.svg.parentElement.style.height);assert.equal(c.svg.parentElement.style.overflow,'hidden');
+    assert.equal(shell.style.height,c.svg.parentElement.style.height);assert.equal(c.svg.parentElement.style.clipPath,proportional?'inset(0 -5px 0 0)':'inset(0 0 0 -5px)');
   }
 });
 test('Returning MIDI unavailable browser stays in Practice without a failed API call',()=>{

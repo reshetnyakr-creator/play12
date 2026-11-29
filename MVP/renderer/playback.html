@@ -426,9 +426,13 @@
       if (reviewController) score = reviewController.effective();
       const reviewMeasureCount = score.score.parts[0].measures.length;
       const repetitionSegments = Play12Repetitions.detect(score);
+      const mainLandscape = () => mainMode && matchMedia('(min-width: 1024px) and (orientation: landscape)').matches &&
+        !['phone-landscape','phone-portrait','tablet-portrait'].includes(window.Play12Responsive?.state);
+      let rightMarkers = mainLandscape();
       const render = resolution => Play12Renderer[savedCompositionId && mainMode ? "renderWindowed" : "render"](score, scoreRoot, {
         measureCount: reviewMeasureCount, gridResolution: resolution, candidatePreview: false, candidateDebug: false,
         segments: repetitionSegments, roundMarkerPlacement: mainMode || !compositionReviewMode ? 'left-top' : 'side',
+        ...(rightMarkers ? {roundMarkerPlacement: 'right-top'} : {}),
         onboardingLayout: !savedCompositionId, editorTimeline: !!savedCompositionId, unassignedDisplay: !!savedCompositionId, wrapCycles: !!savedCompositionId, noteSelectionEnabled: saintsReviewMode || mainMode,
         selectedEventId: reviewController?.getSelectedId(), onNoteSelect: eventId => { if(mainMode) window.play12Main?.select(eventId); else reviewController?.select(eventId); },
         zeroNote: score.play12.zero_pitch_class,
@@ -719,6 +723,14 @@
           }
         };
         reviewGrid.addEventListener('change',()=>{reviewGrid.value=Play12Playback.mainGridState(reviewGrid.value).grid;window.play12MainController.refresh(window.play12MainController.document);syncGridButton();});
+        const syncMarkerSide = () => {
+          const next = mainLandscape();
+          if (next === rightMarkers) return;
+          rightMarkers = next;
+          window.play12Playback.svg.setRoundMarkerSide?.(next);
+        };
+        window.addEventListener('resize', syncMarkerSide);
+        window.addEventListener('play12:responsive-layout', syncMarkerSide);
         window.dispatchEvent(new Event('play12:main-ready'));
       }
       if (playbackParams.has('at')) window.play12Playback.seek(Number(playbackParams.get('at')));

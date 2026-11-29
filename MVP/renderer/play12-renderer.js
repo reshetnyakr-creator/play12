@@ -163,8 +163,9 @@
     const noteFieldWidth = totalWidth + edgePadding * 2 + leftRibbonSpace + rightRibbonSpace;
     const renderedWidth = noteFieldWidth + markerGap + markerDiameter;
     const noteFieldLeft = -edgePadding - leftRibbonSpace;
+    const markersRight = cfg.roundMarkerPlacement === "right-top";
     const viewportY = (steps - lastRow) * height - edgePadding;
-    svg.setAttribute("viewBox", `${noteFieldLeft - markerGap - markerDiameter} ${viewportY} ${renderedWidth} ${(lastRow-firstRow) * height + edgePadding * 2}`);
+    svg.setAttribute("viewBox", `${markersRight ? noteFieldLeft : noteFieldLeft - markerGap - markerDiameter} ${viewportY} ${renderedWidth} ${(lastRow-firstRow) * height + edgePadding * 2}`);
     svg.dataset.windowShiftY = String((steps - lastRow) * height);
     svg.dataset.gridOriginY = String(steps * height);
     // Expanding the viewBox for ribbons must not scale down the established grid geometry.
@@ -225,14 +226,16 @@
       roundStart += length;
       if (window && (roundStart < firstRow * stepQ || measureStart > lastRow * stepQ)) return;
       const centerY = (steps - (measureStart + length / 2 - startQ) / stepQ) * height;
-      const centerX = noteFieldLeft - markerGap - markerDiameter / 2;
+      const centerX = markersRight ? noteFieldLeft + noteFieldWidth + markerGap + markerDiameter / 2 :
+        noteFieldLeft - markerGap - markerDiameter / 2;
       const marker = global.document.createElementNS(svgNS, "g");
       marker.setAttribute("class", "play12-round-marker");
       marker.setAttribute("data-round-marker", String(index + 1));
-      marker.setAttribute("data-round-left-x",String(centerX));
+      marker.setAttribute("data-round-left-x",String(noteFieldLeft - markerGap - markerDiameter / 2));
+      marker.setAttribute("data-round-right-x",String(noteFieldLeft + noteFieldWidth + markerGap + markerDiameter / 2));
       marker.setAttribute("data-round-top-x", String(noteFieldLeft + noteFieldWidth / 2));
       marker.setAttribute("data-round-top-y", String((steps - (roundStart - startQ) / stepQ) * height));
-      marker.setAttribute("transform", cfg.roundMarkerPlacement==='left-top'?`translate(${centerX} ${marker.getAttribute("data-round-top-y")})`:cfg.roundMarkerPlacement==='top-center'?`translate(${marker.getAttribute("data-round-top-x")} ${marker.getAttribute("data-round-top-y")})`:`translate(${centerX} ${centerY})`);
+      marker.setAttribute("transform", (markersRight||cfg.roundMarkerPlacement==='left-top')?`translate(${centerX} ${marker.getAttribute("data-round-top-y")})`:cfg.roundMarkerPlacement==='top-center'?`translate(${marker.getAttribute("data-round-top-x")} ${marker.getAttribute("data-round-top-y")})`:`translate(${centerX} ${centerY})`);
       const circle = global.document.createElementNS(svgNS, "circle");
       circle.setAttribute("r", String(markerDiameter / 2)); circle.setAttribute("class", "play12-round-marker-circle");
       const number = global.document.createElementNS(svgNS, "text");
@@ -522,6 +525,19 @@
       return renderPlay12(document, host, {...options, selection, scoreWindow, windowNotes});
     };
     const svg = draw(range, mount);
+    svg.setRoundMarkerSide = right => {
+      const next = right ? "right-top" : "left-top";
+      if (options.roundMarkerPlacement === next) return;
+      options = {...options, roundMarkerPlacement: next};
+      const box = svg.getAttribute("viewBox").split(" ").map(Number);
+      const gutter = Number(svg.dataset.roundMarkerGap) + Number(svg.dataset.roundMarkerDiameter);
+      box[0] += right ? gutter : -gutter;
+      svg.setAttribute("viewBox", box.join(" "));
+      for (const marker of svg.querySelectorAll(".play12-round-marker")) {
+        const x = marker.getAttribute(right ? "data-round-right-x" : "data-round-left-x");
+        marker.setAttribute("transform", `translate(${x} ${marker.getAttribute("data-round-top-y")})`);
+      }
+    };
     svg.ensureScoreWindow = (position, span, anchor = position) => {
       const from = Math.min(steps-1, Math.max(0, Math.floor(position / step)));
       const to = Math.min(steps, Math.max(from+1, Math.ceil(Math.max(anchor, position+span) / step)+1));

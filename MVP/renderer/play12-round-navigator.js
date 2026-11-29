@@ -47,11 +47,52 @@
       reference.setAttribute('aria-hidden','true');
       root.append(reference);
     }
+    const scale = global.__PLAY12_MAIN__ ? doc.createElement('div') : null;
+    let sourceMark, loopMark;
+    const fraction = i => (last ? clamp(i / last, 0, 1) : 0) * 100;
+    if (scale) {
+      scale.className = 'main-slider-scale ' + (tempo ? 'main-slider-tempo' : 'main-slider-round');
+      scale.setAttribute('aria-hidden','true');
+      const middle = tempo ? bpmMax/2+bpmMin/2 : Math.max(1,Math.round(rounds.length/2));
+      const values = tempo ? [[bpmMin,0],[middle,50],[bpmMax,100]] :
+        [[1,0],[middle,fraction(middle-1)],[rounds.length,100]];
+      const seen = new Set();
+      for (const [value,position] of values) {
+        if (seen.has(value)) continue;
+        seen.add(value);
+        const tick = doc.createElement('span');
+        tick.className = 'main-slider-tick';
+        tick.style.bottom = position+'%';
+        tick.textContent = value;
+        scale.append(tick);
+      }
+      sourceMark = doc.createElement('span');
+      sourceMark.className = 'main-slider-origin';
+      sourceMark.hidden = true;
+      loopMark = doc.createElement('span');
+      loopMark.className = 'main-slider-loop';
+      loopMark.hidden = true;
+      scale.append(sourceMark,loopMark);
+      stage.append(scale);
+      if (!tempo) global.addEventListener('play12:round-control',syncLoop);
+    }
+    function syncLoop() {
+      if (!loopMark || tempo) return;
+      loopMark.hidden = !playback.loopInput?.checked;
+      if (loopMark.hidden) return;
+      loopMark.style.bottom = fraction(Number(playback.loopStartInput.value))+'%';
+      loopMark.style.top = (100-fraction(Number(playback.loopEndInput.value)))+'%';
+    }
     let index=-1,travel=0,gesture=null,frame=0,blocked=false,author=null,original=false,label=null;
     const offset=i=>last?travel*i/last:0;
     function placeReference(){
       if(!reference||author===null)return;
       const anchor=indexAt(rounds,Math.round(author));
+      if(sourceMark){
+        sourceMark.hidden=false;
+        sourceMark.style.bottom=fraction(author-bpmMin)+'%';
+        sourceMark.textContent=String(author);
+      }
       reference.textContent=String(author);
       reference.style.setProperty('--tempo-reference-offset',`${offset(index)-offset(anchor)}px`);
       reference.hidden=original && index===anchor;
@@ -59,6 +100,7 @@
       number.dataset.authorTempo=String(original);
     }
     function update(position,source=author,atSource=original){
+      syncLoop();
       const rounded=tempo?Math.round(position):position;
       const current=indexAt(rounds,rounded);
       const nextLabel=tempo?String(rounded):String(current+1);
@@ -87,6 +129,11 @@
       root.style.bottom=bottom+'px';
       travel=Math.max(0,area-root.offsetHeight-8);
       root.dataset.travel=String(travel*scaleY);
+      if(scale){
+        const inset = root.offsetHeight/2;
+        scale.style.bottom = (bottom+inset)+'px';
+        scale.style.height = travel+'px';
+      }
       const current=index;
       index=-1;
       update(tempo&&label!==null?Number(label):rounds[Math.max(0,current)].start);

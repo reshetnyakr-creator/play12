@@ -184,6 +184,23 @@
       this.inputHandlers.clear();
     }
 
+    disconnect() {
+      const inputs = [...this.inputHandlers.values()];
+      this.detachInputs();
+      this.clearTransientInputState();
+      this.access?.removeEventListener?.("statechange", this.handleStateChange);
+      this.access = null;
+      for (const input of inputs) input.close?.().catch(() => {});
+      this.calibrationDraft = null;
+      this.calibrationMode = null;
+      this.root.classList.remove("is-connected");
+      this.enableButton.disabled = false;
+      this.fields.status.textContent = "Not connected";
+      this.fields["input-name"].textContent = "—";
+      this.fields.manufacturer.textContent = "—";
+      this.setStatus("no-input");
+    }
+
     async enable({ reacquire = false } = {}) {
       if (reacquire) {
         this.detachInputs();
