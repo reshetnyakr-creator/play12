@@ -12,8 +12,7 @@
     gridLineWidth: 1,
     noteBorderRatio: 1.25,
     symbolOutlineEnabled: true,
-    symbolOutlineColor: "rgba(0, 0, 0, 0.24)",
-    symbolOutlineWidth: 0.35,
+    symbolOutlineWidth: 0.7,
     candidatePreview: true,
     candidateDebug: false,
     segmentRibbonWidth: 7,
@@ -476,9 +475,10 @@
       label.setAttribute("class", "play12-symbol");
       if (note.hand === "L") label.classList.add("play12-symbol-left");
       if (cfg.symbolOutlineEnabled) {
-        label.setAttribute("stroke", cfg.symbolOutlineColor);
+        label.setAttribute("stroke", note.hand === "L" ? "#FFFFFF" : "#000000");
         label.setAttribute("stroke-width", cfg.symbolOutlineWidth * cfg.zoom);
         label.setAttribute("paint-order", "stroke fill");
+        label.setAttribute("stroke-linejoin", "round");
       }
       label.textContent = note.play12_symbol.value;
       group.appendChild(label);

@@ -561,7 +561,9 @@
       // Extend the clipped score one physical pixel under the opaque zone.
       // This hides fractional-transform antialias seams without exposing past music.
       this.svg.parentElement.style.height = `${executionHeight + 1}px`;
-      this.svg.parentElement.style.overflow = "hidden";
+      // Round markers sit at the left edge of the score viewport.
+      this.svg.parentElement.style.overflow = "visible";
+      this.svg.parentElement.style.clipPath = "inset(0 0 0 -5px)";
       if (compactPlayer && (document.body.classList.contains("play12-onboarding-listen") || document.body.classList.contains("play12-training-shell"))) {
         const shell = this.stage.querySelector(".unified-playback-block");
         if (shell) shell.style.height = `${executionHeight + 1}px`;
