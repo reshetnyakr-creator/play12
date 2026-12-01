@@ -9,7 +9,7 @@ const {commonPosition}=require('./position-model.cjs');
 const {describeGroups}=require('./groups.cjs');
 const {releasePlan}=require('../stage-3-0-5-physical-contact-semantics/experiment.cjs');
 const {proposeBeginner}=require('../../../editor/beginner-transition');
-const {experiment}=require('../stage-3-0-5-physical-contact-semantics/experiment.cjs');
+const {experiment,variableUnisons}=require('../stage-3-0-5-physical-contact-semantics/experiment.cjs');
 const defaultProfile=require('../../../editor/beginner.json');
 
 function snapshot(score,{manual={},profile=defaultProfile,resetByMidi={}}={}){
@@ -20,12 +20,13 @@ function snapshot(score,{manual={},profile=defaultProfile,resetByMidi={}}={}){
   const planned=baseline.releaseShift?.length?baseline.contacts:projected.contacts;
   const starts=new Set();
   const mightShare=planned.some(c=>{
-    const signature=JSON.stringify([c.key,c.start,c.end]);
+    const signature=JSON.stringify([c.key,c.start]);
     if(starts.has(signature))return true;
     starts.add(signature);
     return false;
   });
-  const shared=mightShare?experiment(score,{...baseline,contacts:planned},{locks:manual,resetByMidi}):null;
+  const variableGroups=mightShare ? variableUnisons(score,planned,manual).map(group=>group.map(c=>c.id)) : [];
+  const shared=mightShare?experiment(score,{...baseline,contacts:planned},{locks:manual,resetByMidi,deferred:new Set(variableGroups.flat())}):null;
   const plan=shared??releasePlan(planned,resetByMidi,c=>!events[c.id]?.ties?.includes('stop'));
   const contacts=plan.actions;
   const phraseCandidates=[];
@@ -54,7 +55,7 @@ function snapshot(score,{manual={},profile=defaultProfile,resetByMidi={}}={}){
     .map(([signature,occurrences])=>({signature,occurrences,status:'candidate'}));
   return {score,events,contacts,manual,profile,map:{},decorated:[],
     chords:findChords(score,contacts,profile).map(group=>group.map(c=>c.id)),
-    phraseCandidates,motifCandidates,resets:plan.resets,diagnostics:projected.warnings};
+    phraseCandidates,motifCandidates,variableGroups,resetByMidi,resets:plan.resets,diagnostics:projected.warnings};
 }
 
 function evaluate(input,{budget=3_000_000,proveRepeats=true}={}){
@@ -268,7 +269,47 @@ function applyRelease(input,release){
     contacts:input.contacts.map(c=>c.id===release.id?{...c,end:release.to,releaseBasis:'E03'}:c)};
 }
 
+function resolveVariableUnisons(input, options) {
+  for (const ids of input.variableGroups ?? []) {
+    const group = ids.map(id => input.contacts.find(contact => contact.id === id));
+    if (group.some(contact => !contact)) continue;
+    const eventIds = group.flatMap(contact => contact.ids).sort();
+    const owner = group.find(contact => contact.ids.some(id => input.manual[id] != null))?.hand;
+    const end = eventIds.map(id => {
+      const event = input.events[id];
+      return new E.Q(event.editor_onset_q).add(event.duration_quarters);
+    }).reduce((latest, next) => latest.cmp(next) >= 0 ? latest : next).toString();
+    const candidates = [];
+    for (const hand of new Set(group.map(contact => contact.hand))) {
+      if (owner && owner !== hand) continue;
+      const anchor = group.find(contact => contact.hand === hand);
+      const merged = {...anchor, ids:eventIds, end, sharedAcrossHands:true};
+      const contacts = input.contacts.filter(contact => !group.includes(contact));
+      contacts.push(merged);
+      const isAttack = contact => !input.events[contact.id]?.ties?.includes('stop');
+      const plan = releasePlan(contacts, input.resetByMidi ?? {}, contact => contact.key === anchor.key && isAttack(contact));
+      const affected = reset => ids.includes(reset.id) || reset.next.some(id => ids.includes(id));
+      const newResets = plan.resets.filter(affected);
+      if (newResets.some(reset => reset.reset === 'measured_window_insufficient')) continue;
+      const candidate = {...input, contacts:plan.actions,
+        chords:findChords(input.score,plan.actions,input.profile,{physicalUnisons:true}).map(chord=>chord.map(contact=>contact.id)),
+        resets:[...(input.resets ?? []).filter(reset => !affected(reset)), ...newResets]};
+      const result = evaluate(candidate,options);
+      if (!result.validation.ok || result.map[anchor.id] == null ||
+          !Object.values(result.attempts).every(attempt => attempt.status === 'exact')) continue;
+      const ranks = Object.values(result.attempts).map(attempt => pathRank(attempt.cost));
+      const cost = ranks[0].map((value,index) => value + ranks[1][index]);
+      const coverage = Object.values(result.assignments).filter(assignment => assignment.finger != null).length;
+      candidates.push({candidate,rank:[-coverage,...cost],id:anchor.id});
+    }
+    candidates.sort((a,b) => compareCost(a.rank,b.rank) || a.id.localeCompare(b.id));
+    if (candidates.length) input = candidates[0].candidate;
+  }
+  return input;
+}
+
 function run(input,options={}){
+  input = resolveVariableUnisons(input,options);
   const literal=evaluate(input,options);
   if(!Object.values(literal.attempts).some(a=>a.status==='infeasible'))return literal;
   // Best-first over contact edits. A branch is expanded only at its witnessed

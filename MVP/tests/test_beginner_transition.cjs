@@ -71,7 +71,7 @@ test('v1.2 worker preserves the pedal-assisted chord and assigns the E03 case wi
   assert.equal(result.assigned,6);
   assert.equal(result.validation.conflicts.length,0);
   assert.deepEqual(Object.values(result.assignments),[5,2,1,5,2,1]);
-  assert.equal(result.version,'1.2.0');
+  assert.equal(result.version,'1.2.1');
   assert.equal(result.contacts.find(contact=>contact.id==='a').end,'1/2');
   const withoutPedal=send(score([]),0);
   assert.equal(withoutPedal.assigned,6);

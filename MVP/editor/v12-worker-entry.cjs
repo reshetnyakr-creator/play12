@@ -14,7 +14,7 @@ function calculateV12(score,profile,manual){
   const unassignedReasons=Object.fromEntries(entries.filter(([,note])=>note.finger==null)
     .map(([id])=>[id,excluded.has(id)?'EXCLUDED':'NOT_PROCESSED']));
   return {
-    version:'1.2.0',profile,assigned,total:entries.length,coverage:entries.length?assigned/entries.length:1,
+    version:'1.2.1',profile,assigned,total:entries.length,coverage:entries.length?assigned/entries.length:1,
     unassignedReasons,assignments:Object.fromEntries(entries.map(([id,note])=>[id,note.finger])),
     contactAssignments:result.map,contacts:result.contacts,
     warnings:[],validation:{conflicts:[],warnings:[],physical:'unknown'},

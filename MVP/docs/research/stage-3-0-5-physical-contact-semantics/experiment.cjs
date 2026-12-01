@@ -10,7 +10,7 @@ function catalog(score) {
     bar.events.map(event => [event.id, { event, part }]))));
 }
 
-function unisons(actions, source, locks) {
+function unisons(actions, source, locks, variableDuration = false) {
   const buckets = new Map();
   for (const contact of actions) {
     const notes = contact.ids.map(id => source.get(id));
@@ -21,9 +21,9 @@ function unisons(actions, source, locks) {
     const time = [event.editor_onset_q, event.duration_quarters].map(value => new Q(value).toString());
     const marks = JSON.stringify([...(event.articulations || [])].sort());
     if (!notes.every(({ event: e, part: p }) => p === part && cmp(e.editor_onset_q, time[0]) === 0 &&
-        cmp(e.duration_quarters, time[1]) === 0 && JSON.stringify([...(e.articulations || [])].sort()) === marks)) continue;
-    const key = JSON.stringify([part.id, contact.key, ...time, new Q(contact.start).toString(),
-      new Q(contact.end).toString(), marks]);
+        (variableDuration || cmp(e.duration_quarters, time[1]) === 0) && JSON.stringify([...(e.articulations || [])].sort()) === marks)) continue;
+    const key = JSON.stringify([part.id, contact.key, time[0], new Q(contact.start).toString(), marks,
+      ...(variableDuration ? [] : [time[1], new Q(contact.end).toString()])]);
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(contact);
   }
@@ -35,7 +35,8 @@ function unisons(actions, source, locks) {
     if (new Set(notes.map(e => JSON.stringify([e.staff, e.voice]))).size !== ids.length) return false;
     const written = new Set(notes.map(e => e.source_fingering).filter(f => f != null));
     const manual = group.filter(c => c.ids.some(id => locks[id] != null));
-    return written.size <= 1 && new Set(manual.map(c => c.hand)).size <= 1 &&
+    return (!variableDuration || new Set(notes.map(e => new Q(e.duration_quarters).toString())).size > 1) &&
+      written.size <= 1 && new Set(manual.map(c => c.hand)).size <= 1 &&
       new Set(ids.map(id => locks[id]).filter(f => f != null)).size <= 1;
   });
 }
@@ -97,7 +98,7 @@ function collisions(actions, assignments) {
   });
 }
 
-function experiment(score, baseline, { locks = {}, resetByMidi = {} } = {}) {
+function experiment(score, baseline, { locks = {}, resetByMidi = {}, deferred = new Set() } = {}) {
   const source = catalog(score);
   const independent = c => !source.get(c.id).event.ties?.includes('stop');
   const manual = { ...locks };
@@ -112,7 +113,7 @@ function experiment(score, baseline, { locks = {}, resetByMidi = {} } = {}) {
   const sharedFingers = new Map();
   const fixedFinger = c => c.ids.map(id => manual[id]).find(f => f != null) ??
     sharedFingers.get(c.id) ?? baseline.contactAssignments[c.id];
-  const eligible = unisons(actions, source, manual);
+  const eligible = unisons(actions.filter(contact => !deferred.has(contact.id)), source, manual);
   const unresolved = [];
   for (const group of eligible) {
     const ids = group.flatMap(c => c.ids).sort();
@@ -174,4 +175,6 @@ function experiment(score, baseline, { locks = {}, resetByMidi = {} } = {}) {
       Object.entries(manual).some(([id, f]) => recovered.assignments[id] !== f) };
 }
 
-module.exports = { experiment, releasePlan };
+const variableUnisons = (score, contacts, locks) => unisons(contacts, catalog(score), locks, true);
+
+module.exports = { experiment, releasePlan, variableUnisons };

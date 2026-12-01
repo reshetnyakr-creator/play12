@@ -13,12 +13,14 @@ function components(contacts, target) {
   return [...group];
 }
 
-function findChords(score, contacts, profile) {
+function findChords(score, contacts, profile, {physicalUnisons = false} = {}) {
   if(profile.id!=='beginner'||!Number.isFinite(profile.practicalSpan?.['1-5']))return [];
   const attacks=new Map();
   const byEvent=new Map(contacts.flatMap(c=>c.ids.map(id=>[id,c])));
   for(const event of E.events(score)){
     if(!event.hand || !event.pitch || event.grace || event.editor_onset_q==null || event.ties?.includes('stop'))continue;
+    const contact=byEvent.get(event.id);
+    if(physicalUnisons && contact?.sharedAcrossHands && contact.id!==event.id)continue;
     const key=JSON.stringify([event.hand,new Q(event.editor_onset_q).toString()]);
     if(!attacks.has(key))attacks.set(key,[]);
     attacks.get(key).push(event);

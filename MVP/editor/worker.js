@@ -1,4 +1,4 @@
-importScripts('fingering-v12.bundle.js?v=1.2.0-test2');
+importScripts('fingering-v12.bundle.js?v=1.2.1');
 onmessage = ({data}) => {
   try {
     const score = data.score;

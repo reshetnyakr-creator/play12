@@ -17,7 +17,7 @@ function calculateV12(score,profile,manual){
   const unassignedReasons=Object.fromEntries(entries.filter(([,note])=>note.finger==null)
     .map(([id])=>[id,excluded.has(id)?'EXCLUDED':'NOT_PROCESSED']));
   return {
-    version:'1.2.0',profile,assigned,total:entries.length,coverage:entries.length?assigned/entries.length:1,
+    version:'1.2.1',profile,assigned,total:entries.length,coverage:entries.length?assigned/entries.length:1,
     unassignedReasons,assignments:Object.fromEntries(entries.map(([id,note])=>[id,note.finger])),
     contactAssignments:result.map,contacts:result.contacts,
     warnings:[],validation:{conflicts:[],warnings:[],physical:'unknown'},
@@ -41,7 +41,7 @@ const {commonPosition}=require("docs/research/stage-3-2-0-fingering-engine-v1-2/
 const {describeGroups}=require("docs/research/stage-3-2-0-fingering-engine-v1-2/groups.cjs");
 const {releasePlan}=require("docs/research/stage-3-0-5-physical-contact-semantics/experiment.cjs");
 const {proposeBeginner}=require("editor/beginner-transition.js");
-const {experiment}=require("docs/research/stage-3-0-5-physical-contact-semantics/experiment.cjs");
+const {experiment,variableUnisons}=require("docs/research/stage-3-0-5-physical-contact-semantics/experiment.cjs");
 const defaultProfile=require("editor/beginner.json");
 
 function snapshot(score,{manual={},profile=defaultProfile,resetByMidi={}}={}){
@@ -52,12 +52,13 @@ function snapshot(score,{manual={},profile=defaultProfile,resetByMidi={}}={}){
   const planned=baseline.releaseShift?.length?baseline.contacts:projected.contacts;
   const starts=new Set();
   const mightShare=planned.some(c=>{
-    const signature=JSON.stringify([c.key,c.start,c.end]);
+    const signature=JSON.stringify([c.key,c.start]);
     if(starts.has(signature))return true;
     starts.add(signature);
     return false;
   });
-  const shared=mightShare?experiment(score,{...baseline,contacts:planned},{locks:manual,resetByMidi}):null;
+  const variableGroups=mightShare ? variableUnisons(score,planned,manual).map(group=>group.map(c=>c.id)) : [];
+  const shared=mightShare?experiment(score,{...baseline,contacts:planned},{locks:manual,resetByMidi,deferred:new Set(variableGroups.flat())}):null;
   const plan=shared??releasePlan(planned,resetByMidi,c=>!events[c.id]?.ties?.includes('stop'));
   const contacts=plan.actions;
   const phraseCandidates=[];
@@ -86,7 +87,7 @@ function snapshot(score,{manual={},profile=defaultProfile,resetByMidi={}}={}){
     .map(([signature,occurrences])=>({signature,occurrences,status:'candidate'}));
   return {score,events,contacts,manual,profile,map:{},decorated:[],
     chords:findChords(score,contacts,profile).map(group=>group.map(c=>c.id)),
-    phraseCandidates,motifCandidates,resets:plan.resets,diagnostics:projected.warnings};
+    phraseCandidates,motifCandidates,variableGroups,resetByMidi,resets:plan.resets,diagnostics:projected.warnings};
 }
 
 function evaluate(input,{budget=3_000_000,proveRepeats=true}={}){
@@ -300,7 +301,47 @@ function applyRelease(input,release){
     contacts:input.contacts.map(c=>c.id===release.id?{...c,end:release.to,releaseBasis:'E03'}:c)};
 }
 
+function resolveVariableUnisons(input, options) {
+  for (const ids of input.variableGroups ?? []) {
+    const group = ids.map(id => input.contacts.find(contact => contact.id === id));
+    if (group.some(contact => !contact)) continue;
+    const eventIds = group.flatMap(contact => contact.ids).sort();
+    const owner = group.find(contact => contact.ids.some(id => input.manual[id] != null))?.hand;
+    const end = eventIds.map(id => {
+      const event = input.events[id];
+      return new E.Q(event.editor_onset_q).add(event.duration_quarters);
+    }).reduce((latest, next) => latest.cmp(next) >= 0 ? latest : next).toString();
+    const candidates = [];
+    for (const hand of new Set(group.map(contact => contact.hand))) {
+      if (owner && owner !== hand) continue;
+      const anchor = group.find(contact => contact.hand === hand);
+      const merged = {...anchor, ids:eventIds, end, sharedAcrossHands:true};
+      const contacts = input.contacts.filter(contact => !group.includes(contact));
+      contacts.push(merged);
+      const isAttack = contact => !input.events[contact.id]?.ties?.includes('stop');
+      const plan = releasePlan(contacts, input.resetByMidi ?? {}, contact => contact.key === anchor.key && isAttack(contact));
+      const affected = reset => ids.includes(reset.id) || reset.next.some(id => ids.includes(id));
+      const newResets = plan.resets.filter(affected);
+      if (newResets.some(reset => reset.reset === 'measured_window_insufficient')) continue;
+      const candidate = {...input, contacts:plan.actions,
+        chords:findChords(input.score,plan.actions,input.profile,{physicalUnisons:true}).map(chord=>chord.map(contact=>contact.id)),
+        resets:[...(input.resets ?? []).filter(reset => !affected(reset)), ...newResets]};
+      const result = evaluate(candidate,options);
+      if (!result.validation.ok || result.map[anchor.id] == null ||
+          !Object.values(result.attempts).every(attempt => attempt.status === 'exact')) continue;
+      const ranks = Object.values(result.attempts).map(attempt => pathRank(attempt.cost));
+      const cost = ranks[0].map((value,index) => value + ranks[1][index]);
+      const coverage = Object.values(result.assignments).filter(assignment => assignment.finger != null).length;
+      candidates.push({candidate,rank:[-coverage,...cost],id:anchor.id});
+    }
+    candidates.sort((a,b) => compareCost(a.rank,b.rank) || a.id.localeCompare(b.id));
+    if (candidates.length) input = candidates[0].candidate;
+  }
+  return input;
+}
+
 function run(input,options={}){
+  input = resolveVariableUnisons(input,options);
   const literal=evaluate(input,options);
   if(!Object.values(literal.attempts).some(a=>a.status==='infeasible'))return literal;
   // Best-first over contact edits. A branch is expanded only at its witnessed
@@ -1329,12 +1370,14 @@ function components(contacts, target) {
   return [...group];
 }
 
-function findChords(score, contacts, profile) {
+function findChords(score, contacts, profile, {physicalUnisons = false} = {}) {
   if(profile.id!=='beginner'||!Number.isFinite(profile.practicalSpan?.['1-5']))return [];
   const attacks=new Map();
   const byEvent=new Map(contacts.flatMap(c=>c.ids.map(id=>[id,c])));
   for(const event of E.events(score)){
     if(!event.hand || !event.pitch || event.grace || event.editor_onset_q==null || event.ties?.includes('stop'))continue;
+    const contact=byEvent.get(event.id);
+    if(physicalUnisons && contact?.sharedAcrossHands && contact.id!==event.id)continue;
     const key=JSON.stringify([event.hand,new Q(event.editor_onset_q).toString()]);
     if(!attacks.has(key))attacks.set(key,[]);
     attacks.get(key).push(event);
@@ -2214,7 +2257,7 @@ function catalog(score) {
     bar.events.map(event => [event.id, { event, part }]))));
 }
 
-function unisons(actions, source, locks) {
+function unisons(actions, source, locks, variableDuration = false) {
   const buckets = new Map();
   for (const contact of actions) {
     const notes = contact.ids.map(id => source.get(id));
@@ -2225,9 +2268,9 @@ function unisons(actions, source, locks) {
     const time = [event.editor_onset_q, event.duration_quarters].map(value => new Q(value).toString());
     const marks = JSON.stringify([...(event.articulations || [])].sort());
     if (!notes.every(({ event: e, part: p }) => p === part && cmp(e.editor_onset_q, time[0]) === 0 &&
-        cmp(e.duration_quarters, time[1]) === 0 && JSON.stringify([...(e.articulations || [])].sort()) === marks)) continue;
-    const key = JSON.stringify([part.id, contact.key, ...time, new Q(contact.start).toString(),
-      new Q(contact.end).toString(), marks]);
+        (variableDuration || cmp(e.duration_quarters, time[1]) === 0) && JSON.stringify([...(e.articulations || [])].sort()) === marks)) continue;
+    const key = JSON.stringify([part.id, contact.key, time[0], new Q(contact.start).toString(), marks,
+      ...(variableDuration ? [] : [time[1], new Q(contact.end).toString()])]);
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(contact);
   }
@@ -2239,7 +2282,8 @@ function unisons(actions, source, locks) {
     if (new Set(notes.map(e => JSON.stringify([e.staff, e.voice]))).size !== ids.length) return false;
     const written = new Set(notes.map(e => e.source_fingering).filter(f => f != null));
     const manual = group.filter(c => c.ids.some(id => locks[id] != null));
-    return written.size <= 1 && new Set(manual.map(c => c.hand)).size <= 1 &&
+    return (!variableDuration || new Set(notes.map(e => new Q(e.duration_quarters).toString())).size > 1) &&
+      written.size <= 1 && new Set(manual.map(c => c.hand)).size <= 1 &&
       new Set(ids.map(id => locks[id]).filter(f => f != null)).size <= 1;
   });
 }
@@ -2301,7 +2345,7 @@ function collisions(actions, assignments) {
   });
 }
 
-function experiment(score, baseline, { locks = {}, resetByMidi = {} } = {}) {
+function experiment(score, baseline, { locks = {}, resetByMidi = {}, deferred = new Set() } = {}) {
   const source = catalog(score);
   const independent = c => !source.get(c.id).event.ties?.includes('stop');
   const manual = { ...locks };
@@ -2316,7 +2360,7 @@ function experiment(score, baseline, { locks = {}, resetByMidi = {} } = {}) {
   const sharedFingers = new Map();
   const fixedFinger = c => c.ids.map(id => manual[id]).find(f => f != null) ??
     sharedFingers.get(c.id) ?? baseline.contactAssignments[c.id];
-  const eligible = unisons(actions, source, manual);
+  const eligible = unisons(actions.filter(contact => !deferred.has(contact.id)), source, manual);
   const unresolved = [];
   for (const group of eligible) {
     const ids = group.flatMap(c => c.ids).sort();
@@ -2378,7 +2422,9 @@ function experiment(score, baseline, { locks = {}, resetByMidi = {} } = {}) {
       Object.entries(manual).some(([id, f]) => recovered.assignments[id] !== f) };
 }
 
-module.exports = { experiment, releasePlan };
+const variableUnisons = (score, contacts, locks) => unisons(contacts, catalog(score), locks, true);
+
+module.exports = { experiment, releasePlan, variableUnisons };
 
 },
 "editor/beginner-transition.js":function(module,require){
