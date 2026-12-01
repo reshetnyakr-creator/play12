@@ -29,6 +29,36 @@
     return { symbol: SYMBOLS[modulo(offset, 12)], cycle, color: colors[modulo(cycle, colors.length)] };
   }
 
+  const WHITE_WIDTH = 23.5;
+  const WHITE_LENGTH = 150;
+  const BLACK_WIDTH = 13;
+  const BLACK_LENGTH = 95;
+  const BLACK_OFFSETS = {1:-1.6, 3:1.6, 6:-1.8, 8:0, 10:1.8};
+  const CARD_SCALE = 7 * WHITE_WIDTH / 432;
+  const DESKTOP_CARD_HEIGHT = CARD_HEIGHT * CARD_SCALE;
+  const DESKTOP_HEIGHT = DESKTOP_CARD_HEIGHT + WHITE_LENGTH;
+
+  function desktopBounds() {
+    const bounds = new Map();
+    let boundary = 0;
+    for (let midi = FULL_MIN_MIDI; midi <= FULL_MAX_MIDI; midi++) {
+      const pitch = modulo(midi, 12);
+      const white = WHITE.has(pitch);
+      const width = white ? WHITE_WIDTH : BLACK_WIDTH;
+      const height = white ? WHITE_LENGTH : BLACK_LENGTH;
+      const left = white ? boundary : boundary + BLACK_OFFSETS[pitch] - width / 2;
+      bounds.set(midi, {left, right:left+width, top:DESKTOP_CARD_HEIGHT,
+        bottom:DESKTOP_CARD_HEIGHT+height, width, height});
+      if (white) boundary += width;
+    }
+    return bounds;
+  }
+
+  function keyFace({left, right, top, bottom}, radius) {
+    return `M${left} ${top}H${right}V${bottom-radius}Q${right} ${bottom} ${right-radius} ${bottom}
+      H${left+radius}Q${left} ${bottom} ${left} ${bottom-radius}Z`;
+  }
+
   class PianoView {
     constructor(options) {
       Object.assign(this, options);
@@ -52,11 +82,20 @@
       throw new Error(`No physical ${zeroNote} key in Piano View range`);
     }
 
+    usesDesktopGeometry() {
+      return this.desktopWindow && global.Play12Responsive?.state === "desktop" &&
+        this.mount.parentElement?.parentElement?.previousElementSibling?.classList.contains("is-proportional");
+    }
+
     render(zeroMidi) {
       if (!Number.isInteger(zeroMidi) || zeroMidi < FULL_MIN_MIDI || zeroMidi > FULL_MAX_MIDI) throw new Error(`Unsupported zero MIDI note: ${zeroMidi}`);
       this.zeroMidi = zeroMidi;
       this.keys.clear();
-      const outer = element("svg", { viewBox:`0 0 ${PIANO_WIDTH} ${VIEW_HEIGHT}`,
+      this.desktopGeometry = Boolean(this.usesDesktopGeometry());
+      this.generatedBounds = this.desktopGeometry ? desktopBounds() : null;
+      const viewHeight = this.desktopGeometry ? DESKTOP_HEIGHT : VIEW_HEIGHT;
+      const viewWidth = this.desktopGeometry ? this.generatedBounds.get(FULL_MAX_MIDI).right : PIANO_WIDTH;
+      const outer = element("svg", { viewBox:`0 0 ${viewWidth} ${viewHeight}`,
         preserveAspectRatio:"xMidYMid meet", role:"img", "aria-label":global.Play12I18n?.isRu?.()?`Фортепианная клавиатура Play12, MIDI ${zeroMidi} = 0`:`Play12 piano keyboard, MIDI ${zeroMidi} = 0` });
       outer.classList.add("play12-piano-svg","play12-piano-composite");
       const defs=element("defs");
@@ -64,15 +103,35 @@
       this.cardClipRect=element("rect",{x:0,y:0,width:PIANO_WIDTH,height:CARD_HEIGHT});
       cardBounds.appendChild(this.cardClipRect);
       defs.appendChild(cardBounds); outer.appendChild(defs);
-      const parsed = new DOMParser().parseFromString(this.cardTheme.pianoSvgText,"image/svg+xml");
-      const keyboard = document.importNode(parsed.documentElement,true);
-      for (const [key,value] of Object.entries({x:0,y:CARD_HEIGHT,width:PIANO_WIDTH,height:PIANO_HEIGHT,
-        viewBox:`0 0 ${PIANO_WIDTH} ${PIANO_HEIGHT}`,preserveAspectRatio:"none"})) keyboard.setAttribute(key,String(value));
+      let keyboard;
+      if (this.desktopGeometry) {
+        outer.classList.add("piano-geometric");
+        for (const [id, shades, vertical] of [
+          ["piano-dark-sides", [[0,"#202023"], [.15,"#36363a"], [.85,"#303035"], [1,"#202023"]], false],
+          ["piano-pressed-depth", [[0,"#1119"], [.16,"#1113"], [1,"#1110"]], true]
+        ]) {
+          const gradient = element("linearGradient", {id, x2:vertical?"0%":"100%", y2:vertical?"100%":"0%"});
+          for (const [offset,color] of shades) gradient.appendChild(element("stop", {offset,"stop-color":color}));
+          defs.appendChild(gradient);
+        }
+        keyboard = element("g");
+        for (const white of [true,false]) {
+          for (const [midi,bounds] of this.generatedBounds) {
+            if (WHITE.has(modulo(midi,12)) !== white) continue;
+            keyboard.appendChild(element("path", {d:keyFace(bounds,white?1.15:1.5),"data-geometry-midi":midi}));
+          }
+        }
+      } else {
+        const parsed = new DOMParser().parseFromString(this.cardTheme.pianoSvgText,"image/svg+xml");
+        keyboard = document.importNode(parsed.documentElement,true);
+        for (const [key,value] of Object.entries({x:0,y:CARD_HEIGHT,width:PIANO_WIDTH,height:PIANO_HEIGHT,
+          viewBox:`0 0 ${PIANO_WIDTH} ${PIANO_HEIGHT}`,preserveAspectRatio:"none"})) keyboard.setAttribute(key,String(value));
+      }
       outer.appendChild(keyboard);
       this.mount.replaceChildren(outer);
       this.svg=outer; this.keyboardSvg=keyboard;
       Object.assign(this.mount.dataset,{zeroNote:String(zeroMidi),zeroMidi:String(this.zeroMidi),cardTheme:this.cardTheme.id,
-        pianoSource:this.cardTheme.pianoUrl,referenceWidth:String(PIANO_WIDTH),referenceHeight:String(VIEW_HEIGHT)});
+        pianoSource:this.cardTheme.pianoUrl,referenceWidth:String(viewWidth),referenceHeight:String(viewHeight)});
       this.fitReferenceAspect();
       requestAnimationFrame(() => this.bindGeometry());
     }
@@ -81,12 +140,17 @@
       // Onboarding boots with the underlying playback page hidden. Geometry
       // becomes measurable only after Piano View is moved into a visible step.
       if (!this.mount.getClientRects().length || this.keys.size) return;
-      const faces=[...this.keyboardSvg.querySelectorAll("path")].filter(path=>!path.closest('[display="none"]'))
-        .map(path=>({path,bounds:this.boundsInPianoCoordinates(path)})).filter(item=>item.bounds.width>0&&item.bounds.height>0)
-        .sort((a,b)=>(a.bounds.left+a.bounds.width/2)-(b.bounds.left+b.bounds.width/2));
-      if(faces.length!==FULL_MAX_MIDI-FULL_MIN_MIDI+1) throw new Error(`Piano_Roll.svg: expected 88 keys, found ${faces.length}`);
-      const allAnchors=new Map(),keyAnchors=new Map(),displayMin=this.desktopWindow?(this.workspaceRange?.min??FULL_MIN_MIDI):(this.visualWindow?.min??this.minMidi),displayMax=this.desktopWindow?(this.workspaceRange?.max??FULL_MAX_MIDI):(this.desktopWindow?FULL_MAX_MIDI:(this.visualWindow?.max??this.maxMidi));
-      const indexedFaces=faces.map((face,index)=>({...face,midi:FULL_MIN_MIDI+index}));
+      const paths = [...this.keyboardSvg.querySelectorAll("path")].filter(path=>!path.closest('[display="none"]'));
+      const faces = this.desktopGeometry
+        ? paths.map(path=>({path,midi:Number(path.dataset.geometryMidi),bounds:this.generatedBounds.get(Number(path.dataset.geometryMidi))}))
+        : paths.map(path=>({path,bounds:this.boundsInPianoCoordinates(path)})).filter(item=>item.bounds.width>0&&item.bounds.height>0)
+          .sort((a,b)=>(a.bounds.left+a.bounds.width/2)-(b.bounds.left+b.bounds.width/2))
+          .map((face,index)=>({...face,midi:FULL_MIN_MIDI+index}));
+      if(faces.length!==FULL_MAX_MIDI-FULL_MIN_MIDI+1) throw new Error(`Piano view: expected 88 keys, found ${faces.length}`);
+      const allAnchors=new Map(),keyAnchors=new Map();
+      const displayMin=this.desktopWindow?(this.workspaceRange?.min??FULL_MIN_MIDI):(this.visualWindow?.min??this.minMidi);
+      const displayMax=this.desktopWindow?(this.workspaceRange?.max??FULL_MAX_MIDI):(this.visualWindow?.max??this.maxMidi);
+      const indexedFaces=faces;
       if(this.visualWindow){
         const octave=faces[12].bounds.left-faces[0].bounds.left;
         for(let midi=displayMin;midi<=displayMax;midi++){
@@ -105,6 +169,12 @@
         const wrapper=element("g",{"data-midi":midi,"data-key-type":type});
         wrapper.classList.add("piano-key",`piano-key-${type}`); path.classList.add("piano-key-face");
         path.replaceWith(wrapper); wrapper.appendChild(path); this.keys.set(midi,wrapper);
+        if (this.desktopGeometry) {
+          const rim = element("path", {class:"piano-key-rim",
+            d:`M${bounds.left+1.4} ${bounds.bottom-1.35}H${bounds.right-1.4}`});
+          const depth = element("path", {class:"piano-key-depth",d:path.getAttribute("d")});
+          wrapper.append(rim,depth);
+        }
         const mapping=mappingForMidi(midi,this.zeroMidi,this.colors);
         Object.assign(wrapper.dataset,{play12Symbol:mapping.symbol,play12Color:mapping.color,cycleIndex:String(mapping.cycle)});
         wrapper.style.setProperty("--play12-key-color",mapping.color);
@@ -115,18 +185,19 @@
       this.cropLeft=this.visualWindow?Math.min(...[...keyAnchors.values()].map(anchor=>anchor.left)):Math.max(0,Math.min(...[...keyAnchors.values()].map(anchor=>anchor.left)));
       this.cropRight=this.visualWindow?Math.max(...[...keyAnchors.values()].map(anchor=>anchor.right)):Math.min(PIANO_WIDTH,Math.max(...[...keyAnchors.values()].map(anchor=>anchor.right)));
       this.cropWidth=this.cropRight-this.cropLeft;
-      this.svg.setAttribute("viewBox",`${this.cropLeft} 0 ${this.cropWidth} ${VIEW_HEIGHT}`);
+      this.svg.setAttribute("viewBox",`${this.cropLeft} 0 ${this.cropWidth} ${this.desktopGeometry ? DESKTOP_HEIGHT : VIEW_HEIGHT}`);
       this.mount.dataset.keyCount=String(this.keys.size);
       Object.assign(this.mount.dataset,{minMidi:String(displayMin),maxMidi:String(displayMax),cropLeft:String(this.cropLeft),cropRight:String(this.cropRight),cropWidth:String(this.cropWidth)});
       const penultimateKeyAnchor=allAnchors.get((this.visualWindow||this.workspaceRange?displayMax:Math.min(displayMax,FULL_MAX_MIDI-1)));
       if(!penultimateKeyAnchor) throw new Error("Piano_Roll.svg: penultimate key geometry is missing");
+      if (this.desktopGeometry) this.cardClipRect.setAttribute("height",String(DESKTOP_CARD_HEIGHT));
       this.cardClipRect.setAttribute("x",String(this.cropLeft));
       this.cardClipRect.setAttribute("width",String(this.visualWindow||this.workspaceRange?this.cropWidth:Math.max(0,Math.min(this.cropRight,penultimateKeyAnchor.right)-this.cropLeft)));
       this.mount.dataset.cardClipRight=String(penultimateKeyAnchor.right);
       this.mount.dataset.cardClipLastVisibleMidi=String(displayMax-1);
       this.renderStrips(allAnchors);
       this.cardRegion=element("rect",{x:this.cropLeft,y:0,
-        width:Math.max(0,Math.min(this.cropRight,penultimateKeyAnchor.right)-this.cropLeft),height:CARD_HEIGHT,
+        width:Math.max(0,Math.min(this.cropRight,penultimateKeyAnchor.right)-this.cropLeft),height:this.desktopGeometry ? DESKTOP_CARD_HEIGHT : CARD_HEIGHT,
         fill:"transparent","pointer-events":"none","aria-hidden":"true"});
       this.cardRegion.classList.add("piano-visible-card-region"); this.svg.appendChild(this.cardRegion);
       this.keyAnchors=keyAnchors;
@@ -149,6 +220,8 @@
 
     renderStrips(keyAnchors) {
       const octaveSpan=this.measureOctaveSpan(keyAnchors);
+      const stripWidth = this.cardTheme.stripWidth * (this.desktopGeometry ? CARD_SCALE : 1);
+      const stripHeight = this.cardTheme.stripHeight * (this.desktopGeometry ? CARD_SCALE : 1);
       const blackZero=!WHITE.has(modulo(this.zeroMidi,12));
       // A Play12 keyboard has exactly one non-repeating seven-color set.
       // Keys before red and after pink intentionally have no card strip.
@@ -163,12 +236,12 @@
         // White zero keeps the approved Y-key bottom-right anchor. A black zero
         // anchors every immutable strip to the actual top-left of that cycle's
         // black zero key; no neighbouring white-key geometry participates.
-        const stripX=blackZero?zeroAnchor.left:yAnchor.right-this.cardTheme.stripWidth;
+        const stripX=blackZero?zeroAnchor.left:yAnchor.right-stripWidth;
         const stripTop=blackZero?zeroAnchor.top:yAnchor.top;
-        const stripRight=stripX+this.cardTheme.stripWidth;
+        const stripRight=stripX+stripWidth;
         if(stripRight<=(this.visualWindow?this.cropLeft:0)||stripX>=(this.visualWindow?this.cropRight:PIANO_WIDTH)) continue;
-        const strip=element("image",{x:stripX,y:stripTop-this.cardTheme.stripHeight,
-          width:this.cardTheme.stripWidth,height:this.cardTheme.stripHeight,
+        const strip=element("image",{x:stripX,y:stripTop-stripHeight,
+          width:stripWidth,height:stripHeight,
           "data-color-cycle":colorName,"data-cycle-index":cycle,"data-y-midi":yMidi,
           "data-zero-midi":cycleStartMidi,"data-zero-key-type":zeroAnchor.type,
           "data-anchor":blackZero?"bottom-left-to-black-zero-key-top-left":"bottom-right-to-y-key-top-right",
@@ -236,9 +309,10 @@
         const width = Math.max(0, bounds.width - parseFloat(box.borderLeftWidth) - parseFloat(box.borderRightWidth)
           - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight));
         const height = Math.max(0, bounds.height - parseFloat(box.borderTopWidth) - parseFloat(box.borderBottomWidth));
-        const scale = Math.min(width / this.cropWidth, height / VIEW_HEIGHT);
+        const viewHeight = this.desktopGeometry ? DESKTOP_HEIGHT : VIEW_HEIGHT;
+        const scale = Math.min(width / this.cropWidth, height / viewHeight);
         this.mount.style.width = `${this.cropWidth * scale}px`;
-        this.mount.style.height = `${VIEW_HEIGHT * scale}px`;
+        this.mount.style.height = `${viewHeight * scale}px`;
         return;
       }
       if(parent.classList.contains("mvp-piano-host")||this.mount.classList.contains("is-fixed-piano-view")){
@@ -257,6 +331,7 @@
       this.mount.style.height="";
     }
     syncContainer(){
+      if (Boolean(this.usesDesktopGeometry()) !== this.desktopGeometry) this.render(this.zeroMidi);
       this.resizeObserver.disconnect();
       this.resizeObserver.observe(this.mount.parentElement);
       this.fitReferenceAspect();

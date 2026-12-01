@@ -360,3 +360,37 @@ body.play12-main .main-library-heading .main-add-melody::after {
 .main-midi-dialog img { display: block; width: 100%; }
 .main-midi-dialog button { padding: 7px 11px; }
 .main-midi-dialog .main-midi { flex-wrap: wrap; justify-content: flex-start; }
+
+html[data-device-mode="desktop"] .is-proportional + .main-footer .mvp-piano-host {
+  align-items: flex-end;
+  padding-inline: 1px calc(var(--midi-panel-width) + 1px);
+  background: transparent;
+}
+.piano-geometric .piano-key:is(.is-sounding,.is-input-active) { transform: none; }
+.piano-geometric .piano-key .piano-key-face { stroke-width: .65; }
+.piano-geometric .piano-key-white .piano-key-face { fill: #fdfdfc; stroke: #99999e; }
+.piano-geometric .piano-key-black .piano-key-face {
+  fill: url(#piano-dark-sides);
+  stroke: #242428;
+  filter: drop-shadow(0 .6px .4px #1114);
+}
+.piano-geometric .piano-key-rim {
+  fill: none;
+  stroke: #929298;
+  stroke-width: .9;
+  opacity: .52;
+  pointer-events: none;
+}
+.piano-geometric .piano-key-black .piano-key-rim { stroke: #aaaab0; }
+.piano-geometric .piano-key-depth {
+  fill: url(#piano-pressed-depth);
+  opacity: 0;
+  pointer-events: none;
+}
+.piano-geometric .piano-key:is(.is-sounding,.is-input-active) .piano-key-face {
+  fill: var(--play12-key-color);
+  filter: none;
+}
+.piano-geometric .piano-key:is(.is-sounding,.is-input-active) .piano-key-rim { opacity: .15; }
+.piano-geometric .piano-key:is(.is-sounding,.is-input-active) .piano-key-depth { opacity: .8; }
+.piano-geometric .piano-key-black:is(.is-sounding,.is-input-active) .piano-key-depth { opacity: 1; }
