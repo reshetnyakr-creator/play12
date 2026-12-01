@@ -394,3 +394,35 @@ html[data-device-mode="desktop"] .is-proportional + .main-footer .mvp-piano-host
 .piano-geometric .piano-key:is(.is-sounding,.is-input-active) .piano-key-rim { opacity: .15; }
 .piano-geometric .piano-key:is(.is-sounding,.is-input-active) .piano-key-depth { opacity: .8; }
 .piano-geometric .piano-key-black:is(.is-sounding,.is-input-active) .piano-key-depth { opacity: 1; }
+
+@media (min-width: 1024px) and (orientation: landscape) {
+  html[data-device-mode="desktop"] body.play12-main:not(.tutorial-main-aligned):has(> .is-proportional) {
+    grid-template-rows: 7% minmax(0, 74%) 19%;
+  }
+
+  /* The score keeps its own execution clip. Allow the control borders to paint
+     across the edge of the workspace without moving the controls. */
+  html[data-device-mode="desktop"] .is-proportional .training-music-slot {
+    overflow: visible;
+  }
+
+  html[data-device-mode="desktop"] .is-proportional .music-workspace :is(#tempo-navigator, #round-navigator) {
+    z-index: 36;
+    background: #e4e3e1;
+    outline-color: #222124;
+    box-shadow: 0 2px 4px #22212435;
+  }
+
+  html[data-device-mode="desktop"] .is-proportional .round-navigator button {
+    border-color: #a7a5a3;
+  }
+
+  .piano-geometric .piano-command-badge text {
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  .piano-geometric .piano-command-badge.is-black-key text {
+    font-size: 11px;
+    stroke-width: .8px;
+  }
+}
