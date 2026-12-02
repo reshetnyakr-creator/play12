@@ -43,10 +43,16 @@ async function transfer(page,kind,file,text){
    const visit=async()=>{await p.goto(base+route,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>document.getElementById('file')?.disabled===false);};
    const shot=name=>p.screenshot({path:join(output,id+'-'+name+'.png')});
    const help=p.locator('.import-help-dialog');
+   const centered=async locator=>{
+    const rect=await locator.boundingBox();
+    assert(rect&&Math.abs(rect.x+rect.width/2-width/2)<2);
+    assert(Math.abs(rect.y+rect.height/2-height/2)<2);
+   };
    await visit();await help.waitFor();
    assert.equal(await help.locator('a').count(),0);
    assert.equal(await help.locator('dt').count(),4);
    assert.equal(await help.locator('h2').innerText(),lang==='ru'?'Где взять ноты?':'Where to find sheet music?');
+   await centered(help);
    await shot('help');
    await help.locator('button').click();
    await p.waitForFunction(()=>localStorage.getItem('play12.import.help-seen.v1')==='1');
@@ -111,6 +117,7 @@ async function transfer(page,kind,file,text){
    await info.waitFor();assert.equal(await choices.isVisible(),false);
    assert.equal(await info.locator('span').evaluate(s=>getComputedStyle(s).color),'rgb(77, 126, 168)');
    assert.equal(await info.locator('button').innerText(),lang==='ru'?'Понятно':'Got it');
+   await centered(info);
    await shot('automatic-info');
    await info.locator('button').click();
    assert.equal(await p.evaluate(()=>play12Playback.clock.running),false);
