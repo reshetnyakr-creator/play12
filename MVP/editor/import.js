@@ -188,7 +188,10 @@ $('save').onclick=async()=>{if(busy||sourceDialog.open)return;busy=true;try{$('s
   }else doc=existing;
 }else if(existing){
   const revision=existing.revision;
-  const improvedModel=Boolean(doc.score.editor.fermataTimeline||doc.run.releaseShift?.length||doc.run.contacts?.some(c=>c.unisonGroups?.length||c.arpeggio))&&existing.run.version!==doc.run.version&&
+  // E01 v1.2.1 marks a merged cross-hand contact separately from same-hand groups.
+  // Keep the existing score, coverage and user-edit safeguards for this upgrade.
+  const improvedModel=Boolean(doc.score.editor.fermataTimeline||doc.run.releaseShift?.length||
+    doc.run.contacts?.some(c=>c.sharedAcrossHands||c.unisonGroups?.length||c.arpeggio))&&existing.run.version!==doc.run.version&&
     Object.entries(existing.run.assignments).every(([id,finger])=>finger==null||doc.run.assignments[id]!=null);
   if(existing.mode==='engine'&&(existing.run.search_status==='budget_exhausted'||improvedModel)&&
      !doc.run.validation.conflicts.length&&!existing.history?.length&&
