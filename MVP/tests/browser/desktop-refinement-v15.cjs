@@ -24,6 +24,11 @@ async function measureCards(page,old){
   const glyphs=[[1.24,34.39],[43.08,66.03],[77.59,100.55],[113.10,137.02],
     [148.86,171.81],[184.53,207.48],[221.54,244.89],[258.54,281.49],
     [294.53,317.48],[330.01,352.97],[361.43,394.58],[397.43,430.57]];
+  const artwork=old?null:piano.cardTheme.desktopArtwork;
+  const glyphIndices=[78,79,80,83,88,82,84,81,89,85,86,87];
+  const parser=new DOMParser();
+  const sources=artwork?Object.fromEntries(await Promise.all(Object.entries(piano.cardTheme.stripUrls)
+    .map(async ([color,url])=>[color,parser.parseFromString(await (await fetch(url)).text(),'image/svg+xml')]))):null;
   const rows=[];
   for(const [low,high] of [[21,108],[36,96],[40,88],[48,84],[52,76],[49,85],[53,77]])for(let zero=21;zero<=32;zero++){
    piano.setWorkspaceKeyboard('desktop',{min:low,max:high});
@@ -37,8 +42,30 @@ async function measureCards(page,old){
    for(const strip of strips){
     const x=+strip.getAttribute('x'),scale=+strip.getAttribute('width')/432;
     const start=+strip.dataset.zeroMidi;
-    for(const [index,[a,b]] of glyphs.entries()){
-     const left=x+a*scale,right=x+b*scale,midi=start+index,center=(left+right)/2;
+    const color=strip.dataset.colorCycle;
+    const adjusted=artwork?parser.parseFromString(await (await fetch(strip.getAttribute('href'))).text(),'image/svg+xml'):null;
+    const original=sources?.[color];
+    const movedNodes=adjusted?.querySelectorAll('text');
+    const originalNodes=original?.querySelectorAll('text');
+    for(const [index,[a,b]] of (artwork?artwork[color].bounds:glyphs).entries()){
+     let dx=0;
+     if(adjusted){
+      const node=movedNodes[glyphIndices[index]],base=originalNodes[glyphIndices[index]];
+      if(node.getAttribute('visibility')==='hidden'){
+       node.removeAttribute('visibility');
+       continue;
+      }
+      const transform=node.getAttribute('transform');
+      const originalTransform=base.getAttribute('transform');
+      if(transform!==originalTransform){
+       const prefix=/^translate\(([^ ]+) 0\) ?/.exec(transform);
+       if(!prefix||transform.slice(prefix[0].length)!==(originalTransform??''))throw Error('Glyph reshaped');
+       dx=Number(prefix[1]);
+       if(originalTransform===null)node.removeAttribute('transform');
+       else node.setAttribute('transform',originalTransform);
+      }
+     }
+     const left=x+(a+dx)*scale,right=x+(b+dx)*scale,midi=start+index,center=(left+right)/2;
      if(left<clipLeft-1e-8&&right>clipLeft+1e-8||left<clipRight-1e-8&&right>clipRight+1e-8){
       fragments.push({symbol:'0123456789XY'[index],left,right});
      }
@@ -49,21 +76,22 @@ async function measureCards(page,old){
      if(symbol!==piano.keys.get(midi).dataset.play12Symbol)throw Error('Incorrect symbol '+midi);
      const error=Math.abs(center-(key.left+key.right)/2);
      if(!old&&(center<key.left||center>key.right))throw Error('Glyph outside its physical key '+midi);
-     if(!old)for(const neighbor of [midi-1,midi+1]){
-      const other=piano.keyAnchors.get(neighbor);
-      if(other&&Math.abs(center-(other.left+other.right)/2)<error){
-       throw Error('Glyph closer to neighboring key '+midi);
-      }
+     if(artwork){
+      const previous=piano.keyAnchors.get(midi-1),next=piano.keyAnchors.get(midi+1);
+      const visibleLeft=key.type==='white'&&previous?.type==='black'?Math.max(key.left,previous.right):key.left;
+      const visibleRight=key.type==='white'&&next?.type==='black'?Math.min(key.right,next.left):key.right;
+      if(left<visibleLeft-1e-8||right>visibleRight+1e-8)throw Error('Glyph outside upper face '+midi);
      }
      cards.push({midi,symbol,left,right,error});
     }
+    if(adjusted&&!adjusted.documentElement.isEqualNode(original.documentElement))throw Error('Original SVG structure changed');
    }
    function assertArtwork(strips){
     if(old)return;
     if(piano.svg.querySelector('.piano-key-card'))throw Error('Artwork was fragmented');
     const scale=7*23.5/432;
     for(const strip of strips){
-     if(strip.localName!=='image'||strip.getAttribute('href')!==piano.cardTheme.stripUrls[strip.dataset.colorCycle]||
+     if(strip.localName!=='image'||(!artwork&&strip.getAttribute('href')!==piano.cardTheme.stripUrls[strip.dataset.colorCycle])||
        Math.abs(+strip.getAttribute('width')-432*scale)>1e-8||
        Math.abs(+strip.getAttribute('height')-128*scale)>1e-8||
        Math.abs(+strip.getAttribute('y'))>1e-8)throw Error('Original strip geometry changed');
