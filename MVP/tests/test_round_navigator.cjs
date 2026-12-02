@@ -7,7 +7,7 @@ const source=fs.readFileSync(require.resolve('../renderer/play12-round-navigator
 function fixture(total){
   class Node {
     constructor(){this.children=[];this.style={setProperty:(k,v)=>this.style[k]=v};this.dataset={};this.listeners={};
-      this.offsetHeight=102;this.offsetWidth=348;this.classList={add(){}};}
+      this.offsetHeight=102;this.offsetWidth=348;this.classList={add(){},toggle(){}};}
     append(...nodes){this.children.push(...nodes);}
     setAttribute(name,value){this[name]=value;}
     addEventListener(name,fn){this.listeners[name]=fn;}
@@ -52,7 +52,7 @@ test('single round stays fixed and both arrows are disabled',()=>{
 test('entry selects the current number, validates limits and seeks exactly once',()=>{
   const {buttons,navigator,doc,jumped}=fixture(372);
   navigator.update(4);buttons[1].send('click');
-  const form=doc.body.children[0].children[0],input=form.children[0].children[0];
+  const form=doc.body.children[0].children[1],input=form.children[0].children[0];
   assert.equal(input.value,'2');assert.equal(input.selected,true);
   for(const invalid of ['0','373','2.5','2e2']){
     input.value=invalid;form.send('submit');assert.deepEqual(jumped,[]);

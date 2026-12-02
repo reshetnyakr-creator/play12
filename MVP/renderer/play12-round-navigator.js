@@ -186,31 +186,42 @@
       const dialog=doc.createElement('dialog');
       dialog.className='round-navigator-dialog';
 
+      const heading=doc.createElement('h2');
+      heading.id='round-navigation-title';
+      heading.textContent=t('Go to round');
+      dialog.setAttribute('aria-labelledby',heading.id);
       const form=doc.createElement('form');
       form.method='dialog';
       const label=doc.createElement('label');
-      label.textContent=t('Go to round');
+      label.id='round-navigation-range';
       const input=doc.createElement('input');
       input.inputMode='numeric';
       input.autocomplete='off';
       input.pattern='[0-9]+';
       input.required=true;
+      const ru=global.Play12I18n?.isRu?.();
+      const description=ru?`Введите номер раунда от 1 до ${rounds.length}`
+        :`Enter a round number from 1 to ${rounds.length}`;
+      label.textContent=description;
       label.append(input);
-      const range=doc.createElement('small');
-      range.textContent='1–'+rounds.length;
+      input.setAttribute('aria-describedby',label.id);
       const go=doc.createElement('button');
-      go.textContent=t('Go');
+      go.type='submit';
+      go.textContent=ru?'Перейти':'Go';
+      go.className='mvp-button mvp-button-primary';
       const cancel=doc.createElement('button');
       cancel.type='button';
-      cancel.textContent=t('Cancel');
+      cancel.textContent=ru?'Отмена':'Cancel';
+      cancel.className='mvp-button mvp-button-secondary';
       cancel.addEventListener('click',()=>dialog.close());
-      form.append(label,range,go,cancel);
-      dialog.append(form);
+      form.append(label,go,cancel);
+      dialog.append(heading,form);
       doc.body.append(dialog);
       number.addEventListener('click',()=>{
         if(blocked)return;
         input.value=String(index+1);
         input.setCustomValidity('');
+        dialog.classList.toggle('round-navigator-dialog-desktop',smooth());
         dialog.showModal();
         input.focus();
         input.select();
@@ -220,7 +231,7 @@
         event.preventDefault();
         const target=Number(input.value);
         if(!/^\d+$/.test(input.value)||!Number.isSafeInteger(target)||target<1||target>rounds.length){
-          input.setCustomValidity(range.textContent);
+          input.setCustomValidity(description);
           input.reportValidity();
           return;
         }

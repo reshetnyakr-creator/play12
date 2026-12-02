@@ -482,11 +482,80 @@ html[data-device-mode="desktop"] .play12-main .is-proportional .main-melodies {
 }
 
 .main-note-drag-ghost {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  z-index: 1000;
   pointer-events: none;
   opacity: .25;
+  transition: transform 90ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-note-drag-ghost { transition: none; }
+}
+
+.main-profile .main-profile-pencil { display: none; }
+html[data-device-mode="desktop"] .main-profile-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+html[data-device-mode="desktop"] .main-profile-name strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-device-mode="desktop"] .main-profile .main-profile-pencil {
+  display: grid;
+  flex: none;
+}
+html[data-device-mode="desktop"] .main-profile .main-profile-name-text { display: none; }
+
+html[data-device-mode="desktop"] .is-proportional #practice-loop-board > .mvp-loop-controls {
+  gap: 1px;
+  padding-bottom: 4px;
+}
+html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-controls {
+  align-items: center;
+}
+html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-controls > button {
+  height: 20px;
+  border-radius: 12px;
+}
+html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-stepper button {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex: 0 0 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  line-height: 1;
+}
+
+
+.round-navigator-dialog-desktop {
+  width: min(390px, calc(100vw - 32px));
+  max-width: none;
+  padding: 22px;
+  border-radius: 16px;
+  background: #f5f5f5;
+  color: #111;
+  text-align: center;
+}
+.round-navigator-dialog-desktop h2 { margin: 0 0 12px; }
+.round-navigator-dialog-desktop form { gap: 10px; }
+.round-navigator-dialog-desktop input {
+  margin-top: 10px;
+  min-height: 46px;
+  border: 2px solid #cef932;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 24px;
+  text-align: center;
+}
+.round-navigator-dialog-desktop .mvp-button { width: 100%; }
+.round-navigator-dialog-desktop input:focus {
+  outline: 2px solid #111;
+  outline-offset: 3px;
 }

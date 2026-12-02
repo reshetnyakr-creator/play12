@@ -179,6 +179,8 @@
     svg.dataset.totalQuarters = String(endQ);
     svg.dataset.stepQuarters = String(stepQ);
     svg.dataset.cellHeight = String(height);
+    svg.dataset.fingerColumnWidth = String(width);
+    svg.dataset.rightHandStart = String(rightStart);
     svg.dataset.timelineOriginY = String(steps * height + edgePadding);
     svg.dataset.noteFieldWidth = String(noteFieldWidth);
     const countAxis = handWidth + countWidth / 2;

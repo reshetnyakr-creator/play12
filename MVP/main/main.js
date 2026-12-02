@@ -47,7 +47,15 @@ return required;
 }
 const header=initializeHeader(document);document.getElementById('onboarding-skip')?.remove();
 const layout=element('div',null,{class:'main-layout main-layout-unloaded'}),left=element('aside',null,{class:'main-library','aria-label':t('Профиль и мои мелодии')}),center=document.querySelector('main.playback-page'),right=element('aside',null,{class:'main-skill','aria-label':'Skill Bank'});layout.append(left,center,right);header.after(layout);right.append(element('h2','Skill Bank'),element('p',t('Скоро')));const footer=element('section',null,{class:'main-footer','aria-label':t('Управление тренировкой и клавиатура')}),controlRow=element('div',null,{class:'mvp-control-row'}),pianoHost=element('div',null,{class:'mvp-piano-host'});footer.append(controlRow,pianoHost);layout.append(footer);const fieldHost=element('div',null,{class:'mvp-playback-host'});center.append(fieldHost);preparePlaybackDOM(center,document);
-const profile=D.profile(),profileCard=element('section',null,{class:'main-profile'}),plant=element('button','♧',{type:'button',disabled:'','aria-label':t('Оранжерея — скоро'),title:t('Оранжерея — скоро'),class:'main-plant'}),identity=element('div'),displayName=element('strong',profile.displayName),time=element('small',t('Время занятий: ')+Math.floor((D.workspace().practiceMs||0)/60000)+t(' мин'),{id:'main-practice-time'}),form=element('form'),name=element('input',null,{value:profile.displayName,maxlength:'80','aria-label':t('Имя пользователя'),required:''});form.hidden=true;form.append(name,element('button',t('Сохранить'),{type:'submit'}));form.onsubmit=ev=>{ev.preventDefault();try{displayName.textContent=D.profile(name.value).displayName;form.hidden=true;}catch(e){error(e);}};identity.append(displayName,button(t('Изменить имя'),()=>{form.hidden=!form.hidden;if(!form.hidden)name.focus();}),time,element('small',t('Оранжерея — скоро')),form);plant.innerHTML='<svg viewBox="0 0 60 80" aria-hidden="true"><path d="M29 53V21" stroke="#6e8b62" stroke-width="2" fill="none"/><path d="M29 38C9 40 7 21 13 18C29 19 33 26 29 38M30 29C47 31 54 15 48 10C33 11 27 19 30 29" fill="#8fae7d"/><path d="M18 52h25l-4 20H22z" fill="#cab7d9"/><path d="M16 51h29v6H16z" fill="#b8a0cc"/></svg>';profileCard.append(plant,identity);left.append(profileCard);const libraryCard=element('section',null,{class:'main-library-card'}),heading=element('div',null,{class:'main-library-heading'});heading.append(element('h2',t('Мои мелодии')),element('a','+',{href:Play12Routes.path('import'),class:'main-add-melody','aria-label':t('+ Добавить мелодию')}));const rows=element('div',null,{class:'main-melodies'});libraryCard.append(heading,rows);left.append(libraryCard);
+const profile=D.profile(),profileCard=element('section',null,{class:'main-profile'}),plant=element('button','♧',{type:'button',disabled:'','aria-label':t('Оранжерея — скоро'),title:t('Оранжерея — скоро'),class:'main-plant'}),identity=element('div'),displayName=element('strong',profile.displayName),time=element('small',t('Время занятий: ')+Math.floor((D.workspace().practiceMs||0)/60000)+t(' мин'),{id:'main-practice-time'}),form=element('form'),name=element('input',null,{value:profile.displayName,maxlength:'80','aria-label':t('Имя пользователя'),required:''});form.hidden=true;form.append(name,element('button',t('Сохранить'),{type:'submit'}));form.onsubmit=ev=>{ev.preventDefault();try{displayName.textContent=D.profile(name.value).displayName;form.hidden=true;}catch(e){error(e);}};const editName=()=>{form.hidden=!form.hidden;if(!form.hidden)name.focus();}, identityTitle=element('div',null,{class:'main-profile-name'}),
+namePencil=action(t('Редактировать'),'✎',editName);
+namePencil.title=t('Изменить имя');
+namePencil.setAttribute('aria-label',namePencil.title);
+namePencil.classList.add('main-profile-pencil');
+const nameTextButton=button(t('Изменить имя'),editName);
+nameTextButton.classList.add('main-profile-name-text');
+identityTitle.append(displayName,namePencil);
+identity.append(identityTitle,nameTextButton,time,element('small',t('Оранжерея — скоро')),form);plant.innerHTML='<svg viewBox="0 0 60 80" aria-hidden="true"><path d="M29 53V21" stroke="#6e8b62" stroke-width="2" fill="none"/><path d="M29 38C9 40 7 21 13 18C29 19 33 26 29 38M30 29C47 31 54 15 48 10C33 11 27 19 30 29" fill="#8fae7d"/><path d="M18 52h25l-4 20H22z" fill="#cab7d9"/><path d="M16 51h29v6H16z" fill="#b8a0cc"/></svg>';profileCard.append(plant,identity);left.append(profileCard);const libraryCard=element('section',null,{class:'main-library-card'}),heading=element('div',null,{class:'main-library-heading'});heading.append(element('h2',t('Мои мелодии')),element('a','+',{href:Play12Routes.path('import'),class:'main-add-melody','aria-label':t('+ Добавить мелодию')}));const rows=element('div',null,{class:'main-melodies'});libraryCard.append(heading,rows);left.append(libraryCard);
 function action(label,icon,fn){const b=button(icon,fn);b.title=label;b.setAttribute('aria-label',label);b.className='main-icon-action';const paths={ [t('Тренироваться')]:'<rect x="2" y="5" width="20" height="14" rx="1"/><path d="M6 5v9h3V5m6 0v9h3V5M7 14v5m5-14v14m5-5v5"/>',[t('Редактировать')]:'<path d="m4 16-1 5 5-1L21 7l-4-4zM14 6l4 4"/>',[t('Удалить')]:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>'};b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[label]+'</svg>';b.append(element('span',label,{class:'main-action-label'}));return b;}
 
 const status=element('p','', {id:'main-status',role:'status','aria-live':'polite'}),tools=element('section',null,{class:'main-tools','aria-label':t('Управление мелодией')});center.prepend(tools,status);const empty=element('p',t('Добавьте мелодию или выберите её в списке.'),{class:'main-empty'});center.prepend(empty);$('playback-stage').hidden=true;
@@ -351,27 +359,39 @@ function bindDrag(){
       clearDragGhost=cleanup;
       note.setPointerCapture(event.pointerId);
     });
+    const getColumn=event=>{
+      const svg=note.ownerSVGElement, matrix=svg?.getScreenCTM();
+      if(!matrix)return null;
+      const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+      const cell=Number(svg.dataset.fingerColumnWidth)||Play12Renderer.defaults.cellWidth;
+      const left=note.dataset.hand==='L';
+      const start=left?0:Number(svg.dataset.rightHandStart)||5*cell+cell*Play12Renderer.defaults.countColumnWidthRatio;
+      return {svg,cell,start,left,index:Math.floor((point.x-start)/cell)};
+    };
     note.addEventListener('pointermove',event=>{
       if(!drag||drag.id!==event.pointerId||!editing)return;
       if(document.documentElement.dataset.deviceMode!=='desktop')return;
-      const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
-      if(!drag.ghost&&Math.hypot(dx,dy)>8){
-        const copy=note.cloneNode(true), matrix=note.getScreenCTM();
-        if(!matrix)return;
+      if(!drag.ghost&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<=8)return;
+      const column=getColumn(event);
+      if(!column||!['L','R'].includes(note.dataset.hand))return;
+      if(!drag.ghost){
+        const copy=note.cloneNode(true);
         copy.removeAttribute('tabindex');
         copy.removeAttribute('role');
-        const svg=document.createElementNS(note.namespaceURI,'svg');
-        svg.classList.add('main-note-drag-ghost');
-        const graphics=document.createElementNS(note.namespaceURI,'g');
-        graphics.classList.add('playback-score');
-        svg.setAttribute('aria-hidden','true');
-        copy.setAttribute('transform',`matrix(${matrix.a} ${matrix.b} ${matrix.c} ${matrix.d} ${matrix.e} ${matrix.f})`);
-        graphics.append(copy);
-        svg.append(graphics);
-        document.body.append(svg);
-        drag.ghost=svg;
+        copy.removeAttribute('data-event-id');
+        copy.classList.remove('is-active','is-played','main-selected');
+        copy.classList.add('main-note-drag-ghost');
+        copy.style.opacity='.25';
+        copy.setAttribute('aria-hidden','true');
+        column.svg.append(copy);
+        drag.ghost=copy;
       }
-      if(drag.ghost)drag.ghost.style.transform=`translate(${dx}px,${dy}px)`;
+      const index=Math.max(0,Math.min(4,column.index));
+      const rect=note.querySelector('rect');
+      const originalCenter=Number(rect.getAttribute('x'))+Number(rect.getAttribute('width'))/2;
+      drag.ghost.dataset.finger=String(column.left?5-index:index+1);
+      const shift=column.start+(index+.5)*column.cell-originalCenter;
+      drag.ghost.style.transform=`translateX(${shift}px)`;
     });
     for(const type of ['pointercancel','lostpointercapture'])note.addEventListener(type,cleanup);
     note.addEventListener('pointerup',event=>{
@@ -380,12 +400,10 @@ function bindDrag(){
       cleanup();
       if(!moved||!editing)return;
       try{
-        const svg=note.ownerSVGElement;
-        const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
-        const cell=Play12Renderer.defaults.cellWidth,right=5*cell+cell*Play12Renderer.defaults.countColumnWidthRatio;
+        const column=getColumn(event);
         const eventNote=E.events(doc.score).find(item=>item.id===note.dataset.eventId);
-        const finger=eventNote.hand==='L'?5-Math.floor(point.x/cell):Math.floor((point.x-right)/cell)+1;
-        if(!eventNote.hand||finger<1||finger>5)throw Error(t('Перетащите ноту в колонку пальца той же руки.'));
+        if(!column||!eventNote?.hand||column.index<0||column.index>=5)throw Error(t('Перетащите ноту в колонку пальца той же руки.'));
+        const finger=column.left?5-column.index:column.index+1;
         select(eventNote.id);
         apply(finger).catch(error);
       }catch(failure){error(failure);}
