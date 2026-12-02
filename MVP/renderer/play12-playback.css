@@ -264,3 +264,10 @@ html[data-device-mode="phone-portrait"] .main-layout.training-three-zones.is-thr
   left:100%;
   transform:translateY(-50%);
 }
+
+html[data-device-mode="desktop"] body.play12-main:not(.tutorial-main-aligned) .playback-score .play12-round-marker.is-round-success .play12-round-marker-number {
+  display: inline;
+}
+html[data-device-mode="desktop"] body.play12-main:not(.tutorial-main-aligned) .playback-score .play12-round-marker.is-round-success .play12-round-marker-check {
+  display: none;
+}

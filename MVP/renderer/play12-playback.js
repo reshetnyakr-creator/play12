@@ -540,6 +540,7 @@
       const proportional = this.stage.closest(".is-proportional");
       const shellPadding = proportional ? 0 : 7;
       const compactNavigator = this.tempoNavigator && (global.innerWidth<=375||['phone-portrait','tablet-landscape'].includes(global.Play12Responsive?.state));
+      this.roundBoard?.syncProgressPresentation?.();
       const progressRailWidth = this.stage.classList?.contains?.('has-round-progress') ? 32 : 0;
       const navigatorCount = Number(Boolean(this.roundNavigator)) + Number(Boolean(this.tempoNavigator));
       const scoreAndProgress = scoreWidth + progressRailWidth;

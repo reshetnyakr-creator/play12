@@ -148,7 +148,10 @@
       c.pauseImmediate(0);update(0);
     };
     const blocks=()=>[...strip.querySelectorAll('.round-mini-block[data-round]')];
-    let taskRounds=[],successfulRounds=new Set();
+    let taskRounds=[],successfulRounds=new Set(),showingTrack=false,trainingActive=false;
+    const usesNumberMarkers=()=>global.__PLAY12_MAIN__===true&&
+      document.documentElement.dataset.deviceMode==='desktop'&&
+      !document.body.classList.contains('tutorial-main-aligned');
     const marker=number=>c.svg?.querySelector?.(`[data-round-marker="${number}"]`);
     const trackDot=number=>successTrack?.querySelector?.(`[data-round="${number}"]`);
     const applySuccess=(number,success,pulse=false)=>{
@@ -156,23 +159,31 @@
       for(const target of targets){target.classList.toggle('is-round-success',success);if(c.tutorialProgress&&target===marker(number)){target.setAttribute('role','img');target.setAttribute('aria-label',t(success?'Round {number} completed correctly':'Round {number}',{number}));}target.classList.remove('is-round-success-pulse');if(success&&pulse){void target.offsetWidth;target.classList.add('is-round-success-pulse');}}
     };
     const renderTrack=()=>{
-      if(!successTrack)return;successTrack.replaceChildren();if(c.tutorialProgress)return;
+      if(!successTrack)return;successTrack.replaceChildren();if(!showingTrack)return;
       for(const number of taskRounds){const dot=document.createElement('span');dot.className='round-success-dot';dot.dataset.round=String(number);dot.setAttribute('aria-label',t('Round {number}',{number}));successTrack.appendChild(dot);}
       for(const number of successfulRounds)applySuccess(number,true,false);
     };
-    const clearTrainingSuccess=()=>{if(c.tutorialProgress)for(const number of successfulRounds)applySuccess(number,false,false);successfulRounds.clear();for(const number of taskRounds)applySuccess(number,false,false);for(const block of blocks())block.classList.remove('is-chain-complete');successTrack?.classList.remove('is-chain-complete');};
+    const syncProgressPresentation=(refresh=false)=>{
+      const show=trainingActive&&!c.tutorialProgress&&!usesNumberMarkers();
+      if(trainingProgress)trainingProgress.hidden=!show;
+      c.stage.classList.toggle('has-round-progress',show);
+      if(refresh||show!==showingTrack){showingTrack=show;renderTrack();}
+    };
+    const clearTrainingSuccess=()=>{if(c.tutorialProgress||usesNumberMarkers())for(const number of successfulRounds)applySuccess(number,false,false);successfulRounds.clear();for(const number of taskRounds)applySuccess(number,false,false);for(const block of blocks())block.classList.remove('is-chain-complete');successTrack?.classList.remove('is-chain-complete');};
     const setRoundSuccess=(number,success=true)=>{if(success)successfulRounds.add(number);else successfulRounds.delete(number);applySuccess(number,success,success);};
     const pulseCompleteChain=()=>{for(const block of blocks().filter(block=>block.classList.contains('is-round-success')))block.classList.add('is-chain-complete');successTrack?.classList.add('is-chain-complete');global.setTimeout(()=>{for(const block of blocks())block.classList.remove('is-chain-complete');successTrack?.classList.remove('is-chain-complete');},600);};
     const setTraining=(active,passes=0,options={})=>{
-      root.classList.toggle('is-training',active);trainingProgress.hidden=!active||c.tutorialProgress===true;root.dataset.trainingPasses=String(passes);c.stage.classList.toggle('has-round-progress',active&&c.tutorialProgress!==true);
-      if(active){if(c.tutorialProgress)clearTrainingSuccess();taskRounds=options.rounds||Array.from({length:Number(c.loopEndInput.value)-Number(c.loopStartInput.value)+1},(_,index)=>Number(c.loopStartInput.value)+index+1);successfulRounds=new Set();renderTrack();}
-      else{clearTrainingSuccess();taskRounds=[];successTrack?.replaceChildren();}
+      trainingActive=active;
+      root.classList.toggle('is-training',active);root.dataset.trainingPasses=String(passes);
+      if(active){if(c.tutorialProgress)clearTrainingSuccess();taskRounds=options.rounds||Array.from({length:Number(c.loopEndInput.value)-Number(c.loopStartInput.value)+1},(_,index)=>Number(c.loopStartInput.value)+index+1);successfulRounds=new Set();}
+      else{clearTrainingSuccess();taskRounds=[];}
+      syncProgressPresentation(true);
       update(c.clock.position);global.requestAnimationFrame?.(()=>c.layoutCoreGeometry?.());
     };
     const setPasses=passes=>{root.dataset.trainingPasses=String(passes);};
     const syncSuccess=()=>{for(const number of successfulRounds)applySuccess(number,true,false);};
     update(c.clock.position);
-    return {root,suggestRepeatAtPause(position){update(position);},notifyNavigation(){publish('navigate');},update(position){update(position);syncSuccess();},navigate,pulse,reset,syncGeometry,setTraining,setPasses,setRoundSuccess,clearTrainingSuccess,pulseCompleteChain,controlState,taskRounds:()=>[...taskRounds],successfulRounds:()=>[...successfulRounds]};
+    return {root,suggestRepeatAtPause(position){update(position);},notifyNavigation(){publish('navigate');},update(position){update(position);syncSuccess();},navigate,pulse,reset,syncGeometry,setTraining,syncProgressPresentation,setPasses,setRoundSuccess,clearTrainingSuccess,pulseCompleteChain,controlState,taskRounds:()=>[...taskRounds],successfulRounds:()=>[...successfulRounds]};
   }
   global.Play12RoundBoard={create,roundIndex,stripOffset,ribbonFor,normalizeRange,editRange,createRepeatPolicy,mainRange};
 })(window);
