@@ -192,3 +192,34 @@ test('Main moves round markers between gutters without changing round or note ge
   assert(svg.querySelectorAll('.play12-round-marker').every(marker=>
     marker.attrs.transform.startsWith(`translate(${marker.attrs['data-round-left-x']} `)));
 });
+
+test('Main Grab refines simple and compound meter without changing note time',()=>{
+  const levels=['1/4','1/8','1/16','1/32'];
+  for(const [beats,beatType,pulse,divisions] of [[4,4,1,1],[3,4,1,1],[3,8,.5,1],[12,8,1.5,3]]){
+    const doc=structuredClone(score);
+    const measure=doc.score.parts[0].measures[0],length=beats*4/beatType;
+    measure.attributes.time={beats,beat_type:beatType};
+    measure.editor_duration_q=String(length);
+    measure.events=[{...structuredClone(notes[0]),id:'grab-note',editor_onset_q:'0',duration_quarters:'1/8'}];
+    const counts=Array.from({length:length/pulse},(_,index)=>({index,start:index*pulse,duration:pulse,
+      pulse:true,accent:index?'WEAK':'PRIMARY',subdivisions:[]}));
+    doc.editor={rounds:[{start:0,end:length,measureStart:0,beats,beatType}],
+      metricMap:{rounds:[{start:0,end:length,pulseUnit:pulse,defaultSubdivisions:divisions,counts}]}};
+    for(const [level,gridResolution] of levels.entries()){
+      const svg=window.Play12Renderer.render(doc,new Element('div'),{
+        zeroNote:'C',measureCount:1,editorTimeline:true,grabMetricDetail:true,gridResolution
+      });
+      const cells=svg.children.filter(child=>child.attrs.class==='play12-count-space');
+      assert.equal(cells.length,counts.length*divisions*(2**level));
+      const note=svg.children.find(child=>child.attrs['data-event-id']==='grab-note');
+      assert.equal(note.attrs['data-global-start-quarters'],'0');
+      assert.equal(note.attrs['data-duration-quarters'],'0.125');
+    }
+    const binary=divisions===1;
+    if(binary)counts[0].subdivisions=[{position:pulse/3,labelRU:'И'},{position:pulse*2/3,labelRU:'А'}];
+    const svg=window.Play12Renderer.render(doc,new Element('div'),{
+      zeroNote:'C',measureCount:1,editorTimeline:true,grabMetricDetail:true,gridResolution:'1/8'
+    });
+    assert(svg.children.some(child=>child.tag==='text'&&child.textContent==='А'));
+  }
+});

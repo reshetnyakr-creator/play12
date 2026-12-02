@@ -514,6 +514,7 @@ html[data-device-mode="desktop"] .is-proportional #practice-loop-board {
   --practice-button-height: 28px;
   --practice-button-font: var(--mvp-control-font-size, 11px);
   gap: 3px;
+  justify-content: flex-start;
 }
 html[lang="ru"][data-device-mode="desktop"] .is-proportional #practice-loop-board {
   --practice-button-font: 10px;
@@ -522,6 +523,9 @@ html[lang="ru"][data-device-mode="desktop"] .is-proportional #practice-loop-boar
   html[lang="ru"][data-device-mode="desktop"] .is-proportional #practice-loop-board {
     --practice-button-font: 8px;
   }
+}
+html[data-device-mode="desktop"] .is-proportional #practice-loop-board .mvp-practice-board {
+  height: var(--practice-button-height);
 }
 html[data-device-mode="desktop"] .is-proportional #practice-loop-board button {
   height: var(--practice-button-height);
@@ -588,3 +592,9 @@ html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-st
   outline: 2px solid #111;
   outline-offset: 3px;
 }
+
+html[data-device-mode="desktop"] .main-layout-unloaded.is-proportional .mvp-playback-host { flex: 1; min-height: 0; width: 100%; }
+html[data-device-mode="desktop"] .main-empty-workspace { display: flex; flex-direction: column; width: 100%; height: 100%; }
+html[data-device-mode="desktop"] .main-empty-workspace .playback-stage { flex: 1; min-height: 0; width: 100%; max-width: none; }
+html[data-device-mode="desktop"] .main-empty-workspace .main-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; margin: 0; }
+:is(.main-auto-dialog,.main-range-dialog) h2[tabindex="-1"]:focus { outline: none; }

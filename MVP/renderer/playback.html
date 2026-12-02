@@ -430,7 +430,7 @@
         !['phone-landscape','phone-portrait','tablet-portrait'].includes(window.Play12Responsive?.state);
       let rightMarkers = mainLandscape();
       const render = resolution => Play12Renderer[savedCompositionId && mainMode ? "renderWindowed" : "render"](score, scoreRoot, {
-        measureCount: reviewMeasureCount, gridResolution: resolution, candidatePreview: false, candidateDebug: false,
+        measureCount: reviewMeasureCount, gridResolution: resolution, grabMetricDetail: mainMode, mainUnassignedTracks: rightMarkers, candidatePreview: false, candidateDebug: false,
         segments: repetitionSegments, roundMarkerPlacement: mainMode || !compositionReviewMode ? 'left-top' : 'side',
         ...(rightMarkers ? {roundMarkerPlacement: 'right-top'} : {}),
         onboardingLayout: !savedCompositionId, editorTimeline: !!savedCompositionId, unassignedDisplay: !!savedCompositionId, wrapCycles: !!savedCompositionId, noteSelectionEnabled: saintsReviewMode || mainMode,

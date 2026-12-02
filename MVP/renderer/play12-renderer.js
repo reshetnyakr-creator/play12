@@ -127,6 +127,20 @@
     throw new Error("The reference fragment has no dynamic mark in Play12 JSON");
   }
 
+  function unassignedTracks(document,selection,cfg){
+    const tracks={L:[],R:[]},byId=new Map();
+    const notes=[...selection.notes].sort((a,b)=>a.globalStart-b.globalStart||a.pitch.midi-b.pitch.midi);
+    for(const note of notes){
+      if(resolveDisplayFingering(document,note,cfg)?.mode!=='unassigned'||!tracks[note.hand])continue;
+      const ends=tracks[note.hand];
+      let lane=ends.findIndex(end=>end<=note.globalStart+1e-9);
+      if(lane===-1)lane=ends.length;
+      ends[lane]=note.globalStart+Math.max(fraction(note.duration_quarters),2e-9)+(note.fermataTrail?fraction(note.fermataTrail):0);
+      byId.set(note.id,lane);
+    }
+    return {byId,count:Math.max(tracks.L.length,tracks.R.length)};
+  }
+
   function renderPlay12(document, mount, options = {}) {
     if (document.format !== "play12-json" || document.version !== "0.1") throw new Error("Expected play12-json/0.1");
     const cfg = { ...DEFAULTS, ...options };
@@ -156,15 +170,18 @@
     const segmentList = cfg.segments?.segments || [];
     const hasLeftRibbons = segmentList.some((segment) => segment.hand === "L" || !segment.hand);
     const hasRightRibbons = segmentList.some((segment) => segment.hand === "R");
+    const markersRight = cfg.roundMarkerPlacement === "right-top";
+    const tracks=cfg.mainUnassignedTracks ?
+      cfg.unassignedTracks??unassignedTracks(document,selection,cfg) : null;
+    const trackWidth=tracks?.count ? width*tracks.count : 0;
     const leftRibbonSpace = hasLeftRibbons ? ribbonWidth + ribbonGap : 0;
     const rightRibbonSpace = hasRightRibbons ? ribbonWidth + ribbonGap : 0;
     const markerDiameter = cfg.roundMarkerDiameter * cfg.zoom;
     const markerGap = cfg.roundMarkerGap * cfg.zoom;
     const rightMarkerGap = global.__PLAY12_MAIN__ ? Math.min(markerGap, 3 * cfg.zoom) : markerGap;
     const rightMarkerGutter = Math.min(markerGap, rightMarkerGap + 3 * cfg.zoom);
-    const noteFieldWidth = totalWidth + edgePadding * 2 + leftRibbonSpace + rightRibbonSpace;
-    const noteFieldLeft = -edgePadding - leftRibbonSpace;
-    const markersRight = cfg.roundMarkerPlacement === "right-top";
+    const noteFieldWidth = totalWidth + edgePadding * 2 + leftRibbonSpace + rightRibbonSpace + 2*trackWidth;
+    const noteFieldLeft = -edgePadding - leftRibbonSpace - trackWidth;
     const renderedWidth = noteFieldWidth + (markersRight ? rightMarkerGutter : markerGap) + markerDiameter;
     const viewportY = (steps - lastRow) * height - edgePadding;
     svg.setAttribute("viewBox", `${markersRight ? noteFieldLeft : noteFieldLeft - markerGap - markerDiameter} ${viewportY} ${renderedWidth} ${(lastRow-firstRow) * height + edgePadding * 2}`);
@@ -290,20 +307,41 @@
         if(performed(end)<=lower||performed(start)>=upper)continue;
         if(!round.counts.length){drawStep(performed(start),performed(end),null,null);continue;}
         const pulse=fraction(round.pulseUnit);
-        const divisions=round.defaultSubdivisions===3?3:pulse>=1?2:1;
+        const ternary=round.defaultSubdivisions===3;
+        const divisions=cfg.grabMetricDetail ? (ternary?3:1)*Math.round(1/stepQ) : ternary?3:pulse>=1?2:1;
         const unit=pulse/divisions;
         const origin=start-fraction(round.metricPhase??0);
+        const epsilon=1e-9;
         for(const count of round.counts){
           const at=fraction(count.start),until=at+fraction(count.duration);
           const beatStart=origin+count.index*pulse;
-          for(let index=0;index<divisions;index++){
-            const cellStart=Math.max(at,beatStart+index*unit);
-            const cellEnd=Math.min(until,beatStart+(index+1)*unit);
-            if(cellEnd-cellStart<=1e-9)continue;
-            const isCount=index===0&&count.pulse;
-            const fullStart=Math.abs(cellStart-(beatStart+index*unit))<1e-9;
-            const label=isCount?(words[count.index]??String(count.index+1)):
-              index&&fullStart?(index===2?(cfg.countAnd==='И'?'А':'A'):cfg.countAnd):null;
+          const boundaries=[at,until];
+          const labels=[];
+          if(count.pulse)labels.push({position:at,text:words[count.index]??String(count.index+1)});
+          for(let index=1;index<divisions;index++){
+            const position=beatStart+index*unit;
+            if(position<at-epsilon||position>=until-epsilon)continue;
+            boundaries.push(position);
+            if(ternary&&index===divisions*2/3)labels.push({position,text:cfg.countAnd==='И'?'А':'A'});
+            else if(index===divisions/(ternary?3:2))labels.push({position,text:cfg.countAnd});
+          }
+          if(cfg.grabMetricDetail&&stepQ<1){
+            // Preserve explicit rhythmic syllables from the canonical metric map.
+            // Unlabelled note boundaries do not split the background.
+            for(const step of count.subdivisions??[]){
+              const text=cfg.countAnd==='И'?step.labelRU:step.labelEN;
+              const position=fraction(step.position);
+              if(!text||position<at-epsilon||position>=until-epsilon)continue;
+              boundaries.push(position);
+              labels.push({position,text});
+            }
+          }
+          boundaries.sort((a,b)=>a-b);
+          const cuts=boundaries.filter((position,index)=>index===0||position-boundaries[index-1]>epsilon);
+          for(let index=0;index<cuts.length-1;index++){
+            const cellStart=cuts[index],cellEnd=cuts[index+1];
+            const isCount=count.pulse&&Math.abs(cellStart-at)<epsilon;
+            const label=labels.find(({position})=>Math.abs(position-cellStart)<epsilon)?.text;
             drawStep(performed(cellStart),performed(cellEnd),isCount?count.accent.toLowerCase():null,label);
           }
         }
@@ -392,14 +430,20 @@
       const unassigned = displayFingering.mode === "unassigned";
       const automatic = note.automaticPlayback === true;
       const automaticInk = "#4D7EA8";
-      const blockWidth = unassigned && !automatic ? Math.min(countWidth / 3, width * .55) : width;
-      const handX = unassigned ? (automatic
+      const lane=tracks?.byId.get(note.id);
+      const blockWidth = lane==null && unassigned && !automatic ? Math.min(countWidth / 3, width * .55) : width;
+      const handX = lane!=null ? (note.hand==="R" ? totalWidth+lane*width : -(lane+1)*width) : unassigned ? (automatic
         ? (note.hand === "R" ? rightStart : handWidth - width)
         : (note.hand === "R" ? rightStart - blockWidth : handWidth))
         : (note.hand === "R" ? noteX : (5 - finger) * width);
       const noteStart = (note.globalStart - startQ) / stepQ;
       const noteDuration = fraction(note.duration_quarters) / stepQ;
-      const y = (steps - noteStart - noteDuration) * height;
+      const musicalHeight=noteDuration*height;
+      // A zero-duration grace note has an onset but no drawn duration.
+      // Give its diagnostic marker room for the original symbol without
+      // adding a timed event to the score, transport, or Practice.
+      const displayHeight=lane!=null&&note.grace&&!musicalHeight ? 16*cfg.zoom : musicalHeight;
+      const y = (steps - noteStart - noteDuration) * height-(displayHeight-musicalHeight)/2;
       const group = global.document.createElementNS(svgNS, "g");
       group.setAttribute("data-event-id", note.id);
       if (automatic) group.setAttribute("data-automatic-playback", "true");
@@ -410,6 +454,7 @@
       group.setAttribute("data-midi", note.pitch.midi);
       group.setAttribute("data-dynamic", dynamic);
       group.setAttribute("data-fingering-mode", displayFingering.mode);
+      if(note.grace)group.setAttribute("data-grace","true");
       if (note.method.fingering_source) group.setAttribute("data-fingering-source", note.method.fingering_source);
       group.setAttribute("data-measure-index", note.measureIndex);
       if (displayFingering.confidence != null) group.setAttribute("data-fingering-confidence", displayFingering.confidence);
@@ -436,8 +481,8 @@
       block.setAttribute("x", handX);
       block.setAttribute("y", y);
       block.setAttribute("width", blockWidth);
-      block.setAttribute("height", noteDuration * height);
-      block.setAttribute("rx", width * cfg.radiusRatio);
+      block.setAttribute("height", displayHeight);
+      block.setAttribute("rx", Math.min(width * cfg.radiusRatio, displayHeight/2));
       const officialColor = cfg.wrapCycles ? cfg.colors[((Math.floor((note.pitch.midi-(document.play12.reference_zero_midi ?? 21))/12)%cfg.colors.length)+cfg.colors.length)%cfg.colors.length] : colorForMidi(note.pitch.midi, cfg.colors, document.play12.reference_zero_midi ?? 21);
       block.setAttribute("fill", mixWithWhite(officialColor, fillOpacity));
       if(note.fermataTrail){
@@ -473,11 +518,19 @@
       if (unassigned && !automatic) block.setAttribute("stroke-dasharray", "3 2");
       block.setAttribute("stroke-width", cfg.gridLineWidth * cfg.noteBorderRatio);
       group.appendChild(block);
+      if(lane!=null&&automatic){
+        const missing=block.cloneNode(false);
+        for(const [name,value] of Object.entries({
+          x:handX+1.5,y:y+1.5,width:blockWidth-3,height:Math.max(0,displayHeight-3),
+          fill:"none",stroke:"#111111","stroke-dasharray":"3 2","pointer-events":"none"
+        }))missing.setAttribute(name,value);
+        group.appendChild(missing);
+      }
       const activeGlow = global.document.createElementNS(svgNS, "rect");
       activeGlow.setAttribute("x", handX);
       activeGlow.setAttribute("y", y);
       activeGlow.setAttribute("width", blockWidth);
-      activeGlow.setAttribute("height", noteDuration * height);
+      activeGlow.setAttribute("height", displayHeight);
       activeGlow.setAttribute("rx", width * cfg.radiusRatio);
       activeGlow.setAttribute("fill", "#FFFFFF");
       activeGlow.setAttribute("class", "play12-active-glow");
@@ -485,7 +538,8 @@
       group.appendChild(activeGlow);
       const label = global.document.createElementNS(svgNS, "text");
       label.setAttribute("x", handX + blockWidth / 2);
-      label.setAttribute("y", y + noteDuration * height - 5 * cfg.zoom);
+      label.setAttribute("y", lane==null ? y + noteDuration * height - 5 * cfg.zoom : y + displayHeight/2);
+      if(lane!=null)label.setAttribute("dominant-baseline","central");
       label.setAttribute("text-anchor", "middle");
       label.setAttribute("class", "play12-symbol");
       if (note.hand === "L") label.classList.add("play12-symbol-left");
@@ -512,6 +566,7 @@
 
   function renderWindowed(document, mount, options) {
     const selection = selectMeasureRange(document, options.measureCount, options);
+    const tracks=options.mainUnassignedTracks?unassignedTracks(document,selection,{...DEFAULTS,...options}):null;
     const step = gridInQuarters(options.gridResolution);
     const steps = Math.ceil(selection.totalQuarters / step);
     const buffer = Math.ceil(8 / step);
@@ -535,7 +590,7 @@
         if (index[i].end >= start) visible.push(index[i]);
       }
       const windowNotes = visible.sort((a, b) => a.order - b.order).map(item => item.note);
-      return renderPlay12(document, host, {...options, selection, scoreWindow, windowNotes});
+      return renderPlay12(document, host, {...options, selection, scoreWindow, windowNotes, unassignedTracks:tracks});
     };
     const svg = draw(range, mount);
     svg.setRoundMarkerSide = right => {

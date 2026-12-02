@@ -3,6 +3,18 @@
 const gap=10,zoneGap=18;
 const local=(ru,en)=>G.Play12I18n?.isRu?.()??true?ru:en;
 function fit(width,available){return Math.min(1,Math.max(0,available)/Math.max(1,width));}
+function fitPracticeBoard(rightSlot,rightControls,board){
+    const width=rightSlot.clientWidth,height=parseFloat(getComputedStyle(rightSlot).flexBasis);
+    const scale=Math.max(.01,Math.min(fit(372,width),fit(128,height)));
+    const panelWidth=width/scale;
+    board.style.width=panelWidth+'px';
+    board.style.height=(height/scale)+'px';
+    rightControls.style.transform=`scale(${scale})`;
+    rightControls.style.transformOrigin='top left';
+    rightSlot.style.width='';
+    rightSlot.dataset.scale=String(scale);
+    rightSlot.style.setProperty('--main-practice-scale',String(scale));
+}
 function metrics(available,left,music,right){const minimum=Math.max(left,music,right),unscaledThreshold=3*minimum+2*zoneGap;
  // A fit threshold for unscaled panels is not a desktop/mobile breakpoint.
  // Keep music at >=90% and the existing compact Left pair at >=75%.
@@ -45,16 +57,7 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
     left.style.paddingBottom=right.style.paddingBottom='';
     leftSlot.style.left=rightSlot.style.right=rightSlot.style.marginTop='';
     rightSlot.style.height='';
-    const width=right.clientWidth,height=parseFloat(getComputedStyle(rightSlot).flexBasis);
-    const scale=Math.max(.01,Math.min(fit(372,width),fit(128,height)));
-    const panelWidth=width/scale;
-    board.style.width=panelWidth+'px';
-    board.style.height=(height/scale)+'px';
-    rightControls.style.transform=`scale(${scale})`;
-    rightControls.style.transformOrigin='top left';
-    rightSlot.style.width='';
-    rightSlot.dataset.scale=String(scale);
-    rightSlot.style.setProperty('--main-practice-scale',String(scale));
+    fitPracticeBoard(rightSlot,rightControls,board);
     scaleSlot(leftSlot,leftControls,leftControls.scrollWidth);
     return;
   }
@@ -158,5 +161,5 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
   listen(G,'resize',resize);listen(G,'play12:responsive-layout',resize);if(doc.fonts){doc.fonts.ready?.then(resize);if(doc.fonts.addEventListener)listen(doc.fonts,'loadingdone',resize);}if(G.visualViewport){listen(G.visualViewport,'resize',resize);listen(G.visualViewport,'scroll',resize);}resize();
  },dispose(){if(!mounted)return;mounted=false;G.clearTimeout(motionTimer);G.clearTimeout(hintTimer);swipeHint?.remove();observer?.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(scrollFrame);off.splice(0).forEach(f=>f());for(const h of homes.reverse()){if(h.next?.parentElement===h.parent)h.parent.insertBefore(h.n,h.next);else h.parent.appendChild(h.n);}leftSlot.remove();rightSlot.remove();musicSlot.remove();nav.remove();warning.remove();widthProbe.remove();root.classList.remove('training-three-zones','training-shell-main','is-three-wide','is-three-narrow');doc.body.classList.remove('play12-three-zones','play12-training-shell');}};
 }
-G.Play12TrainingZones={fit,metrics,corridors,fieldBudget,compositionRange,physicalKeyboard,create};if(typeof module!=='undefined')module.exports=G.Play12TrainingZones;
+G.Play12TrainingZones={fitPracticeBoard,fit,metrics,corridors,fieldBudget,compositionRange,physicalKeyboard,create};if(typeof module!=='undefined')module.exports=G.Play12TrainingZones;
 })(typeof window!=='undefined'?window:globalThis);

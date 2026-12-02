@@ -174,7 +174,7 @@ function checkTransposedFingering(){
   if(choice==='recalculate'){updateZeroFingering();return;}
   if(!fingeringPrompt){
     const ru=Play12Routes.locale()==='ru',label=(r,e)=>ru?r:e;
-    const heading=element('h2',label('Проверка аппликатуры','Fingering check'),{id:'main-fingering-check-title'});
+    const heading=element('h2',label('Проверка аппликатуры','Fingering check'),{id:'main-fingering-check-title',tabindex:'-1',autofocus:''});
     const dialog=element('dialog',null,{class:'main-auto-dialog','aria-labelledby':heading.id});
     const options=element('div',null,{class:'main-range-options'});
     const choose=mode=>{
@@ -219,7 +219,7 @@ function installRangeAdaptation(midi) {
   const {analyze} = Play12RangeAdaptation;
   const ru = Play12Routes.locale() === 'ru';
   const word = (r, e) => ru ? r : e;
-  const heading = element('h2',word('Диапазон клавиатуры','Keyboard range'),{id:'midi-range-title'});
+  const heading = element('h2',word('Диапазон клавиатуры','Keyboard range'),{id:'midi-range-title',tabindex:'-1',autofocus:''});
   const dialog = element('dialog',null,{class:'main-range-dialog','aria-labelledby':heading.id});
   const options = element('div',null,{class:'main-range-options'});
   const choiceButton = (text, mode) => {
@@ -236,7 +236,7 @@ function installRangeAdaptation(midi) {
     'Some notes in this piece are outside the range of your keyboard.')),
     element('p',word('Выберите способ исполнения.','Choose how to play the piece.')),
     options);
-  const infoHeading = element('h2',word('Автоматическое воспроизведение','Automatic playback'),{id:'midi-auto-title'});
+  const infoHeading = element('h2',word('Автоматическое воспроизведение','Automatic playback'),{id:'midi-auto-title',tabindex:'-1',autofocus:''});
   const info = element('dialog',null,{class:'main-auto-dialog','aria-labelledby':infoHeading.id});
   const outline = element('span',word('синим контуром','blue outline'),{class:'main-auto-outline'});
   const firstLine = element('p',word('Ноты, недоступные на вашей клавиатуре, обозначены ','Notes that are outside your keyboard range are marked with a '));
@@ -427,8 +427,8 @@ function midiPresentation(status){const unsupported=status==='unavailable'||stat
 function connectMidi(){const midi=window.play12MidiDiagnostic;if(!midi)return;if(!dev)$('midi-diagnostic').hidden=true;const panel=element('div',null,{class:'main-midi'}),label=element('span',t('MIDI: не подключено'),{class:'main-midi-status',role:'status','aria-live':'polite'});let calibrationHint='';
 const render=()=>{const status=midi.currentStatus?.status||'no-input',view=midiPresentation(status);label.textContent=view.text+(view.connected&&calibrationHint?' · '+calibrationHint:'');label.title=view.title;label.setAttribute('data-midi-status',view.connected?'connected':status);connect.hidden=view.connected&&!['unusual','confirm','invalid','verify-retry'].includes(midi.calibrationMode);connect.disabled=view.disabled;connect.textContent=view.connected?({unusual:t('Использовать диапазон'),confirm:t('Подтвердить диапазон'),invalid:t('Повторить калибровку'),'verify-retry':t('Проверить ещё раз')}[midi.calibrationMode]||t('Подключить MIDI')):t('Подключить MIDI');if(!view.connected)calibrationHint='';};
 const calibrateIfNeeded=()=>{const cal=midi.getCalibration();if(midi.currentStatus?.status==='connected'&&!midi.calibrationMode&&(!cal?.verified||!midi.inputHandlers.has(cal.inputId)))midi.beginCalibration();};
-const connect=button(t('Подключить MIDI'),async()=>{if(midi.currentStatus?.status==='connected'){const commands={unusual:'useUnusualRange',confirm:'confirmRange',invalid:'retryCalibration','verify-retry':'retryFunctionVerification'};const command=commands[midi.calibrationMode];if(command)midi[command]();else calibrateIfNeeded();return;}controller.playback.unlockAudio();await midi.enable();calibrateIfNeeded();});panel.append(label,connect);footer.append(panel);
-midi.addCalibrationListener(e=>{if(midi.currentStatus?.status!=='connected')return;calibrationHint=({'capture-left':t('Нажмите крайнюю левую клавишу'),'capture-right':t('Нажмите крайнюю правую клавишу'),unusual:t('Проверьте определённый диапазон'),confirm:t('Подтвердите диапазон клавиатуры'),'verify-function':t('Ещё раз нажмите крайнюю правую клавишу'),'verify-retry':t('Нажата другая клавиша'),invalid:t('Повторите калибровку'),complete:''})[e.type]||'';render();});midi.addStatusListener(()=>{render();calibrateIfNeeded();});render();controller.playback.addNoteListener(e=>{if(e.type==='note-on'&&e.velocity>0)activeInput();});if(typeof pianoHost!=='undefined')installMainMidiPanel(midi,panel,render);if(navigator.permissions?.query)navigator.permissions.query({name:'midi',sysex:false}).then(p=>{if(p.state==='granted')midi.enable();}).catch(()=>{});}
+const connect=button(t('Подключить MIDI'),async()=>{if(midi.currentStatus?.status==='connected'){const commands={unusual:'useUnusualRange',confirm:'confirmRange',invalid:'retryCalibration','verify-retry':'retryFunctionVerification'};const command=commands[midi.calibrationMode];if(command)midi[command]();else calibrateIfNeeded();return;}controller?.playback.unlockAudio();await midi.enable();calibrateIfNeeded();});panel.append(label,connect);footer.append(panel);
+midi.addCalibrationListener(e=>{if(midi.currentStatus?.status!=='connected')return;calibrationHint=({'capture-left':t('Нажмите крайнюю левую клавишу'),'capture-right':t('Нажмите крайнюю правую клавишу'),unusual:t('Проверьте определённый диапазон'),confirm:t('Подтвердите диапазон клавиатуры'),'verify-function':t('Ещё раз нажмите крайнюю правую клавишу'),'verify-retry':t('Нажата другая клавиша'),invalid:t('Повторите калибровку'),complete:''})[e.type]||'';render();});midi.addStatusListener(()=>{render();calibrateIfNeeded();});render();controller?.playback.addNoteListener(e=>{if(e.type==='note-on'&&e.velocity>0)activeInput();});if(typeof pianoHost!=='undefined')installMainMidiPanel(midi,panel,render);if(navigator.permissions?.query)navigator.permissions.query({name:'midi',sysex:false}).then(p=>{if(p.state==='granted')midi.enable();}).catch(()=>{});}
 
 function installMainMidiPanel(midi,controls,renderControls){
   const label=element('strong');
@@ -482,6 +482,63 @@ function installMainMidiPanel(midi,controls,renderControls){
   update();
 }
 
-window.addEventListener('play12:main-ready',ready);window.addEventListener('play12:load-error',ev=>{empty.textContent=ev.detail;error(Error(ev.detail));});if(window.play12MainController)ready();await library();
+async function mountEmptyDesktop(){
+  const desktop=()=>Play12Responsive.state==='desktop'&&matchMedia('(min-width: 1024px) and (orientation: landscape)').matches;
+  if(!desktop()||new URLSearchParams(location.search).has('composition'))return;
+  const cardTheme=await Play12CardThemes.loadReadyAssets();
+  if(!desktop()||controller)return;
+  layout.classList.add('training-three-zones','is-three-wide','is-proportional');
+  document.body.classList.add('play12-training-shell','play12-three-zones');
+  left.classList.add('training-zone','training-zone-left');
+  center.classList.add('training-zone','training-zone-center');
+  right.classList.remove('main-skill');
+  right.classList.add('training-zone','training-zone-right');
+  const skill=element('section',null,{class:'main-skill training-skill-card'});
+  skill.append(...right.childNodes);
+  const slot=element('div',null,{class:'training-panel-slot'});
+  const controls=element('div',null,{class:'training-zone-controls training-right-controls'});
+  const board=$('practice-loop-board');
+  board.hidden=$('practice-board').hidden=$('round-loop-board').hidden=false;
+  slot.append(controls);controls.append(board);right.append(skill,slot);
+  const stage=$('playback-stage'),transport=$('playline');
+  const workspace=Play12TrainingShell.mountWorkspace(stage,fieldHost,transport);
+  workspace.classList.add('main-empty-workspace');
+  const zero=$('onboarding-choose-zero'),grab=$('playback-grid');
+  grab.before(zero);
+  zero.hidden=false;
+  $('round-from').textContent=$('round-to').textContent='—';
+  $('round-playhead').hidden=true;
+  stage.hidden=false;
+  empty.textContent=Play12Routes.locale()==='ru'?'Добавьте мелодию или выберите её из списка.':'Add a piece or select one from the list.';
+  stage.append(empty);
+  for(const node of [...workspace.querySelectorAll('button'),...board.querySelectorAll('button')])node.disabled=true;
+  controlRow.hidden=true;
+  footer.classList.add('training-persistent-footer');
+  layout.after(footer);
+  const mount=$('piano-view');
+  pianoHost.append(mount);
+  const storedPitch=localStorage.getItem('play12.zero_note.pitch_class');
+  const storedMidi=localStorage.getItem('play12.zero_note.midi');
+  const midiValue=storedPitch!==null?Number(storedPitch):storedMidi!==null?Number(storedMidi):21;
+  const piano=Play12PianoView.render({mount,zeroMidi:Play12PianoView.layoutZeroForMidi(
+    Number.isInteger(midiValue)&&midiValue>=0&&midiValue<=127?midiValue:21),cardTheme,
+    colors:Play12Renderer.defaults.colors,minMidi:21,maxMidi:108});
+  const midi=Play12MidiDiagnostic.create({root:$('midi-diagnostic'),enableButton:$('enable-midi'),pianoView:piano});
+  window.play12MidiDiagnostic=midi;
+  const fit=()=>{
+    const range=Play12TrainingZones.physicalKeyboard(midi).range;
+    piano.setWorkspaceKeyboard('desktop',range);
+    Play12TrainingZones.fitPracticeBoard(slot,controls,board);
+  };
+  midi.addStatusListener(fit);
+  midi.addCalibrationListener(({type})=>{if(type==='complete')fit();});
+  const observer=new ResizeObserver(fit);
+  observer.observe(slot);
+  window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
+  fit();
+  connectMidi();
+}
+
+window.addEventListener('play12:main-ready',ready);window.addEventListener('play12:load-error',ev=>{empty.textContent=ev.detail;error(Error(ev.detail));});if(window.play12MainController)ready();await library();await mountEmptyDesktop();
 window.addEventListener('beforeunload',ev=>{remember();if(dirty){ev.preventDefault();ev.returnValue='';}});document.addEventListener('click',ev=>{const a=ev.target.closest('a[href]');if(a&&!a.hasAttribute('data-play12-language')&&dirty&&!leave())ev.preventDefault();});window.addEventListener('pagehide',remember);
 })().catch(e=>{const n=document.getElementById('main-status')||document.body,u=window.Play12UI;n.textContent=(u?.t||((s)=>s))('Не удалось открыть рабочее пространство: ')+(u?.error||((s)=>s))(e.message);});

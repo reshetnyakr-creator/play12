@@ -1,8 +1,39 @@
-(async()=>{'use strict';const t=window.Play12UI?.t||((s)=>s),uiError=window.Play12UI?.error||((s)=>s);const E=Play12Editor,$=id=>document.getElementById(id),journal={import:{status:'idle'},engine:{status:'idle'},saving:{status:'not_saved'}};let xml,doc,selection,handMap={},mode='engine',busy=false,config=await fetch('/MVP/editor/beginner.json?v=stage19').then(r=>r.json());const developer=new URLSearchParams(location.search).get('dev')==='1';$('dev').hidden=!developer;function message(s){$('status').textContent=s;$('diagnostics').textContent=JSON.stringify(journal,null,2);}function failure(e){journal.error=e.message;message(t('Не удалось завершить обработку: ')+uiError(e.message));}function choose(value){mode=value;for(const [id,v]of [['engine-source','engine'],['file-source','source']]){$(id).setAttribute('aria-pressed',String(v===value));$(id).classList.toggle('button-primary',v===value);}}
-$('engine-source').onclick=()=>{if(!busy){doc=null;choose('engine');}};$('file-source').onclick=()=>{if(!busy){doc=null;choose('source');}};
+(async()=>{'use strict';const t=window.Play12UI?.t||((s)=>s),uiError=window.Play12UI?.error||((s)=>s);const E=Play12Editor,$=id=>document.getElementById(id),journal={import:{status:'idle'},engine:{status:'idle'},saving:{status:'not_saved'}};let xml,doc,selection,handMap={},mode='engine',busy=false,config=await fetch('/MVP/editor/beginner.json?v=stage19').then(r=>r.json());const developer=new URLSearchParams(location.search).get('dev')==='1';$('dev').hidden=!developer;function message(s){$('status').textContent=s;$('diagnostics').textContent=JSON.stringify(journal,null,2);}function failure(e){journal.error=e.message;message(t('Не удалось завершить обработку: ')+uiError(e.message));}function choose(value){mode=value;}
 const dialog=$('part-dialog');
 const partList=$('part-list');
 const copy=(ru,en)=>Play12UI.isEn()?en:ru;
+const sourceDialog=document.createElement('dialog');
+sourceDialog.className='import-fingering-dialog';
+const sourceTitle=document.createElement('h2');
+sourceTitle.id='import-fingering-title';
+sourceTitle.tabIndex=-1;
+sourceTitle.setAttribute('autofocus','');
+sourceTitle.textContent=copy('Выбор аппликатуры','Choose fingering');
+sourceDialog.setAttribute('aria-labelledby',sourceTitle.id);
+sourceDialog.append(sourceTitle);
+for(const line of [
+  copy('В загруженном произведении уже указана аппликатура.','The imported piece already contains fingering information.'),
+  copy('Какую аппликатуру использовать?','Which fingering would you like to use?')
+]){
+  const paragraph=document.createElement('p');
+  paragraph.textContent=line;
+  sourceDialog.append(paragraph);
+}
+for(const [value,title] of [['engine','Play12 Fingering Engine'],['source',copy('Аппликатура из файла','Fingering from file')]]){
+  const button=document.createElement('button');
+  button.type='button';
+  button.id=value==='engine'?'engine-source':'file-source';
+  button.className=value==='engine'?'button button-primary':'button';
+  button.textContent=title;
+  button.onclick=()=>{
+    choose(value);
+    sourceDialog.close();
+    $('save').hidden=false;
+  };
+  sourceDialog.append(button);
+}
+sourceDialog.oncancel=()=>{reset();message('');};
+document.body.append(sourceDialog);
 function reset(){
   xml=doc=selection=null;
   $('file').value='';
@@ -29,8 +60,10 @@ function ready(parts){
     }
   }
   journal.hands={map:handMap,unresolved,basis:'two-staff convention or explicit G/F clef'};
-  $('choice').hidden=!parts.some(p=>p.node.querySelector('fingering'));
-  $('setup').hidden=$('save').hidden=false;
+  const hasFingering=parts.some(part=>part.node.querySelector('fingering'));
+  $('setup').hidden=false;
+  $('save').hidden=hasFingering;
+  if(hasFingering)sourceDialog.showModal();
   message('');
 }
 function loadScore(source,name,previousSelection){
@@ -147,7 +180,7 @@ async function prepare(){
   }
   return true;
 }
-$('save').onclick=async()=>{if(busy)return;busy=true;try{$('save').disabled=true;if(!doc&&!await prepare()){$('save').disabled=false;return;}message(t('Сохранение…'));doc.userId=Play12MainData.profile().userId;const existing=await Play12MainData.findImport(doc.sourceHash,doc.mode,selection,selection.length===journal.import.parts.length);if(existing&&!E.sameScoreTiming(existing.score,doc.score,true)){
+$('save').onclick=async()=>{if(busy||sourceDialog.open)return;busy=true;try{$('save').disabled=true;if(!doc&&!await prepare()){$('save').disabled=false;return;}message(t('Сохранение…'));doc.userId=Play12MainData.profile().userId;const existing=await Play12MainData.findImport(doc.sourceHash,doc.mode,selection,selection.length===journal.import.parts.length);if(existing&&!E.sameScoreTiming(existing.score,doc.score,true)){
   if(confirm(copy('Распознанное музыкальное время изменилось. Сохранить новую версию отдельной мелодией? Существующая версия и ручная аппликатура сохранятся.',
     'The imported musical timing has changed. Save the new version as a separate melody? The existing melody and manual fingering will be kept.'))){
     doc.parentId=existing.id;
@@ -221,6 +254,8 @@ function setupImportHelp() {
   };
   const dialog=make('dialog'),heading=make('h2',title),sections=make('dl');
   dialog.className='import-help-dialog';
+  heading.tabIndex=-1;
+  heading.setAttribute('autofocus','');
   heading.id='import-help-title';
   dialog.setAttribute('aria-labelledby',heading.id);
   for(const [question,answer] of [
