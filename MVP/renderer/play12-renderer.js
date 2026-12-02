@@ -308,6 +308,10 @@
               boundaries.push(position);
               if(ternary&&index===divisions*2/3)labels.push({position,text:cfg.countAnd==='И'?'А':'A'});
               else if(index===divisions/(ternary?3:2))labels.push({position,text:cfg.countAnd});
+              else if(!ternary&&cfg.countAnd==='И'&&divisions>=4){
+                if(index===divisions/4)labels.push({position,text:'И'});
+                if(index===3*divisions/4)labels.push({position,text:'А'});
+              }
             }
             if(stepQ<1){
               // Preserve explicit rhythmic syllables from the canonical metric map.

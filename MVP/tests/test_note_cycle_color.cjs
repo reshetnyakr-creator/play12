@@ -205,12 +205,27 @@ test('Main Grab refines simple and compound meter without changing note time',()
       pulse:true,accent:index?'WEAK':'PRIMARY',subdivisions:[]}));
     doc.editor={rounds:[{start:0,end:length,measureStart:0,beats,beatType}],
       metricMap:{rounds:[{start:0,end:length,pulseUnit:pulse,defaultSubdivisions:divisions,counts}]}};
-    for(const [level,gridResolution] of levels.entries()){
+    for(const [level,gridResolution] of levels.entries())for(const countAnd of ['И','AND']){
       const svg=window.Play12Renderer.render(doc,new Element('div'),{
-        zeroNote:'C',measureCount:1,editorTimeline:true,grabMetricDetail:true,gridResolution
+        zeroNote:'C',measureCount:1,editorTimeline:true,grabMetricDetail:true,gridResolution,countAnd
       });
       const cells=svg.children.filter(child=>child.attrs.class==='play12-count-space');
-      assert.equal(cells.length,counts.length*divisions*(2**level));
+      const labels=svg.children.filter(child=>child.attrs.class?.startsWith('play12-count '));
+      const slots=divisions*(2**level);
+      assert.equal(cells.length,counts.length*slots);
+      const words=countAnd==='И'?['РАЗ','ДВА','ТРИ','ЧЕ']:['ONE','TWO','THREE','FOUR'];
+      const expected=counts.flatMap(({index})=>Array.from({length:slots},(_,slot)=>{
+        if(slot===0)return words[index];
+        if(divisions===3)return slot===slots/3?countAnd:slot===2*slots/3?(countAnd==='И'?'А':'A'):null;
+        if(slot===slots/2)return countAnd;
+        if(countAnd==='И'&&slots>=4)return slot===slots/4?'И':slot===3*slots/4?'А':null;
+        return null;
+      }));
+      assert.deepEqual(labels.map(node=>node.textContent),expected.filter(Boolean));
+      assert.deepEqual(cells.map(cell=>{
+        const center=Number(cell.attrs.y)+Number(cell.attrs.height)/2;
+        return labels.find(node=>Math.abs(Number(node.attrs.y)-center)<1e-8)?.textContent??null;
+      }),expected);
       const note=svg.children.find(child=>child.attrs['data-event-id']==='grab-note');
       assert.equal(note.attrs['data-global-start-quarters'],'0');
       assert.equal(note.attrs['data-duration-quarters'],'0.125');
