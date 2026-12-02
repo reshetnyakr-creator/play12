@@ -27,7 +27,9 @@ test('each mode derives a reversible view without mutating timing or original fi
   const copy = structuredClone(score);
   const der = mode => performanceScore(score,{mode,range:{min:48,max:76},octaves:1},0).score.parts[0].measures[0];
   assert.deepEqual(der('octave').events.map(e=>e.pitch.midi),[52,76]);
-  assert.deepEqual(der('auto').events.map(e=>e.method.finger),[null,1]);
+  assert.deepEqual(der('auto').events.map(e=>e.method.finger),[5,1]);
+  assert.deepEqual(der('auto').events.map(e=>e.automaticPlayback),[true,undefined]);
+  assert.equal(der('auto').events[0].method.fingering_source,'user');
   assert.deepEqual(der('exclude').events,[events[1]]);
   assert.equal(der('exclude').editor_duration_q,'4/1');
   assert.deepEqual(score,copy);

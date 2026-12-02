@@ -126,7 +126,7 @@ html, body { margin: 0; min-height: 100%; background: #f7f7f5; }
 .playback-score .play12-round-marker.is-round-success-pulse{animation:play12-round-marker-success 420ms ease-out;}
 @keyframes play12-round-marker-success{0%{transform:scale(.94)}55%{transform:scale(1.08)}100%{transform:scale(1)}}
 .playback-score g.is-active .play12-active-glow { animation: play12-active-note-breath 900ms ease-in-out infinite; }
-.playback-score g.is-played { opacity: .72; }
+.playback-score g.is-played:not([data-automatic-playback]) { opacity: .72; }
 @keyframes play12-zone-note-on {
   0% { border-color: #FC7B00; box-shadow: 0 0 0 1px rgba(252,123,0,.9), 0 0 12px 4px rgba(252,123,0,.55); }
   100% { border-color: #111; box-shadow: 0 4px 13px rgba(17,24,39,.12); }

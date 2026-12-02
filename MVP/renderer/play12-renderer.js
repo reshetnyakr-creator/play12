@@ -388,14 +388,19 @@
       const finger = displayFingering.finger;
       const noteX = rightStart + (finger - 1) * width;
       const unassigned = displayFingering.mode === "unassigned";
-      const blockWidth = unassigned ? Math.min(countWidth / 3, width * .55) : width;
-      const handX = unassigned ? (note.hand === "R" ? rightStart - blockWidth : handWidth)
+      const automatic = note.automaticPlayback === true;
+      const automaticInk = "#4D7EA8";
+      const blockWidth = unassigned && !automatic ? Math.min(countWidth / 3, width * .55) : width;
+      const handX = unassigned ? (automatic
+        ? (note.hand === "R" ? rightStart : handWidth - width)
+        : (note.hand === "R" ? rightStart - blockWidth : handWidth))
         : (note.hand === "R" ? noteX : (5 - finger) * width);
       const noteStart = (note.globalStart - startQ) / stepQ;
       const noteDuration = fraction(note.duration_quarters) / stepQ;
       const y = (steps - noteStart - noteDuration) * height;
       const group = global.document.createElementNS(svgNS, "g");
       group.setAttribute("data-event-id", note.id);
+      if (automatic) group.setAttribute("data-automatic-playback", "true");
       group.setAttribute("data-hand", note.hand);
       group.setAttribute("data-finger", displayFingering.mode === "unassigned" ? "" : finger);
       group.setAttribute("data-global-start-quarters", note.globalStart);
@@ -462,8 +467,8 @@
         trailLayer.appendChild(trail);
       }
       block.setAttribute("fill-opacity", 1);
-      block.setAttribute("stroke", "#111111");
-      if (unassigned) block.setAttribute("stroke-dasharray", "3 2");
+      block.setAttribute("stroke", automatic ? automaticInk : "#111111");
+      if (unassigned && !automatic) block.setAttribute("stroke-dasharray", "3 2");
       block.setAttribute("stroke-width", cfg.gridLineWidth * cfg.noteBorderRatio);
       group.appendChild(block);
       const activeGlow = global.document.createElementNS(svgNS, "rect");
@@ -488,6 +493,7 @@
         label.setAttribute("paint-order", "stroke fill");
         label.setAttribute("stroke-linejoin", "round");
       }
+      if (automatic) label.style.fill = automaticInk;
       label.textContent = note.play12_symbol.value;
       group.appendChild(label);
       if (cfg.candidateDebug && displayFingering.candidate) {

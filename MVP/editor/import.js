@@ -84,8 +84,7 @@ function loadScore(source,name,previousSelection){
   message('');
   dialog.showModal();
 }
-$('file').onchange=async ev=>{
-  const file=ev.target.files[0];
+async function importFile(file) {
   if(!file||busy)return;
   busy=true;
   reset();
@@ -95,7 +94,8 @@ $('file').onchange=async ev=>{
     if(!/\.(xml|musicxml|mxl)$/i.test(file.name))throw Error(t('Выберите MusicXML или MXL'));
     loadScore(await Play12MXL.read(file),file.name);
   }catch(e){failure(e);}finally{busy=false;}
-};
+}
+$('file').onchange=ev=>importFile(ev.target.files[0]);
 function explainEmpty(run){
   if(mode==='source')return copy('В выбранных партиях нет поддерживаемых обозначений пальцев.','The selected parts contain no supported fingering marks.');
   if(run.search_status==='budget_exhausted')return copy('Расчёт достиг лимита времени.','The search reached its time limit.');
@@ -166,10 +166,80 @@ $('save').onclick=async()=>{if(busy)return;busy=true;try{$('save').disabled=true
   doc=await E.Store.get(existing.id);
 }else await E.Store.put(doc);const saved=await E.Store.get(doc.id);if(!saved||saved.sourceHash!==doc.sourceHash)throw Error(t('Не удалось подтвердить запись в библиотеке'));journal.saving={status:'saved',id:doc.id};location.href=Play12Routes.path('main')+'?composition='+encodeURIComponent(doc.id);}catch(e){journal.saving={status:'error',message:e.message};failure(e);$('save').disabled=false;}finally{busy=false;}};
 const importLanguageState='play12.import.locale-draft';Play12Routes.languages(document.querySelector('.language-switch'),'import');
-for(const link of document.querySelectorAll('[data-play12-language]'))link.addEventListener('click',ev=>{if(busy){ev.preventDefault();message(Play12UI.isEn()?'Wait until processing finishes before changing language.':'Дождитесь окончания обработки перед сменой языка.');return;}if(xml || $('musicxml-text')?.value){try{sessionStorage.setItem(importLanguageState,JSON.stringify({xml,pendingText:$('musicxml-text')?.value||'',selection,mode,file:journal.import.file}));}catch(e){ev.preventDefault();failure(Error(Play12UI.isEn()?'The selected file could not be retained. Save it before changing language.':'Не удалось сохранить выбранный файл для смены языка. Сначала сохраните произведение.'));}}});
-try{const saved=JSON.parse(sessionStorage.getItem(importLanguageState));sessionStorage.removeItem(importLanguageState);if(saved?.pendingText)$('musicxml-text').value=saved.pendingText;if(saved?.xml){loadScore(saved.xml,saved.file||'MusicXML',saved.selection);choose(saved.mode||'engine');}}catch(e){failure(e);}
-const pasted=$('musicxml-text'),pasteButton=$('paste-musicxml'),importText=$('import-musicxml');
-pasteButton.onclick=async()=>{try{if(!navigator.clipboard?.readText)throw Error('clipboard');pasted.value=await navigator.clipboard.readText();pasted.focus();}catch(_){message(t('Буфер обмена недоступен. Вставьте текст в поле вручную.'));pasted.focus();}};
-importText.onclick=async()=>{if(busy)return;try{const text=pasted.value;if(!text.trim())throw Error(t('Вставьте текст MusicXML.'));if(new TextEncoder().encode(text).length>8*1024*1024)throw Error(t('Текст MusicXML превышает 8 МиБ.'));importText.disabled=true;await $('file').onchange({target:{files:[new File([text],'clipboard.musicxml',{type:'application/xml'})]}});}catch(e){failure(e);}finally{importText.disabled=false;}};
-pasted.disabled=pasteButton.disabled=importText.disabled=false;
-$('export').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(journal,null,2)],{type:'application/json'}));a.href=url;a.download='play12-import-log.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};$('file').disabled=false;message('');})().catch(e=>{const u=window.Play12UI;document.getElementById('status').textContent=(u?.t||((s)=>s))('Ошибка загрузки: ')+(u?.error||((s)=>s))(e.message);});
+for(const link of document.querySelectorAll('[data-play12-language]'))link.addEventListener('click',ev=>{if(busy){ev.preventDefault();message(Play12UI.isEn()?'Wait until processing finishes before changing language.':'Дождитесь окончания обработки перед сменой языка.');return;}if(xml){try{sessionStorage.setItem(importLanguageState,JSON.stringify({xml,selection,mode,file:journal.import.file}));}catch(e){ev.preventDefault();failure(Error(Play12UI.isEn()?'The selected file could not be retained. Save it before changing language.':'Не удалось сохранить выбранный файл для смены языка. Сначала сохраните произведение.'));}}});
+try{const saved=JSON.parse(sessionStorage.getItem(importLanguageState));sessionStorage.removeItem(importLanguageState);if(saved?.xml){loadScore(saved.xml,saved.file||'MusicXML',saved.selection);choose(saved.mode||'engine');}}catch(e){failure(e);}
+const upload=$('import-file-button');
+function importFiles(files) {
+  if(busy || document.querySelector('dialog[open]')) return;
+  if(files.length===1) importFile(files[0]);
+  else if(files.length>1) failure(Error(copy('Загрузите один файл за раз.','Upload one file at a time.')));
+}
+upload.addEventListener('keydown',event=>{
+  if(event.key!=='Enter'&&event.key!==' ')return;
+  event.preventDefault();
+  $('file').click();
+});
+function fileDrag(event) {return Array.from(event.dataTransfer?.types||[]).includes('Files');}
+for(const type of ['dragenter','dragover']) upload.addEventListener(type,event=>{
+  if(!fileDrag(event))return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect='copy';
+  upload.classList.add('is-drop-target');
+});
+upload.addEventListener('dragleave',()=>upload.classList.remove('is-drop-target'));
+upload.addEventListener('drop',event=>{
+  if(!fileDrag(event))return;
+  event.preventDefault();
+  upload.classList.remove('is-drop-target');
+  importFiles(Array.from(event.dataTransfer.files));
+});
+document.addEventListener('paste',event=>{
+  if(event.defaultPrevented||busy||document.querySelector('dialog[open]')||
+    event.target.closest?.('input, textarea, select, [role="textbox"]')||event.target.isContentEditable)return;
+  const clipboard=event.clipboardData;
+  if(!clipboard)return;
+  const files=Array.from(clipboard.files);
+  if(files.length){event.preventDefault();importFiles(files);return;}
+  const text=clipboard.getData('text/plain');
+  if(!/<score-(?:partwise|timewise)(?=[\s>])/.test(text))return;
+  event.preventDefault();
+  if(new TextEncoder().encode(text).length>8*1024*1024){
+    failure(Error(copy('Текст MusicXML превышает 8 МиБ.','MusicXML text exceeds 8 MiB.')));
+    return;
+  }
+  importFile(new File([text],'clipboard.musicxml',{type:'application/xml'}));
+});
+
+function setupImportHelp() {
+  const title=copy('Где взять ноты?','Where to find sheet music?');
+  const help=$('import-help');
+  help.setAttribute('aria-label',title);
+  const make=(tag,text)=>{
+    const node=document.createElement(tag);
+    if(text)node.textContent=text;
+    return node;
+  };
+  const dialog=make('dialog'),heading=make('h2',title),sections=make('dl');
+  dialog.className='import-help-dialog';
+  heading.id='import-help-title';
+  dialog.setAttribute('aria-labelledby',heading.id);
+  for(const [question,answer] of [
+    [copy('Что такое MusicXML?','What is MusicXML?'),copy('MusicXML — цифровой формат музыкальных нот. Play12 преобразует такие файлы в свою графическую систему и подбирает аппликатуру.','MusicXML is a digital sheet music format. Play12 converts these files into its own notation system and assigns fingering.')],
+    [copy('Где найти произведение?','Where can I find a piece?'),copy('Введите название любимой композиции в поисковике, добавив MusicXML или MXL.','Search for the name of your favourite piece, adding MusicXML or MXL to your search.')],
+    [copy('Как выбрать ноты?','How do I choose sheet music?'),copy('Выбирайте фортепианные аранжировки подходящей сложности. Перед загрузкой прослушайте произведение, если сайт предоставляет такую возможность.','Choose piano arrangements that match your skill level. Listen to the piece before downloading it if the website offers a preview.')],
+    [copy('Как загрузить произведение?','How do I upload a piece?'),copy('Скачайте файл в формате .musicxml, .xml или .mxl и загрузите его в Play12.','Download a .musicxml, .xml or .mxl file and upload it to Play12.')]
+  ])sections.append(make('dt',question),make('dd',answer));
+  const confirm=make('button',copy('Понятно','Got it'));
+  confirm.type='button';
+  confirm.className='button button-primary';
+  confirm.onclick=()=>dialog.close();
+  dialog.append(heading,sections,confirm);
+  document.body.append(dialog);
+  const key='play12.import.help-seen.v1';
+  const open=()=>{if(!document.querySelector('dialog[open]'))dialog.showModal();};
+  help.onclick=open;
+  dialog.addEventListener('close',()=>{try{localStorage.setItem(key,'1');}catch(_){}});
+  try{if(!localStorage.getItem(key))open();}catch(_){open();}
+}
+
+$('export').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(journal,null,2)],{type:'application/json'}));a.href=url;a.download='play12-import-log.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};$('file').disabled=false;setupImportHelp();message('');})().catch(e=>{const u=window.Play12UI;document.getElementById('status').textContent=(u?.t||((s)=>s))('Ошибка загрузки: ')+(u?.error||((s)=>s))(e.message);});

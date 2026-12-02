@@ -31,10 +31,7 @@
             event.pitch.midi += 12 * choice.octaves;
             if (Number.isInteger(event.pitch.octave)) event.pitch.octave += choice.octaves;
           }
-          if (choice.mode === 'auto' && outside) {
-            event.method.finger = null;
-            event.method.fingering_source = null;
-          }
+          if (choice.mode === 'auto' && outside) event.automaticPlayback = true;
           return true;
         });
       }

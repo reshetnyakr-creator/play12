@@ -14,6 +14,7 @@ const {join}=require('node:path');
  try{
  for(const lang of ['ru','en']) for(const [left,right,octave] of [[60,84,true],[64,88,false],[21,108],[36,96],[40,88],[48,84],[null,null]]){
   const p=await b.newPage({viewport:{width:1440,height:900},ignoreHTTPSErrors:!!process.env.PLAY12_TEST_PROXY});
+  await p.addInitScript(()=>localStorage.setItem('play12.import.help-seen.v1','1'));
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
@@ -64,6 +65,7 @@ const {join}=require('node:path');
   }
   if(!await box.isVisible())await p.locator('.main-midi-range-action').click();
   await box.locator('[data-mode="auto"]').click();
+  await p.locator('dialog[aria-labelledby="midi-auto-title"] button').click();
   await p.waitForFunction(()=>play12MainController.performanceChoice?.mode==='auto');
   assert.deepEqual((await state()).events,original.events);assert((await state()).expected.every(n=>n>=left&&n<=right));
   await p.locator('#practice-board-mode').click();
@@ -89,6 +91,7 @@ const {join}=require('node:path');
   if(lang==='ru'&&octave){
    await p.locator('.main-midi-range-action').click();
    await box.locator('[data-mode="auto"]').click();
+  await p.locator('dialog[aria-labelledby="midi-auto-title"] button').click();
    await p.evaluate(()=>replaceMidi());
    await p.waitForFunction(()=>play12MidiDiagnostic.calibrationMode==='left');
    await p.evaluate(()=>{pressMidi(84);pressMidi(108);});
@@ -105,6 +108,7 @@ const {join}=require('node:path');
    assert.deepEqual((await state()).pitches,original.pitches.map(n=>n+36));
    await p.locator('.main-midi-range-action').click();
    await box.locator('[data-mode="auto"]').click();
+  await p.locator('dialog[aria-labelledby="midi-auto-title"] button').click();
    await p.locator('#practice-board-mode').click();
    await p.locator('#play').click();
    await p.waitForFunction(()=>play12Playback.clock.position>=4,null,{timeout:15000});

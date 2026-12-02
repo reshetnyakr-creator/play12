@@ -51,7 +51,6 @@ const profile=D.profile(),profileCard=element('section',null,{class:'main-profil
 function action(label,icon,fn){const b=button(icon,fn);b.title=label;b.setAttribute('aria-label',label);b.className='main-icon-action';const paths={ [t('Тренироваться')]:'<rect x="2" y="5" width="20" height="14" rx="1"/><path d="M6 5v9h3V5m6 0v9h3V5M7 14v5m5-14v14m5-5v5"/>',[t('Редактировать')]:'<path d="m4 16-1 5 5-1L21 7l-4-4zM14 6l4 4"/>',[t('Удалить')]:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>'};b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[label]+'</svg>';b.append(element('span',label,{class:'main-action-label'}));return b;}
 
 const status=element('p','', {id:'main-status',role:'status','aria-live':'polite'}),tools=element('section',null,{class:'main-tools','aria-label':t('Управление мелодией')});center.prepend(tools,status);const empty=element('p',t('Добавьте мелодию или выберите её в списке.'),{class:'main-empty'});center.prepend(empty);$('playback-stage').hidden=true;
-const backup=element('details'),backupFile=element('input',null,{type:'file',accept:'.json','aria-label':t('Восстановить резервную копию')});backup.append(element('summary',t('Резервная копия')),button(t('Скачать копию'),async()=>download('play12-backup.json',await D.backup())),backupFile);backupFile.onchange=async()=>{try{const count=await D.restore(JSON.parse(await backupFile.files[0].text()));await library();status.textContent=t('Восстановлено мелодий: ')+count+t('. Существующие записи сохранены.');}catch(e){error(e);}};libraryCard.append(backup);
 const developer=element('details');developer.hidden=!dev;developer.append(element('summary',t('Диагностика')),button(t('Экспорт JSON'),()=>download('play12-main-diagnostics.json',{profile:D.profile(),document:doc,draft:doc&&localStorage.getItem('play12.main.draft:'+doc.id),effective:doc&&E.effective(doc),validation:doc&&E.validateDocument(doc),position:position(),dirty,mode:editing?'edit':'train'})));center.append(developer);const toast=element('div','',{class:'main-toast',role:'status','aria-live':'polite'});toast.hidden=true;document.body.append(toast);
 function melodyTitle(d){const b=button(d.title,()=>d.id===doc?.id?(D.activate(d.id,true),library()):open(d.id));b.className='main-melody-title';b.setAttribute('aria-label',t('Открыть мелодию «')+d.title+t('»'));return b;}
 let libraryVersion=0;async function library(){const version=++libraryVersion;const docs=D.ordered(await D.list());if(version!==libraryVersion)return;rows.replaceChildren();for(const d of docs){const row=element('article',null,{class:'main-melody'});row.dataset.melodyId=d.id;if(d.id===(doc?.id||D.workspace().activeId))row.setAttribute('aria-current','true');row.append(element('span','♫',{class:'main-music-icon','aria-hidden':'true'}),melodyName(d),action(t('Тренироваться'),'▥',()=>d.id===doc?.id?(D.activate(d.id,true),library(),mode(false)):open(d.id)),action(t('Редактировать'),'✎',()=>d.id===doc?.id?(D.activate(d.id,true),library(),mode(true)):open(d.id,'edit')),action(t('Удалить'),'♜',async()=>{if(!confirm(t('Удалить мелодию «')+d.title+t('»?')))return;if(d.id===doc?.id&&!leave())return;await D.remove(d.id);D.forget(d.id);localStorage.removeItem('play12.main.draft:'+d.id);sessionStorage.removeItem('play12.main.position:'+d.id);if(d.id===doc?.id||new URLSearchParams(location.search).get('composition')===d.id){controller?.playback.pauseImmediate();dirty=false;location.href=Play12Routes.path('main');}else await library();}));if(d.id===doc?.id){const chosen=row.querySelector('[aria-label="'+(editing?t('Редактировать'):t('Тренироваться'))+'"]');chosen.classList.add('is-mode-active');chosen.setAttribute('aria-pressed','true');}rows.append(row);}if(!docs.length)rows.append(element('p',t('Пока нет мелодий.')));}
@@ -183,7 +182,18 @@ function installRangeAdaptation(midi) {
     'Some notes in this piece are outside the range of your keyboard.')),
     element('p',word('Выберите способ исполнения.','Choose how to play the piece.')),
     options,element('p',word('Оригинал произведения сохраняется.','The original piece is preserved.')),close);
-  document.body.append(dialog);
+  const infoHeading = element('h2',word('Автоматическое воспроизведение','Automatic playback'),{id:'midi-auto-title'});
+  const info = element('dialog',null,{class:'main-auto-dialog','aria-labelledby':infoHeading.id});
+  const outline = element('span',word('синим контуром','blue outline'),{class:'main-auto-outline'});
+  const firstLine = element('p',word('Ноты, недоступные на вашей клавиатуре, обозначены ','Notes that are outside your keyboard range are marked with a '));
+  firstLine.append(outline,'.');
+  const understood = button(word('Понятно','Got it'),()=>info.close());
+  understood.className = 'mvp-button mvp-button-primary main-info-confirm';
+  info.append(infoHeading,firstLine,element('p',word(
+    'Вам не нужно их играть — Play12 воспроизведёт их автоматически.',
+    "You don't need to play them — Play12 will play them automatically."
+  )),understood);
+  document.body.append(dialog,info);
 
   let context, shownKey, activeKey, requested = false;
   function show() {
@@ -216,6 +226,7 @@ function installRangeAdaptation(midi) {
     if (!savedMode && playback.practiceEnabled()) playback.setPracticeSettings({practiceModeEnabled:false});
     dialog.close();
     apply(savedMode);
+    if (savedMode === 'auto') info.showModal();
   }
   function check() {
     const desktop = document.documentElement.dataset.deviceMode === 'desktop';
