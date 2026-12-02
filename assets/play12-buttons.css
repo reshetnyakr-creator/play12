@@ -50,9 +50,15 @@
       color: var(--play12-button-hover-ink) !important;
       box-shadow: inset 0 0 0 1px var(--play12-button-orange) !important;
     }
+    .round-navigator-number:hover:not(:disabled,[aria-disabled="true"]) {
+      background-color: var(--play12-button-orange) !important;
+      border-color: var(--play12-button-orange) !important;
+      color: var(--play12-button-hover-ink) !important;
+    }
     .import-help:hover { background-color: var(--play12-button-orange) !important; color: var(--play12-button-hover-ink) !important; }
   }
 
+  .round-navigator-number { transition: background-color var(--play12-button-motion),color var(--play12-button-motion),border-color var(--play12-button-motion) !important; }
   .import-help { transition: background-color var(--play12-button-motion),color var(--play12-button-motion); }
 
   :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.button,a.mvp-button,label.button,[data-play12-button]):focus-visible {
