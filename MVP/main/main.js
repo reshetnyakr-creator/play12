@@ -158,9 +158,115 @@ function showCoverage(){
     ? t('Аппликатура неполная. Назначено: ')+(notes.length-missing)+t(' из ')+notes.length+t(' нот. Без аппликатуры: ')+missing+'.'+' '+t('Пунктиром показаны ноты без аппликатуры.')
     : '';
 }
-function refresh(){controller.document=doc;controller.refresh(doc);bindDrag();showCoverage();sync();if(selected)paintFingers(fingerChanged&&dirty);}
+let rangeAdaptation = null;
+function installRangeAdaptation(midi) {
+  const playback = controller.playback;
+  const {analyze} = Play12RangeAdaptation;
+  const ru = Play12Routes.locale() === 'ru';
+  const word = (r, e) => ru ? r : e;
+  const heading = element('h2',word('Диапазон клавиатуры','Keyboard range'),{id:'midi-range-title'});
+  const dialog = element('dialog',null,{class:'main-range-dialog','aria-labelledby':heading.id});
+  const options = element('div',null,{class:'main-range-options'});
+  const choiceButton = (text, mode) => {
+    const control = button(text, () => choose(mode));
+    control.dataset.mode = mode;
+    control.className = "mvp-button " + (mode === "octave" ? "mvp-button-primary" : "mvp-button-secondary");
+    return control;
+  };
+  const octave = choiceButton(word('Перенести произведение на октаву','Shift the piece by octaves'),'octave');
+  const automatic = choiceButton(word('Воспроизводить недоступные ноты автоматически','Play unavailable notes automatically'),'auto');
+  const exclude = choiceButton(word('Исключить недоступные ноты','Exclude unavailable notes'),'exclude');
+  const original = choiceButton(word('Вернуться к оригиналу','Return to the original'),'original');
+  const close = button(word('Закрыть','Close'), () => dialog.close());
+  close.className = 'main-range-close';
+  dialog.append(heading,element('p',word('Некоторые ноты произведения находятся за пределами диапазона вашей клавиатуры.',
+    'Some notes in this piece are outside the range of your keyboard.')),
+    element('p',word('Выберите способ исполнения.','Choose how to play the piece.')),
+    options,element('p',word('Оригинал произведения сохраняется.','The original piece is preserved.')),close);
+  document.body.append(dialog);
+
+  let context, shownKey, activeKey, requested = false;
+  function show() {
+    if (!context || dialog.open || document.querySelector('dialog[open]')) return;
+    const {analysis} = context;
+    options.replaceChildren(...(analysis.octaves !== null ? [octave] : []), automatic,
+      ...(analysis.available ? [exclude] : []), ...(controller.performanceChoice ? [original] : []));
+    playback.pauseImmediate(playback.clock.position);
+    dialog.showModal();
+    shownKey = context.key;
+    requested = false;
+  }
+  function apply(mode) {
+    const key = mode ? context.key + ':' + mode : null;
+    if (key === activeKey) return;
+    activeKey = key;
+    controller.performanceChoice = mode ? {...context,mode,octaves:context.analysis.octaves} : null;
+    playback.automaticPracticeRange = mode === 'auto' ? context.range : null;
+    playback.restart();
+    refresh();
+  }
+  function choose(mode) {
+    if (!context) return;
+    const savedMode = mode === 'original' ? null : mode;
+    try {
+      if (savedMode) localStorage.setItem(context.key,savedMode);
+      else localStorage.removeItem(context.key);
+    } catch (_) {}
+    playback.practiceRangeBlocked = !savedMode;
+    if (!savedMode && playback.practiceEnabled()) playback.setPracticeSettings({practiceModeEnabled:false});
+    dialog.close();
+    apply(savedMode);
+  }
+  function check() {
+    const desktop = document.documentElement.dataset.deviceMode === 'desktop';
+    const {range} = Play12TrainingZones.physicalKeyboard(midi);
+    const enabled = desktop && !editing && !!range && !midi.calibrationMode;
+    playback.rangeAdaptationAvailable = enabled;
+    midi.isRequiredPracticeNote = enabled ? note => {
+      const expected = playback.waitingForInput || playback.expectedPracticeEvent;
+      return playback.practiceEnabled() && !playback.practicePaused && expected?.events.some(event => event.midi === note);
+    } : null;
+    const pitches = enabled ? E.events(doc.score).map(event => event.pitch?.midi).filter(Number.isInteger)
+      .map(midi => midi + playback.transposeDelta) : [];
+    const analysis = analyze(pitches, range);
+    const priorKey = context?.key;
+    context = analysis?.unavailable ? {range,analysis,key:'play12.main.range.v1:'+JSON.stringify([
+      doc.id,doc.sourceHash,doc.revision,range.min,range.max,playback.transposeDelta
+    ])} : null;
+    if (priorKey !== context?.key && dialog.open) dialog.close();
+    const rangeAction = document.querySelector('.main-midi-range-action');
+    if (rangeAction) rangeAction.disabled = !context;
+    if (!context) {
+      requested = false;
+      playback.practiceRangeBlocked = false;
+      shownKey = null;
+      apply(null);
+      return;
+    }
+    let choice;
+    try {choice = localStorage.getItem(context.key);} catch (_) {}
+    const applicable = choice === 'auto' || choice === 'exclude' && analysis.available ||
+      choice === 'octave' && analysis.octaves !== null;
+    playback.practiceRangeBlocked = !applicable;
+    if (!applicable && playback.practiceEnabled()) playback.setPracticeSettings({practiceModeEnabled:false});
+    apply(applicable ? choice : null);
+    if (requested || (!applicable && shownKey !== context.key)) show();
+  }
+  const schedule = () => requestAnimationFrame(check);
+  const observer = new MutationObserver(schedule);
+  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-device-mode']});
+  midi.addCalibrationListener(schedule);
+  midi.addStatusListener(schedule);
+  window.addEventListener('play12:zero-confirmed',schedule);
+  document.addEventListener('close',schedule,true);
+  window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
+  rangeAdaptation = {check: schedule, open() {requested = true; check();}, get available() {return !!context;}};
+  schedule();
+}
+
+function refresh(){controller.document=doc;controller.refresh(doc);bindDrag();showCoverage();sync();if(selected)paintFingers(fingerChanged&&dirty);rangeAdaptation?.check();}
 async function save(){if(saving||!dirty)return;saving=true;clearTimeout(toastTimer);toast.hidden=true;sync();try{doc.userId=D.profile().userId;await E.Store.put(doc,revision);const stored=await E.Store.get(doc.id);if(!stored||stored.revision!==doc.revision||stored.title!==doc.title||JSON.stringify(stored.manual)!==JSON.stringify(doc.manual))throw Error(t('Не удалось подтвердить сохранение'));revision=doc.revision;dirty=false;localStorage.removeItem('play12.main.draft:'+doc.id);if(selected)paintFingers(false);await library();showSaved();}finally{saving=false;sync();}}
-async function mode(value){if(!controller||saving)return;if(!value&&dirty){if(!confirm(t('Сохранить изменения перед тренировкой?')))return;await save();}controller.playback.pauseImmediate(position());editing=value;selected=null;sync();library().catch(error);}
+async function mode(value){if(!controller||saving)return;if(!value&&dirty){if(!confirm(t('Сохранить изменения перед тренировкой?')))return;await save();}controller.playback.pauseImmediate(position());editing=value;selected=null;sync();rangeAdaptation?.check();library().catch(error);}
 async function apply(finger){if(!editing||!selected)return;const trial=editorAdapter.change(selected,finger);if(!trial.accepted){status.textContent=t('Этот палец уже занят пересекающейся нотой. Назначение не изменено.');return;}cache();refresh();paintFingers(true);}
 let fingerChanged=false;
 function showSaved(){clearTimeout(toastTimer);toast.hidden=false;toast.textContent=t('Изменения сохранены');toastTimer=setTimeout(()=>{toast.hidden=true;toast.textContent='';},3000);}
@@ -177,7 +283,7 @@ const raw=localStorage.getItem('play12.main.draft:'+doc.id);if(raw){try{const dr
 let localeState=null;try{localeState=JSON.parse(sessionStorage.getItem('play12.main.locale-state:'+doc.id));sessionStorage.removeItem('play12.main.locale-state:'+doc.id);}catch(_){}if(localeState?.practice){controller.playback.setPracticeSettings(localeState.practice);controller.playback.setMetronome(localeState.metronome===true,false);controller.playback.musicAudioInput.checked=localeState.music!==false;}
 controller.playback.onScoreWindowChange=()=>{bindDrag();if(selected){const visible=[...$('play12-score').querySelectorAll('g[data-event-id]')].some(g=>g.dataset.eventId===selected);if(!visible)selected=null;sync();}};
 const at=Number(sessionStorage.getItem('play12.main.position:'+doc.id));if(Number.isFinite(at)&&at>=0)controller.playback.seek(at);bindDrag();shell=Play12TrainingShell.create({runtime:{midiDiagnostic:window.play12MidiDiagnostic,stage:$('playback-stage'),pianoView:controller.playback.pianoView,playback:controller.playback},root:layout,playbackHost:fieldHost,controlRow,pianoHost,footer,zones:{left,center,right},controls:[$('metronome-board').parentElement,$('practice-board')]});
-footer.prepend($('keyboard-range-warning'));$('onboarding-choose-zero').hidden=false;$('round-loop-board').hidden=false;shell.mount();mode(new URLSearchParams(location.search).get('mode')==='edit'||dirty);connectMidi();if(controller.playback.transposeDelta)updateZeroFingering();if(localeState?.selected&&editing)select(localeState.selected);library().catch(error);}
+footer.prepend($('keyboard-range-warning'));$('onboarding-choose-zero').hidden=false;$('round-loop-board').hidden=false;shell.mount();mode(new URLSearchParams(location.search).get('mode')==='edit'||dirty);connectMidi();if(window.play12MidiDiagnostic)installRangeAdaptation(window.play12MidiDiagnostic);if(controller.playback.transposeDelta)updateZeroFingering();if(localeState?.selected&&editing)select(localeState.selected);library().catch(error);}
 
 let lastAction=-Infinity,lastTick=performance.now();const activeInput=()=>{lastAction=performance.now();};for(const type of ['pointerdown','keydown'])document.addEventListener(type,activeInput,{passive:true});
 const activityTimer=setInterval(()=>{const now=performance.now(),elapsed=now-lastTick;lastTick=now;if(doc&&!document.hidden&&elapsed<5000&&(controller?.playback.clock.running||now-lastAction<15000)){const state=D.addActivity(elapsed);$('main-practice-time').textContent=t('Время занятий: ')+Math.floor(state.practiceMs/60000)+t(' мин');}},1000);
@@ -190,7 +296,13 @@ const connect=button(t('Подключить MIDI'),async()=>{if(midi.currentSta
 midi.addCalibrationListener(e=>{if(midi.currentStatus?.status!=='connected')return;calibrationHint=({'capture-left':t('Нажмите крайнюю левую клавишу'),'capture-right':t('Нажмите крайнюю правую клавишу'),unusual:t('Проверьте определённый диапазон'),confirm:t('Подтвердите диапазон клавиатуры'),'verify-function':t('Ещё раз нажмите крайнюю правую клавишу'),'verify-retry':t('Нажата другая клавиша'),invalid:t('Повторите калибровку'),complete:''})[e.type]||'';render();});midi.addStatusListener(()=>{render();calibrateIfNeeded();});render();controller.playback.addNoteListener(e=>{if(e.type==='note-on'&&e.velocity>0)activeInput();});if(typeof pianoHost!=='undefined')installMainMidiPanel(midi,panel,render);if(navigator.permissions?.query)navigator.permissions.query({name:'midi',sysex:false}).then(p=>{if(p.state==='granted')midi.enable();}).catch(()=>{});}
 
 function installMainMidiPanel(midi,controls,renderControls){
-  const label=element('strong','MIDI');
+  const label=element('strong');
+  const rangeAction=button('MIDI',()=>rangeAdaptation?.open());
+  rangeAction.className='main-midi-range-action';
+  rangeAction.setAttribute('aria-label',Play12Routes.locale()==='ru'?'MIDI: диапазон клавиатуры':'MIDI: keyboard range');
+  rangeAction.title=rangeAction.getAttribute('aria-label');
+  rangeAction.disabled=true;
+  label.append(rangeAction);
   const off=element('span','OFF',{class:'main-midi-led midi-led-off'});
   const on=element('span','ON',{class:'main-midi-led midi-led-on'});
   const action=button('',()=>{
@@ -225,6 +337,13 @@ function installMainMidiPanel(midi,controls,renderControls){
   observer.observe(layout,{attributes:true,attributeFilter:['class']});
   window.addEventListener('pagehide',()=>{observer.disconnect();midiSize.disconnect();},{once:true});
   midi.addStatusListener(update);
+  midi.addCalibrationListener(({type})=>{
+    if (document.documentElement.dataset.deviceMode !== 'desktop') return;
+    if (type === 'complete' && dialog.open) dialog.close();
+    if (type === 'capture-left') requestAnimationFrame(()=>{
+      if (!dialog.open && !document.querySelector('dialog[open]') && midi.calibrationMode) dialog.showModal();
+    });
+  });
   update();
 }
 

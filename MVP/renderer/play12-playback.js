@@ -659,20 +659,27 @@
           this.robotEvents.set(event.id, { status: "completed" });
         } else if (position >= event.start - EPSILON && this.musicAudioInput.checked) {
           const when = this.audioContext.currentTime;
-          const endsAt = when + this.clock.secondsBetween(event.start,event.start+event.duration);
+          const start = this.isAutomaticPracticeEvent(event) ? Math.max(event.start,position) : event.start;
+          const endsAt = when + this.clock.secondsBetween(start,event.start+event.duration);
           this.audio.noteOn(`robot:${event.id}`, event.midi, event.dynamic, when, endsAt, this.audio.robotGain);
           this.audio.noteOff(`robot:${event.id}`, endsAt, true, true);
           this.robotEvents.set(event.id, { status: "active", endsAt });
         }
       }
     }
+    isAutomaticPracticeEvent(event) {
+      const auto = this.automaticPracticeRange;
+      return !!auto && (event.midi < auto.min || event.midi > auto.max);
+    }
     isUserPracticeEvent(event) {
+      if (this.isAutomaticPracticeEvent(event)) return false;
       return event.hand === "L" ? this.practiceSettings.practiceLeftHandEnabled : this.practiceSettings.practiceRightHandEnabled;
     }
     getPracticeSettings() {
       return { practiceModeEnabled: this.practiceEnabled(), ...this.practiceSettings };
     }
     setPracticeSettings(settings) {
+      if (settings.practiceModeEnabled === true && this.practiceRangeBlocked) return false;
       const next = { ...this.practiceSettings, ...settings };
       if (!next.practiceLeftHandEnabled && !next.practiceRightHandEnabled) return false;
       this.practiceSettings = {

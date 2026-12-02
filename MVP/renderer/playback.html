@@ -717,7 +717,12 @@
           document: window.play12EditorDocument, playback: window.play12Playback,
           refresh(nextDocument) {
             const p=window.play12Playback, position=p.clock.position;
-            p.pauseImmediate(position); score=Play12Editor.effective(nextDocument);
+            p.pauseImmediate(position);
+            score=Play12Editor.effective(nextDocument);
+            if(this.performanceChoice) {
+              score=Play12RangeAdaptation.performanceScore(score,this.performanceChoice,p.transposeDelta);
+              if(this.performanceChoice.mode!=='auto') Play12RangeAdaptation.verifyFingering(score,Play12Editor,nextDocument,p.transposeDelta);
+            }
             p.musicSchedule=makeMusicSchedule(score);
             p.replaceSvg(render(reviewGrid.value)); p.pauseImmediate(position);
           }

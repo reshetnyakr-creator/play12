@@ -332,6 +332,8 @@
         return true;
       }
       if (message.note === range.functionMidi) {
+        if (message.noteOn && !this.functionTokens.size && this.isRequiredPracticeNote?.(message.note)) return false;
+        if (!message.noteOn && this.activeMidiTokens.has(token)) return false;
         if (message.noteOn) {
           const commands = this.commandMapFor(range);
           if (!commands) { this.emitCalibration("overlay-unavailable"); return true; }
