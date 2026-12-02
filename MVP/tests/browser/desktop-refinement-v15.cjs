@@ -5,6 +5,7 @@ const {join}=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const origin=process.env.PLAY12_TEST_BASE_URL||'http://127.0.0.1:8860';
 const baseline=process.env.PLAY12_TEST_BASELINE_URL;
+const previous=process.env.PLAY12_TEST_PREVIOUS_URL;
 const output=process.env.PLAY12_TEST_OUTPUT_DIR||'/tmp/play12-v15';
 const proxy=process.env.PLAY12_TEST_PROXY;
 fs.mkdirSync(output,{recursive:true});
@@ -28,43 +29,49 @@ async function measureCards(page,old){
    piano.setWorkspaceKeyboard('desktop',{min:low,max:high});
    piano.setZeroMidi(zero);
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-   const cards=[];
-   for(const [midi,box] of piano.keyAnchors){
-    const cycle=Math.floor((midi-zero)/12),index=((midi-zero)%12+12)%12;
-    const key=(box.left+box.right)/2;
-    if(old){
-     if(cycle<0||cycle>=7)continue;
-     const strip=piano.svg.querySelector(`.piano-card-strip[data-cycle-index="${cycle}"]`);
-     if(!strip)continue;
-     const x=+strip.getAttribute('x'),scale=+strip.getAttribute('width')/432;
-     const [a,b]=glyphs[index],left=x+a*scale,right=x+b*scale;
-     cards.push({midi,key,symbol:'0123456789XY'[index],left,right,center:(left+right)/2,
-       error:Math.abs((left+right)/2-key)});
-    }else{
-     const card=piano.svg.querySelector(`.piano-key-card[data-midi="${midi}"]`);
-     if(!card){
-      if(cycle>=0&&cycle<7)throw Error('Missing card for '+midi);
-      continue;
+   const cards=[],fragments=[];
+   const clipLeft=+piano.cardClipRect.getAttribute('x');
+   const clipRight=clipLeft+ +piano.cardClipRect.getAttribute('width');
+   const strips=[...piano.svg.querySelectorAll('.piano-card-strip')];
+   assertArtwork(strips);
+   for(const strip of strips){
+    const x=+strip.getAttribute('x'),scale=+strip.getAttribute('width')/432;
+    const start=+strip.dataset.zeroMidi;
+    for(const [index,[a,b]] of glyphs.entries()){
+     const left=x+a*scale,right=x+b*scale,midi=start+index,center=(left+right)/2;
+     if(left<clipLeft-1e-8&&right>clipLeft+1e-8||left<clipRight-1e-8&&right>clipRight+1e-8){
+      fragments.push({symbol:'0123456789XY'[index],left,right});
      }
-     if(card.dataset.symbol!==piano.keys.get(midi).dataset.play12Symbol||
-       card.dataset.symbol!=='0123456789XY'[index]||
-       card.dataset.colorCycle!==piano.cardTheme.cycleNames[cycle])throw Error('Invalid MIDI/symbol/color mapping '+midi);
-     const [sourceLeft,,sourceWidth]=card.getAttribute('viewBox').split(' ').map(Number);
-     const [a,b]=glyphs[index];
-     if(a<sourceLeft||b>sourceLeft+sourceWidth)throw Error('Clipped source symbol '+midi);
-     const left=+card.getAttribute('x'),width=+card.getAttribute('width');
-     const symbolLeft=left+(a-sourceLeft)*width/sourceWidth,symbolRight=left+(b-sourceLeft)*width/sourceWidth;
-     const center=(symbolLeft+symbolRight)/2;
-     cards.push({midi,key,symbol:card.dataset.symbol,left,right:left+width,symbolLeft,symbolRight,center,error:Math.abs(center-key)});
+     if(left<clipLeft-1e-8||right>clipRight+1e-8)continue;
+     const key=piano.keyAnchors.get(midi);
+     if(!key)throw Error('Visible out-of-range glyph '+midi);
+     const symbol='0123456789XY'[index];
+     if(symbol!==piano.keys.get(midi).dataset.play12Symbol)throw Error('Incorrect symbol '+midi);
+     const error=Math.abs(center-(key.left+key.right)/2);
+     if(!old&&(center<key.left||center>key.right))throw Error('Glyph outside its physical key '+midi);
+     if(!old)for(const neighbor of [midi-1,midi+1]){
+      const other=piano.keyAnchors.get(neighbor);
+      if(other&&Math.abs(center-(other.left+other.right)/2)<error){
+       throw Error('Glyph closer to neighboring key '+midi);
+      }
+     }
+     cards.push({midi,symbol,left,right,error});
     }
    }
-   const clipLeft=+piano.cardClipRect.getAttribute('x'),clipRight=clipLeft+ +piano.cardClipRect.getAttribute('width');
-   const fragments=[];
-   if(old)for(const strip of piano.svg.querySelectorAll('.piano-card-strip')){
-    const x=+strip.getAttribute('x'),scale=+strip.getAttribute('width')/432;
-    for(const [index,[a,b]] of glyphs.entries()){
-     const left=x+a*scale,right=x+b*scale;
-     if(left<clipLeft&&right>clipLeft||left<clipRight&&right>clipRight)fragments.push({symbol:'0123456789XY'[index],left,right});
+   function assertArtwork(strips){
+    if(old)return;
+    if(piano.svg.querySelector('.piano-key-card'))throw Error('Artwork was fragmented');
+    const scale=7*23.5/432;
+    for(const strip of strips){
+     if(strip.localName!=='image'||strip.getAttribute('href')!==piano.cardTheme.stripUrls[strip.dataset.colorCycle]||
+       Math.abs(+strip.getAttribute('width')-432*scale)>1e-8||
+       Math.abs(+strip.getAttribute('height')-128*scale)>1e-8||
+       Math.abs(+strip.getAttribute('y'))>1e-8)throw Error('Original strip geometry changed');
+    }
+    for(let i=1;i<strips.length;i++){
+     if(Math.abs(+strips[i].getAttribute('x')-+strips[i-1].getAttribute('x')-432*scale)>1e-8){
+      throw Error('Adjacent strips do not meet');
+     }
     }
    }
    rows.push({low,high,zero,keys:piano.keys.size,crop:[piano.cropLeft,piano.cropRight],clip:[clipLeft,clipRight],fragments,cards});
@@ -73,35 +80,48 @@ async function measureCards(page,old){
  },old);
 }
 
+async function captureComparison(page,version){
+ const setRange=async (min,max,zero)=>{
+  await page.evaluate(({min,max,zero})=>{
+   const piano=play12Playback.pianoView;piano.setWorkspaceKeyboard('desktop',{min,max});piano.setZeroMidi(zero);
+  },{min,max,zero});
+  await page.waitForTimeout(250);
+ };
+ const piano=page.locator('#piano-view');
+ await setRange(21,108,21);
+ await page.screenshot({path:join(output,version+'-main.png')});
+ await piano.screenshot({path:join(output,version+'-88.png')});
+ await page.locator('#practice-loop-board').screenshot({path:join(output,version+'-practice.png')});
+ for(const [min,max,zero] of [[36,96,27],[40,88,22],[48,84,24],[52,76,29]]){
+  await setRange(min,max,zero);
+  await piano.screenshot({path:join(output,version+'-'+min+'-'+max+'.png')});
+ }
+ await setRange(21,108,21);
+}
+
 (async()=>{
  const browser=await chromium.launch(proxy?{proxy:{server:proxy}}:{});
  const page=async()=>{
   const p=await browser.newPage({viewport:{width:1440,height:900},ignoreHTTPSErrors:!!proxy});
-  await p.route('**/*',r=>[origin,baseline].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
+  await p.route('**/*',r=>[origin,baseline,previous].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
   await p.addInitScript(()=>localStorage.setItem('play12.import.help-seen.v1','1'));
   return p;
  };
  try{
   const baselineHeights=new Map();
-  if(baseline){
-   const b=await page();await loadMain(b,baseline,'ru');
-   await b.screenshot({path:join(output,'baseline-main.png')});
+  for(const [base,version] of [[baseline,'v14'],[previous,'v15']]){
+   if(!base)continue;
+   const b=await page();await loadMain(b,base,'ru');
    for(const [width,height] of [[1024,768],[1440,900],[1920,1080]]){
-    await b.setViewportSize({width,height});await b.waitForTimeout(420);
+    await b.setViewportSize({width,height});await b.waitForTimeout(300);
     baselineHeights.set(width,(await b.locator('#practice-loop-board').boundingBox()).height);
    }
-   await b.setViewportSize({width:1440,height:900});await b.waitForTimeout(420);
-   const before=await measureCards(b,true);
-   fs.writeFileSync(join(output,'keyboard-before.json'),JSON.stringify(before));
-   console.log('Baseline maximum error',Math.max(...before.flatMap(row=>row.cards.map(c=>c.error))));
-   const example=before.find(row=>row.fragments.some(g=>g.symbol==='X'&&g.left<row.clip[0]));
-   if(example){
-    await b.evaluate(({low,high,zero})=>{
-     const piano=play12Playback.pianoView;piano.setWorkspaceKeyboard('desktop',{min:low,max:high});piano.setZeroMidi(zero);
-    },example);
-    await b.waitForTimeout(300);
-    await b.locator('#piano-view').screenshot({path:join(output,'baseline-clipped-X.png')});
+   await b.setViewportSize({width:1440,height:900});await b.waitForTimeout(300);
+   if(version==='v14'){
+    const rows=await measureCards(b,true);
+    fs.writeFileSync(join(output,'keyboard-before.json'),JSON.stringify(rows));
    }
+   await captureComparison(b,version);
    await b.close();
   }
   for(const lang of ['ru','en']){
@@ -115,18 +135,58 @@ async function measureCards(page,old){
     const a=await p.evaluate(()=>{
      const board=document.querySelector('#practice-loop-board').getBoundingClientRect();
      const rects=query=>[...document.querySelectorAll(query)].map(el=>el.getBoundingClientRect());
-     return {height:board.height,space:Math.min(...rects('#practice-loop-board .round-controls > button').map(r=>board.bottom-r.bottom)),
+     const upper=document.querySelector('#practice-board button').getBoundingClientRect();
+     const lower=[...document.querySelectorAll('#practice-loop-board .round-controls button')];
+     const rendered=lower.map(e=>e.getBoundingClientRect());
+     const row=document.querySelector('.round-controls').getBoundingClientRect();
+     const topStyle=getComputedStyle(document.querySelector('#practice-board button'));
+     const timeline=document.querySelector('#round-timeline').getBoundingClientRect();
+     return {height:board.height,space:Math.min(...rendered.map(r=>board.bottom-r.bottom)),
        circle:rects('#practice-loop-board .round-stepper button').map(r=>[r.width,r.height]),
-       lower:rects('#practice-loop-board .round-controls > button').map(r=>[r.top,r.height])};
+       upper:upper.height, font:topStyle.fontSize, timelineHeight:timeline.height, timelineTop:timeline.top-board.top,
+       lower:lower.map((e,i)=>({height:rendered[i].height, font:getComputedStyle(e).fontSize,
+         left:rendered[i].left,right:rendered[i].right,top:rendered[i].top,
+         border:getComputedStyle(e).borderTopWidth})),row:[row.left,row.right],border:topStyle.borderTopWidth};
     });
-    assert(a.circle.length===4&&a.circle.every(([w,h])=>Math.abs(w-h)<.05));
-    assert(a.lower.length===3&&a.lower.every(([top,height])=>Math.abs(top-a.lower[0][0])<.05&&height===a.lower[0][1]));
+    assert(a.circle.length===4&&a.circle.every(([w,h])=>Math.abs(w-h)<.05&&Math.abs(h-a.upper)<.05));
+    assert(a.lower.length===7&&a.lower.every(e=>Math.abs(e.top-a.lower[0].top)<.05&&
+      Math.abs(e.height-a.upper)<.05&&e.font===a.font&&e.border===a.border));
+    assert(a.lower.every((e,i)=>e.left>=a.row[0]-.05&&e.right<=a.row[1]+.05&&(!i||e.left>a.lower[i-1].right)));
     if(baselineHeights.has(width))assert(Math.abs(a.height-baselineHeights.get(width))<.1);
-    assert(a.space>1,`Bottom gap ${a.space} at ${width}`);
+    assert(a.space>=4&&a.timelineHeight>=20,JSON.stringify(a));
     console.log(lang,width,'board',JSON.stringify(a));
    }
    await p.setViewportSize({width:1440,height:900});await p.waitForTimeout(420);
    await p.locator('#practice-loop-board').screenshot({path:join(output,lang+'-practice.png')});
+   const roundState=()=>p.evaluate(()=>play12Playback.roundBoard.controlState());
+   const click=id=>p.locator('#'+id).click();
+   await click('practice-board-mode');
+   assert.equal(await p.locator('#practice-board-mode').getAttribute('aria-pressed'),'true');
+   await click('round-loop-toggle');
+   const start=await roundState();
+   assert(start.loop);
+   await click('round-to-plus');
+   assert.equal((await roundState()).to,start.to+1);
+   await click('round-from-plus');
+   assert.equal((await roundState()).from,start.from+1);
+   await click('round-from-minus');
+   await click('round-to-minus');
+   assert.deepEqual(await roundState(),start);
+   const precount=p.locator('#round-precount-toggle');
+   await click('round-precount-toggle');
+   assert.equal(await precount.getAttribute('aria-pressed'),'true');
+   await p.mouse.move(0,0);
+   await p.waitForTimeout(300);
+   const activeStyle=await p.locator('#round-loop-toggle').evaluate(node=>{
+    const css=getComputedStyle(node);
+    return [css.backgroundColor,css.outlineColor];
+   });
+   assert.deepEqual(activeStyle,['rgb(206, 249, 50)','rgb(17, 17, 17)']);
+   await p.locator('#practice-loop-board').screenshot({path:join(output,lang+'-practice-active.png')});
+   await click('round-precount-toggle');
+   await click('round-range-reset');
+   assert.equal((await roundState()).loop,false);
+   await click('practice-board-mode');
    const pencil=p.locator('.main-profile-pencil');
    assert.equal(await p.locator('.main-profile-name-text').isVisible(),false);
    assert.equal(await pencil.locator('svg').innerHTML(),await p.locator('.main-melody [aria-label="'+(lang==='ru'?'Редактировать':'Edit')+'"] svg').first().innerHTML());
@@ -158,30 +218,17 @@ async function measureCards(page,old){
    let count=0,maxError=0;
    for(const row of rows){
     assert.equal(row.keys,row.high-row.low+1);
+    assert.deepEqual(row.fragments,[]);
+    const mapped=Array.from({length:row.keys},(_,i)=>row.low+i).filter(m=>m>=row.zero&&m<row.zero+84);
+    assert(mapped.slice(1,-1).every(m=>row.cards.some(card=>card.midi===m)),JSON.stringify(row));
     for(const c of row.cards){
      count++;maxError=Math.max(maxError,c.error);
-     assert(c.error<1e-8);
      assert(c.left>=row.crop[0]-1e-8&&c.right<=row.crop[1]+1e-8);
-     assert(c.symbolLeft>=c.left-1e-8&&c.symbolRight<=c.right+1e-8);
     }
-    for(let i=1;i<row.cards.length;i++)assert(row.cards[i-1].right<=row.cards[i].left+1e-8);
    }
    fs.writeFileSync(join(output,lang+'-keyboard-after.json'),JSON.stringify(rows));
    console.log(lang,rows.length,'ranges/zeros',count,'cards; maximum error',maxError);
-   await p.locator('#piano-view').screenshot({path:join(output,lang+'-keyboard-edges.png')});
-   await p.evaluate(()=>{
-    const piano=play12Playback.pianoView;
-    piano.setWorkspaceKeyboard('desktop',{min:36,max:96});piano.setZeroMidi(27);
-   });
-   await p.waitForTimeout(300);
-   assert.equal(await p.locator('.piano-key-card[data-midi="37"][data-symbol="X"]').count(),1);
-   await p.locator('#piano-view').screenshot({path:join(output,lang+'-aligned-X.png')});
-   await p.evaluate(()=>{
-    const piano=play12Playback.pianoView;
-    piano.setWorkspaceKeyboard('desktop',{min:21,max:108});piano.setZeroMidi(21);
-   });
-   await p.waitForTimeout(300);
-   await p.locator('#piano-view').screenshot({path:join(output,lang+'-keyboard-88.png')});
+   await captureComparison(p,'v151-'+lang);
    await p.locator('.main-melody[aria-current] [aria-label="'+(lang==='ru'?'Редактировать':'Edit')+'"]').click();
    await p.locator('#main-edit-tools').waitFor();
    const before=await p.evaluate(()=>JSON.stringify(play12MainController.document.score));

@@ -510,29 +510,58 @@ html[data-device-mode="desktop"] .main-profile .main-profile-pencil {
 }
 html[data-device-mode="desktop"] .main-profile .main-profile-name-text { display: none; }
 
+html[data-device-mode="desktop"] .is-proportional #practice-loop-board {
+  --practice-button-height: 28px;
+  --practice-button-font: var(--mvp-control-font-size, 11px);
+  gap: 3px;
+}
+html[lang="ru"][data-device-mode="desktop"] .is-proportional #practice-loop-board {
+  --practice-button-font: 10px;
+}
+@media (max-width: 1100px) {
+  html[lang="ru"][data-device-mode="desktop"] .is-proportional #practice-loop-board {
+    --practice-button-font: 8px;
+  }
+}
+html[data-device-mode="desktop"] .is-proportional #practice-loop-board button {
+  height: var(--practice-button-height);
+  font-size: var(--practice-button-font) !important;
+}
 html[data-device-mode="desktop"] .is-proportional #practice-loop-board > .mvp-loop-controls {
-  gap: 1px;
-  padding-bottom: 4px;
+  min-height: 0;
+  flex: 1;
+  gap: 4px;
+}
+html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-timeline {
+  flex: 1;
+  margin-block: 0;
 }
 html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-controls {
-  align-items: center;
+  flex: none;
+  gap: 4px;
 }
 html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-controls > button {
-  height: 20px;
-  border-radius: 12px;
+  border-radius: 16px;
+  padding-inline: 5px;
+}
+html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-range-controls,
+html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-stepper {
+  gap: 3px;
 }
 html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-stepper button {
   box-sizing: border-box;
-  width: 18px;
-  height: 18px;
+  width: var(--practice-button-height);
+  flex: 0 0 var(--practice-button-height);
   border-radius: 50%;
-  flex: 0 0 18px;
   display: grid;
   place-items: center;
   padding: 0;
   line-height: 1;
 }
 
+html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-stepper button:disabled {
+  border-color: var(--play12-button-lime, #cef932);
+}
 
 .round-navigator-dialog-desktop {
   width: min(390px, calc(100vw - 32px));

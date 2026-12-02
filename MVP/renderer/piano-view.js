@@ -43,13 +43,6 @@
     [148.86,171.81],[184.53,207.48],[221.54,244.89],[258.54,281.49],
     [294.53,317.48],[330.01,352.97],[361.43,394.58],[397.43,430.57]];
 
-  function cardStripSlice(symbolIndex) {
-    const [left,right]=CARD_GLYPH_X[symbolIndex];
-    const center=(left+right)/2;
-    const half=Math.min(center-36*symbolIndex,36*(symbolIndex+1)-center);
-    return {start:center-half,width:2*half,center};
-  }
-
   function desktopBounds() {
     const bounds = new Map();
     let boundary = 0;
@@ -207,13 +200,22 @@
       this.cardClipRect.setAttribute("width",String(this.visualWindow||this.workspaceRange?this.cropWidth:Math.max(0,Math.min(this.cropRight,penultimateKeyAnchor.right)-this.cropLeft)));
       this.mount.dataset.cardClipRight=String(penultimateKeyAnchor.right);
       this.mount.dataset.cardClipLastVisibleMidi=String(displayMax-1);
+      const glyphs=this.renderStrips(allAnchors);
       if(this.desktopGeometry){
         const left=this.cropLeft,right=this.cropRight;
-        const cards=this.renderKeyCards(keyAnchors,allAnchors);
-        this.cardClipRect.setAttribute("width",String(right-left));
-        this.mount.dataset.cardClipRight=String(right);
-        this.mount.dataset.cardClipLeft=String(left);
-        this.mount.dataset.cardClipLastVisibleMidi=String(cards.at(-1)??"");
+        // Move only the outer clip edges past incomplete or out-of-range glyphs.
+        // The original strips keep the same transform at every keyboard range.
+        let clipLeft=left,clipRight=right;
+        for(const glyph of glyphs){
+          if(glyph.midi<displayMin||glyph.left<left) clipLeft=Math.max(clipLeft,glyph.right);
+          if(glyph.midi>displayMax||glyph.right>right) clipRight=Math.min(clipRight,glyph.left);
+        }
+        this.cardClipRect.setAttribute("x",String(clipLeft));
+        this.cardClipRect.setAttribute("width",String(Math.max(0,clipRight-clipLeft)));
+        this.mount.dataset.cardClipLeft=String(clipLeft);
+        this.mount.dataset.cardClipRight=String(clipRight);
+        this.mount.dataset.cardClipLastVisibleMidi=String(glyphs.filter(glyph=>
+          glyph.left>=clipLeft&&glyph.right<=clipRight).at(-1)?.midi??"");
         const mask=element("mask",{id:"play12-function-white-mask",maskUnits:"userSpaceOnUse",
           x:left,y:0,width:right-left,height:DESKTOP_HEIGHT});
         mask.appendChild(element("rect",{x:left,y:0,width:right-left,height:DESKTOP_HEIGHT,fill:"white"}));
@@ -222,7 +224,7 @@
           mask.appendChild(element("path",{d:face.getAttribute("d"),fill:"black"}));
         }
         this.svg.querySelector("defs").appendChild(mask);
-      }else this.renderStrips(allAnchors);
+      }
       this.cardRegion=element("rect",{x:this.cropLeft,y:0,
         width:Math.max(0,Math.min(this.cropRight,penultimateKeyAnchor.right)-this.cropLeft),height:this.desktopGeometry ? DESKTOP_CARD_HEIGHT : CARD_HEIGHT,
         fill:"transparent","pointer-events":"none","aria-hidden":"true"});
@@ -245,43 +247,8 @@
       return {left,right,top,bottom,width:right-left,height:bottom-top};
     }
 
-    renderKeyCards(visible,allAnchors) {
-      const cards=[];
-      const keyCenter=note=>note?(note.left+note.right)/2:undefined;
-      const layer=element("g",{"class":"piano-key-cards","aria-hidden":"true","pointer-events":"none"});
-      for(const [midi,key] of visible){
-        const offset=midi-this.zeroMidi,cycle=Math.floor(offset/12);
-        const color=this.cardTheme.cycleNames[cycle];
-        if(!color)continue;
-        const index=modulo(offset,12),source=cardStripSlice(index);
-        const center=keyCenter(key);
-        const previous=keyCenter(allAnchors.get(midi-1));
-        const next=keyCenter(allAnchors.get(midi+1));
-        // Centre each complete source symbol over its actual physical key.
-        // Bound its viewport by neighbouring key centres and the full-key crop.
-        const width=Math.min(source.width*CARD_SCALE,
-          previous===undefined?Infinity:center-previous,
-          next===undefined?Infinity:next-center,
-          2*(center-this.cropLeft),2*(this.cropRight-center));
-        if(!(width>0))continue;
-        const card=element("svg",{
-          x:center-width/2,y:0,width,height:DESKTOP_CARD_HEIGHT,
-          viewBox:`${source.start} 0 ${source.width} ${CARD_HEIGHT}`,
-          preserveAspectRatio:"xMidYMax meet",overflow:"hidden","data-midi":midi,
-          "data-symbol":SYMBOLS[index],"data-color-cycle":color,"data-source-center":source.center
-        });
-        card.classList.add("piano-key-card");
-        const art=element("image",{x:0,y:0,width:this.cardTheme.stripWidth,height:this.cardTheme.stripHeight,
-          href:this.cardTheme.stripUrls[color]});
-        card.appendChild(art);
-        layer.appendChild(card);
-        cards.push(midi);
-      }
-      this.svg.appendChild(layer);
-      return cards;
-    }
-
     renderStrips(keyAnchors) {
+      const glyphs=[];
       const octaveSpan=this.measureOctaveSpan(keyAnchors);
       const stripWidth = this.cardTheme.stripWidth * (this.desktopGeometry ? CARD_SCALE : 1);
       const stripHeight = this.cardTheme.stripHeight * (this.desktopGeometry ? CARD_SCALE : 1);
@@ -299,7 +266,19 @@
         // White zero keeps the approved Y-key bottom-right anchor. A black zero
         // anchors every immutable strip to the actual top-left of that cycle's
         // black zero key; no neighbouring white-key geometry participates.
-        const stripX=blackZero?zeroAnchor.left:yAnchor.right-stripWidth;
+        let stripX=blackZero?zeroAnchor.left:yAnchor.right-stripWidth;
+        if(this.desktopGeometry){
+          // Fit a single translation to the twelve actual key centres. The
+          // midrange minimises the worst offset without moving individual glyphs.
+          const origins=CARD_GLYPH_X.map(([left,right],index)=>{
+            const key=this.anchorForMidi(cycleStartMidi+index,keyAnchors,octaveSpan);
+            return (key.left+key.right-(left+right)*CARD_SCALE)/2;
+          });
+          stripX=(Math.min(...origins)+Math.max(...origins))/2;
+          CARD_GLYPH_X.forEach(([left,right],index)=>glyphs.push({
+            midi:cycleStartMidi+index,left:stripX+left*CARD_SCALE,right:stripX+right*CARD_SCALE
+          }));
+        }
         const stripTop=blackZero?zeroAnchor.top:yAnchor.top;
         const stripRight=stripX+stripWidth;
         if(stripRight<=(this.visualWindow?this.cropLeft:0)||stripX>=(this.visualWindow?this.cropRight:PIANO_WIDTH)) continue;
@@ -313,6 +292,7 @@
         strip.setAttribute("href",url); strip.setAttributeNS(XLINK,"xlink:href",url);
         strip.classList.add("piano-card-strip"); this.svg.appendChild(strip);
       }
+      return glyphs;
     }
 
     showFunctionOverlay(commandLabels, functionMidi) {
