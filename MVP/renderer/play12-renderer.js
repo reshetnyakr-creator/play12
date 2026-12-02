@@ -290,6 +290,47 @@
         if(performed(end)<=lower||performed(start)>=upper)continue;
         if(!round.counts.length){drawStep(performed(start),performed(end),null,null);continue;}
         const pulse=fraction(round.pulseUnit);
+        if(cfg.grabMetricDetail){
+          const ternary=round.defaultSubdivisions===3;
+          const divisions=(ternary?3:1)*Math.round(1/stepQ);
+          const unit=pulse/divisions;
+          const origin=start-fraction(round.metricPhase??0);
+          const epsilon=1e-9;
+          for(const count of round.counts){
+            const at=fraction(count.start),until=at+fraction(count.duration);
+            const beatStart=origin+count.index*pulse;
+            const boundaries=[at,until];
+            const labels=[];
+            if(count.pulse)labels.push({position:at,text:words[count.index]??String(count.index+1)});
+            for(let index=1;index<divisions;index++){
+              const position=beatStart+index*unit;
+              if(position<at-epsilon||position>=until-epsilon)continue;
+              boundaries.push(position);
+              if(ternary&&index===divisions*2/3)labels.push({position,text:cfg.countAnd==='И'?'А':'A'});
+              else if(index===divisions/(ternary?3:2))labels.push({position,text:cfg.countAnd});
+            }
+            if(stepQ<1){
+              // Preserve explicit rhythmic syllables from the canonical metric map.
+              // Unlabelled note boundaries do not split the background.
+              for(const step of count.subdivisions??[]){
+                const text=cfg.countAnd==='И'?step.labelRU:step.labelEN;
+                const position=fraction(step.position);
+                if(!text||position<at-epsilon||position>=until-epsilon)continue;
+                boundaries.push(position);
+                labels.push({position,text});
+              }
+            }
+            boundaries.sort((a,b)=>a-b);
+            const cuts=boundaries.filter((position,index)=>index===0||position-boundaries[index-1]>epsilon);
+            for(let index=0;index<cuts.length-1;index++){
+              const cellStart=cuts[index],cellEnd=cuts[index+1];
+              const isCount=count.pulse&&Math.abs(cellStart-at)<epsilon;
+              const label=labels.find(({position})=>Math.abs(position-cellStart)<epsilon)?.text;
+              drawStep(performed(cellStart),performed(cellEnd),isCount?count.accent.toLowerCase():null,label);
+            }
+          }
+          continue;
+        }
         const divisions=round.defaultSubdivisions===3?3:pulse>=1?2:1;
         const unit=pulse/divisions;
         const origin=start-fraction(round.metricPhase??0);
