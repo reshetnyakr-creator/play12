@@ -38,6 +38,17 @@
   const DESKTOP_CARD_HEIGHT = CARD_HEIGHT * CARD_SCALE;
   const DESKTOP_HEIGHT = DESKTOP_CARD_HEIGHT + WHITE_LENGTH;
 
+  // Horizontal text bounds in the shared 432-unit artwork used by all seven strips.
+  const CARD_GLYPH_X = [[1.24,34.39],[43.08,66.03],[77.59,100.55],[113.10,137.02],
+    [148.86,171.81],[184.53,207.48],[221.54,244.89],[258.54,281.49],
+    [294.53,317.48],[330.01,352.97],[361.43,394.58],[397.43,430.57]];
+
+  function ambiguousWhiteEdge(key,midi,glyphs,left,right) {
+    if(key.type!=="white")return false;
+    const visible=glyphs.filter(g=>g.right>Math.max(left,key.left)&&g.left<Math.min(right,key.right));
+    return visible.length>1||visible.some(g=>g.midi!==midi||g.left<left||g.right>right);
+  }
+
   function desktopBounds() {
     const bounds = new Map();
     let boundary = 0;
@@ -195,7 +206,25 @@
       this.cardClipRect.setAttribute("width",String(this.visualWindow||this.workspaceRange?this.cropWidth:Math.max(0,Math.min(this.cropRight,penultimateKeyAnchor.right)-this.cropLeft)));
       this.mount.dataset.cardClipRight=String(penultimateKeyAnchor.right);
       this.mount.dataset.cardClipLastVisibleMidi=String(displayMax-1);
-      this.renderStrips(allAnchors);
+      const glyphs=this.renderStrips(allAnchors);
+      if(this.desktopGeometry){
+        const left=this.cropLeft,right=this.cropRight;
+        const clipLeft=ambiguousWhiteEdge(first,displayMin,glyphs,left,right)?first.right:left;
+        const clipRight=ambiguousWhiteEdge(last,displayMax,glyphs,left,right)?last.left:right;
+        this.cardClipRect.setAttribute("x",String(clipLeft));
+        this.cardClipRect.setAttribute("width",String(Math.max(0,clipRight-clipLeft)));
+        this.mount.dataset.cardClipRight=String(clipRight);
+        this.mount.dataset.cardClipLeft=String(clipLeft);
+        this.mount.dataset.cardClipLastVisibleMidi=String(displayMax-Number(clipRight<right));
+        const mask=element("mask",{id:"play12-function-white-mask",maskUnits:"userSpaceOnUse",
+          x:left,y:0,width:right-left,height:DESKTOP_HEIGHT});
+        mask.appendChild(element("rect",{x:left,y:0,width:right-left,height:DESKTOP_HEIGHT,fill:"white"}));
+        for(const [midi,box] of keyAnchors)if(box.type==="black"){
+          const face=this.keys.get(midi).querySelector(".piano-key-face");
+          mask.appendChild(element("path",{d:face.getAttribute("d"),fill:"black"}));
+        }
+        this.svg.querySelector("defs").appendChild(mask);
+      }
       this.cardRegion=element("rect",{x:this.cropLeft,y:0,
         width:Math.max(0,Math.min(this.cropRight,penultimateKeyAnchor.right)-this.cropLeft),height:this.desktopGeometry ? DESKTOP_CARD_HEIGHT : CARD_HEIGHT,
         fill:"transparent","pointer-events":"none","aria-hidden":"true"});
@@ -219,6 +248,7 @@
     }
 
     renderStrips(keyAnchors) {
+      const glyphs=[];
       const octaveSpan=this.measureOctaveSpan(keyAnchors);
       const stripWidth = this.cardTheme.stripWidth * (this.desktopGeometry ? CARD_SCALE : 1);
       const stripHeight = this.cardTheme.stripHeight * (this.desktopGeometry ? CARD_SCALE : 1);
@@ -249,7 +279,11 @@
         const url=this.cardTheme.stripUrls[colorName];
         strip.setAttribute("href",url); strip.setAttributeNS(XLINK,"xlink:href",url);
         strip.classList.add("piano-card-strip"); this.svg.appendChild(strip);
+        if(this.desktopGeometry)CARD_GLYPH_X.forEach(([left,right],i)=>glyphs.push({
+          midi:cycleStartMidi+i,left:stripX+left*CARD_SCALE,right:stripX+right*CARD_SCALE
+        }));
       }
+      return glyphs;
     }
 
     showFunctionOverlay(commandLabels, functionMidi) {
@@ -266,6 +300,7 @@
         const badge=element("g",{"class":"piano-command-badge","data-midi":midi,"data-command":label});
         badge.classList.add(bounds.type==="black"?"is-black-key":"is-white-key");
         const rect=element("rect",{x:bounds.left+1,y:bounds.top+1,width:Math.max(4,width-2),height:Math.max(20,bounds.height-2),rx:4});
+        if(this.desktopGeometry&&bounds.type==="white")rect.setAttribute("mask","url(#play12-function-white-mask)");
         const text=element("text",{x:bounds.left+width/2,y:bounds.bottom-12,"text-anchor":"start","dominant-baseline":"middle",transform:`rotate(-90 ${bounds.left+width/2} ${bounds.bottom-12})`});
         text.textContent=label;
         badge.append(rect,text); this.commandOverlay.appendChild(badge);

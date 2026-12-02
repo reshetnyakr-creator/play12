@@ -480,3 +480,13 @@ html[data-device-mode="desktop"] .play12-main .is-proportional .main-melodies {
   min-height: 0;
   max-height: none;
 }
+
+.main-note-drag-ghost {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1000;
+  pointer-events: none;
+  opacity: .25;
+}

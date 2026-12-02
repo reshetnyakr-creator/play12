@@ -13,6 +13,13 @@
     return Math.max(0,lo-1);
   }
 
+  function fractionalIndex(rounds,position) {
+    const index=indexAt(rounds,position),round=rounds[index];
+    const end=rounds[index+1]?.start??round?.end;
+    if(!(end>round?.start))return index;
+    return index+clamp((position-round.start)/(end-round.start),0,1);
+  }
+
   const bpmMin=20,bpmMax=global.__PLAY12_MAIN__ ? 240 : 300;
   const tempoSteps=Array.from({length:bpmMax-bpmMin+1},(_,i)=>({start:i+bpmMin}));
   function create(playback,tempo=false){
@@ -48,7 +55,10 @@
       root.append(reference);
     }
     let index=-1,travel=0,gesture=null,frame=0,blocked=false,author=null,original=false,label=null,positionForOutline=null;
-    const offset=i=>last?travel*i/last:0;
+    const smooth=()=>!tempo&&global.__PLAY12_MAIN__&&global.Play12Responsive?.state==="desktop";
+    let musicalPosition=playback.clock.position, arrowMotion;
+    const steps=()=>smooth()?rounds.length:last;
+    const offset=i=>last?travel*i/steps():0;
     function placeReference(){
       if(!reference||author===null)return;
       const anchor=indexAt(rounds,Math.round(author));
@@ -61,6 +71,10 @@
     function update(position,source=author,atSource=original){
       const rounded=tempo?clamp(Math.round(position),bpmMin,bpmMax):position;
       const current=indexAt(rounds,rounded);
+      musicalPosition=position;
+      if(smooth()&&!gesture?.dragged){
+        root.style.setProperty('--round-nav-offset',`${offset(fractionalIndex(rounds,position))}px`);
+      }
       const nextLabel=tempo?String(rounded):String(current+1);
       const exactPositionChanged = tempo && positionForOutline !== position;
       if(index===current&&author===source&&original===atSource&&label===nextLabel&&!exactPositionChanged)return;
@@ -81,7 +95,7 @@
       number.setAttribute('aria-label',tempo?t('Metronome')+' · '+label+' '+(playback.controller.tempoDisplayName??'BPM'):t('Round {number}',{number:index+1})+' · '+t('Go to round'));
       previous.disabled=index===0;
       next.disabled=index===last;
-      root.style.setProperty('--round-nav-offset',`${offset(index)}px`);
+      if(!smooth())root.style.setProperty('--round-nav-offset',`${offset(index)}px`);
       placeReference();
     }
     function layout(){
@@ -98,10 +112,10 @@
       root.dataset.travel=String(travel*scaleY);
       const current=index;
       index=-1;
-      update(tempo&&positionForOutline!==null?positionForOutline:rounds[Math.max(0,current)].start);
+      update(tempo&&positionForOutline!==null?positionForOutline:smooth()?musicalPosition:rounds[Math.max(0,current)].start);
     }
     const canMove=direction=>!root.hidden&&index+direction>=0&&index+direction<=last;
-    function jump(target){
+    function jump(target,animate=false){
       if(target===index||target<0||target>last)return false;
       if(tempo){
         const c=playback.controller;
@@ -114,14 +128,20 @@
           : clock.originalBpm+visibleOffset+delta*unit;
         c.setUserBpm(next===clock.originalBpm?null:clamp(next,bpmMin*unit,bpmMax*unit));
       }else{
+        const before=root.getBoundingClientRect().top;
+        arrowMotion?.cancel();
         playback.seek(rounds[target].start);
         update(rounds[target].start);
+        if(animate&&smooth()&&!global.matchMedia('(prefers-reduced-motion: reduce)').matches){
+          const dy=(before-root.getBoundingClientRect().top)/(stage.getBoundingClientRect().height/stage.offsetHeight||1);
+          arrowMotion=root.animate([{translate:`0 ${dy}px`},{translate:'0 0'}],{duration:160,easing:'ease-out'});
+        }
       }
       playback.roundBoard?.notifyNavigation?.();
       return true;
     }
-    previous.addEventListener('click',()=>{if(!blocked)jump(index-1);});
-    next.addEventListener('click',()=>{if(!blocked)jump(index+1);});
+    previous.addEventListener('click',()=>{if(!blocked)jump(index-1,true);});
+    next.addEventListener('click',()=>{if(!blocked)jump(index+1,true);});
     let pulse;
     if(tempo){
       root.style.touchAction='none';
@@ -218,14 +238,18 @@
       number.dataset.ticking=running;
     }
     const apply=(y,state)=>{
-      const target=Math.round(clamp(state.index/last+(state.y-y)/Number(root.dataset.travel),0,1)*last);
-      jump(target);
+      const span=steps();
+      const fraction=clamp(state.fraction/span+(state.y-y)/Number(root.dataset.travel),0,1)*span;
+      if(smooth()&&gesture){root.style.setProperty('--round-nav-offset',`${offset(fraction)}px`);}
+      jump(Math.min(last,Math.round(fraction)));
+      if(smooth()&&!gesture)update(playback.clock.position);
     };
     root.addEventListener('pointerdown',event=>{
       if(tempo&&event.isPrimary)blocked=false;
       if(gesture||event.button!==0||!last||!travel)return;
       blocked=false;
-      gesture={id:event.pointerId,y:event.clientY,index,dragged:false};
+      arrowMotion?.cancel();
+      gesture={id:event.pointerId,y:event.clientY,index,fraction:smooth()?fractionalIndex(rounds,musicalPosition):index,dragged:false};
     });
     global.addEventListener('pointermove',event=>{
       if(!gesture||gesture.id!==event.pointerId||!travel)return;
@@ -250,6 +274,7 @@
       if(!state.dragged)return;
       blocked=true;
       if(event.type==='pointerup')apply(event.clientY,state);
+      else if(smooth())update(playback.clock.position);
       global.setTimeout(()=>{blocked=false;},0);
     }
     global.addEventListener('pointerup',finish);
@@ -260,9 +285,9 @@
     new ResizeObserver(layout).observe(stage);
     update(playback.clock.position);
     layout();
-    return {root,update,layout,canMove,move:direction=>jump(index+direction),metronome,pulse};
+    return {root,update,layout,canMove,move:direction=>jump(index+direction,true),metronome,pulse};
   }
 
-  global.Play12RoundNavigator={create,indexAt};
+  global.Play12RoundNavigator={create,indexAt,fractionalIndex};
   global.Play12TempoNavigator={create:playback=>create(playback,true)};
 })(window);

@@ -111,12 +111,12 @@ function melodyName(d){
 function sync(){if(!doc)return;document.body.classList.toggle('is-editing',editing);$('main-edit-tools').hidden=!editing;$('main-save').disabled=saving||!dirty;$('main-undo').disabled=!editing||doc.cursor===0;$('main-redo').disabled=!editing||doc.cursor===doc.history.length;for(const g of $('play12-score').querySelectorAll('g[data-event-id]')){g.classList.toggle('main-selected',g.dataset.eventId===selected&&editing);g.style.touchAction=editing?'none':'pan-x pan-y';};$('main-fingers').hidden=!selected||!editing;document.body.classList.toggle('training-nav-locked',!!selected&&editing);if(selected&&editing)positionFingers();}
 let zeroFingeringJob=0, zeroFingeringWorker=null, stopWaitingForPause=null;
 async function updateZeroFingering(){
-  if(!doc||doc.mode!=='engine')return;
+  if(!doc)return;
   const job=++zeroFingeringJob,current=doc,delta=controller.playback.transposeDelta;
   zeroFingeringWorker?.terminate();
   stopWaitingForPause?.();
   const apply=run=>{
-    if(job!==zeroFingeringJob||current!==doc)return;
+    if(job!==zeroFingeringJob||current!==doc||delta!==controller.playback.transposeDelta)return;
     if(controller.playback.clock.running){
       let unsubscribe;
       unsubscribe=controller.playback.addStateListener(({running})=>{
@@ -133,7 +133,7 @@ async function updateZeroFingering(){
     const response=await fetch('/MVP/editor/beginner.json?v=stage19');
     if(!response.ok)throw Error('HTTP '+response.status);
     const config=await response.json(), manualSnapshot=JSON.stringify(current.manual);
-    if(job!==zeroFingeringJob||current!==doc)return;
+    if(job!==zeroFingeringJob||current!==doc||delta!==controller.playback.transposeDelta)return;
     const worker=new Worker('/MVP/editor/worker.js?v=fingering-v12-test2');
     zeroFingeringWorker=worker;
     const run=await new Promise((resolve,reject)=>{
@@ -144,11 +144,59 @@ async function updateZeroFingering(){
       worker.postMessage({score:current.score,config,locks:current.manual,transpose:delta});
     });
     if(manualSnapshot!==JSON.stringify(current.manual))return updateZeroFingering();
-    if(run.validation.conflicts.length||run.search_status==='budget_exhausted')return;
+    if(run.validation.conflicts.length||run.search_status==='budget_exhausted')throw Error(t('Не удалось пересчитать аппликатуру'));
     apply(run);
   }catch(failure){if(job===zeroFingeringJob)error(failure);}
 }
-window.addEventListener('play12:zero-confirmed',updateZeroFingering);
+let fingeringPrompt;
+const transposeKey = () => 'play12.main.fingering-choice.v1:'+JSON.stringify([
+  doc.id,doc.sourceHash,doc.revision,controller.playback.transposeDelta
+]);
+function checkTransposedFingering(){
+  if(!doc||!controller)return;
+  if(document.documentElement.dataset.deviceMode!=='desktop'){
+    if(doc.mode==='engine')updateZeroFingering();
+    return;
+  }
+  if(!controller.playback.transposeDelta){updateZeroFingering();return;}
+  if(!E.events(E.effective(doc)).some(note=>note.method.finger!=null))return;
+  const key=transposeKey();
+  const choice=localStorage.getItem(key);
+  if(choice==='keep')return;
+  if(choice==='recalculate'){updateZeroFingering();return;}
+  if(!fingeringPrompt){
+    const ru=Play12Routes.locale()==='ru',label=(r,e)=>ru?r:e;
+    const heading=element('h2',label('Проверка аппликатуры','Fingering check'),{id:'main-fingering-check-title'});
+    const dialog=element('dialog',null,{class:'main-auto-dialog','aria-labelledby':heading.id});
+    const options=element('div',null,{class:'main-range-options'});
+    const choose=mode=>{
+      const currentKey=transposeKey();
+      localStorage.setItem(currentKey,mode);
+      dialog.close();
+      if(mode==='recalculate')updateZeroFingering();
+    };
+    const primary=button(label('Пересчитать аппликатуру','Recalculate fingering'),()=>choose('recalculate'));
+    const secondary=button(label('Сохранить текущую','Keep current fingering'),()=>choose('keep'));
+    primary.className='mvp-button mvp-button-primary';
+    secondary.className='mvp-button mvp-button-secondary';
+    options.append(primary,secondary);
+    dialog.append(heading,element('p',label(
+      'После транспозиции произведения текущая аппликатура может оказаться неудобной для исполнения.',
+      'After transposing the piece, the current fingering may no longer be comfortable to play.'
+    )),element('p',label('Пересчитать аппликатуру или сохранить текущую?','Recalculate the fingering or keep the current one?')),options);
+    dialog.addEventListener('cancel',event=>event.preventDefault());
+    document.body.append(dialog);
+    fingeringPrompt=dialog;
+  }
+  if(document.querySelector('dialog[open]'))return;
+  controller.playback.pauseImmediate(controller.playback.clock.position);
+  fingeringPrompt.showModal();
+}
+window.addEventListener('play12:zero-confirmed',checkTransposedFingering);
+document.addEventListener('close',event=>{
+  if(event.target!==fingeringPrompt&&doc&&controller?.playback.transposeDelta&&
+    document.documentElement.dataset.deviceMode==='desktop'&&!localStorage.getItem(transposeKey()))checkTransposedFingering();
+},true);
 function showCoverage(){
   const notes=E.events(E.effective(doc));
   const missing=notes.filter(e=>e.method.finger==null).length;
@@ -176,12 +224,10 @@ function installRangeAdaptation(midi) {
   const automatic = choiceButton(word('Воспроизводить недоступные ноты автоматически','Play unavailable notes automatically'),'auto');
   const exclude = choiceButton(word('Исключить недоступные ноты','Exclude unavailable notes'),'exclude');
   const original = choiceButton(word('Вернуться к оригиналу','Return to the original'),'original');
-  const close = button(word('Закрыть','Close'), () => dialog.close());
-  close.className = 'main-range-close';
   dialog.append(heading,element('p',word('Некоторые ноты произведения находятся за пределами диапазона вашей клавиатуры.',
     'Some notes in this piece are outside the range of your keyboard.')),
     element('p',word('Выберите способ исполнения.','Choose how to play the piece.')),
-    options,element('p',word('Оригинал произведения сохраняется.','The original piece is preserved.')),close);
+    options);
   const infoHeading = element('h2',word('Автоматическое воспроизведение','Automatic playback'),{id:'midi-auto-title'});
   const info = element('dialog',null,{class:'main-auto-dialog','aria-labelledby':infoHeading.id});
   const outline = element('span',word('синим контуром','blue outline'),{class:'main-auto-outline'});
@@ -275,9 +321,9 @@ function installRangeAdaptation(midi) {
   schedule();
 }
 
-function refresh(){controller.document=doc;controller.refresh(doc);bindDrag();showCoverage();sync();if(selected)paintFingers(fingerChanged&&dirty);rangeAdaptation?.check();}
+function refresh(){clearDragGhost();controller.document=doc;controller.refresh(doc);bindDrag();showCoverage();sync();if(selected)paintFingers(fingerChanged&&dirty);rangeAdaptation?.check();}
 async function save(){if(saving||!dirty)return;saving=true;clearTimeout(toastTimer);toast.hidden=true;sync();try{doc.userId=D.profile().userId;await E.Store.put(doc,revision);const stored=await E.Store.get(doc.id);if(!stored||stored.revision!==doc.revision||stored.title!==doc.title||JSON.stringify(stored.manual)!==JSON.stringify(doc.manual))throw Error(t('Не удалось подтвердить сохранение'));revision=doc.revision;dirty=false;localStorage.removeItem('play12.main.draft:'+doc.id);if(selected)paintFingers(false);await library();showSaved();}finally{saving=false;sync();}}
-async function mode(value){if(!controller||saving)return;if(!value&&dirty){if(!confirm(t('Сохранить изменения перед тренировкой?')))return;await save();}controller.playback.pauseImmediate(position());editing=value;selected=null;sync();rangeAdaptation?.check();library().catch(error);}
+async function mode(value){if(!controller||saving)return;if(!value&&dirty){if(!confirm(t('Сохранить изменения перед тренировкой?')))return;await save();}controller.playback.pauseImmediate(position());editing=value;if(!editing)clearDragGhost();selected=null;sync();rangeAdaptation?.check();library().catch(error);}
 async function apply(finger){if(!editing||!selected)return;const trial=editorAdapter.change(selected,finger);if(!trial.accepted){status.textContent=t('Этот палец уже занят пересекающейся нотой. Назначение не изменено.');return;}cache();refresh();paintFingers(true);}
 let fingerChanged=false;
 function showSaved(){clearTimeout(toastTimer);toast.hidden=false;toast.textContent=t('Изменения сохранены');toastTimer=setTimeout(()=>{toast.hidden=true;toast.textContent='';},3000);}
@@ -285,8 +331,68 @@ function positionFingers(){const g=Array.from($('play12-score').querySelectorAll
 function paintFingers(changed=false){if(!selected)return;fingerChanged=changed;const n=editorAdapter.current(selected);$('main-selection').textContent=n?.hand==='L'?t('Левая рука'):t('Правая рука');for(const b of $('main-fingers').querySelectorAll('button')){const active=Number(b.textContent)===n?.method.finger;b.setAttribute('aria-pressed',String(active));b.classList.toggle('is-current-finger',active&&!changed);b.classList.toggle('is-new-finger',active&&changed);}positionFingers();}
 function select(id){if(!editing)return;selected=id;sync();paintFingers(false);}
 
-window.play12Main={select,closePicker(){selected=null;sync();}};window.addEventListener('resize',()=>{if(selected&&editing)positionFingers();});window.addEventListener('scroll',()=>{if(selected&&editing)positionFingers();},true);document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){selected=null;sync();}});
-function bindDrag(){for(const g of $('play12-score').querySelectorAll('g[data-event-id]')){let start;if(g.dataset.mainDragBound)continue;g.dataset.mainDragBound='true';g.style.touchAction=editing?'none':'pan-x pan-y';g.addEventListener('pointerdown',ev=>{if(!editing||ev.button!==0)return;start={x:ev.clientX,y:ev.clientY};g.setPointerCapture(ev.pointerId);});g.addEventListener('pointercancel',()=>start=null);g.addEventListener('pointerup',ev=>{if(!start)return;const moved=Math.hypot(ev.clientX-start.x,ev.clientY-start.y)>8;start=null;if(!moved)return;try{const svg=g.ownerSVGElement,point=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(svg.getScreenCTM().inverse()),cell=Play12Renderer.defaults.cellWidth,right=5*cell+cell*Play12Renderer.defaults.countColumnWidthRatio,n=E.events(doc.score).find(e=>e.id===g.dataset.eventId),finger=n.hand==='L'?5-Math.floor(point.x/cell):Math.floor((point.x-right)/cell)+1;if(!n.hand||finger<1||finger>5)throw Error(t('Перетащите ноту в колонку пальца той же руки.'));select(n.id);apply(finger).catch(error);}catch(e){error(e);}});}}
+window.play12Main={select,closePicker(){selected=null;sync();}};window.addEventListener('resize',()=>{if(selected&&editing)positionFingers();});window.addEventListener('scroll',()=>{if(selected&&editing)positionFingers();},true);document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){clearDragGhost();selected=null;sync();}});
+let clearDragGhost = () => {};
+function bindDrag(){
+  for(const note of $('play12-score').querySelectorAll('g[data-event-id]')){
+    if(note.dataset.mainDragBound)continue;
+    note.dataset.mainDragBound='true';
+    note.style.touchAction=editing?'none':'pan-x pan-y';
+    let drag;
+    const cleanup=()=>{
+      drag?.ghost?.remove();
+      drag=null;
+      clearDragGhost=()=>{};
+    };
+    note.addEventListener('pointerdown',event=>{
+      if(!editing||event.button!==0||drag)return;
+      clearDragGhost();
+      drag={x:event.clientX,y:event.clientY,id:event.pointerId};
+      clearDragGhost=cleanup;
+      note.setPointerCapture(event.pointerId);
+    });
+    note.addEventListener('pointermove',event=>{
+      if(!drag||drag.id!==event.pointerId||!editing)return;
+      if(document.documentElement.dataset.deviceMode!=='desktop')return;
+      const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+      if(!drag.ghost&&Math.hypot(dx,dy)>8){
+        const copy=note.cloneNode(true), matrix=note.getScreenCTM();
+        if(!matrix)return;
+        copy.removeAttribute('tabindex');
+        copy.removeAttribute('role');
+        const svg=document.createElementNS(note.namespaceURI,'svg');
+        svg.classList.add('main-note-drag-ghost');
+        const graphics=document.createElementNS(note.namespaceURI,'g');
+        graphics.classList.add('playback-score');
+        svg.setAttribute('aria-hidden','true');
+        copy.setAttribute('transform',`matrix(${matrix.a} ${matrix.b} ${matrix.c} ${matrix.d} ${matrix.e} ${matrix.f})`);
+        graphics.append(copy);
+        svg.append(graphics);
+        document.body.append(svg);
+        drag.ghost=svg;
+      }
+      if(drag.ghost)drag.ghost.style.transform=`translate(${dx}px,${dy}px)`;
+    });
+    for(const type of ['pointercancel','lostpointercapture'])note.addEventListener(type,cleanup);
+    note.addEventListener('pointerup',event=>{
+      if(!drag||drag.id!==event.pointerId)return;
+      const moved=Math.hypot(event.clientX-drag.x,event.clientY-drag.y)>8;
+      cleanup();
+      if(!moved||!editing)return;
+      try{
+        const svg=note.ownerSVGElement;
+        const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        const cell=Play12Renderer.defaults.cellWidth,right=5*cell+cell*Play12Renderer.defaults.countColumnWidthRatio;
+        const eventNote=E.events(doc.score).find(item=>item.id===note.dataset.eventId);
+        const finger=eventNote.hand==='L'?5-Math.floor(point.x/cell):Math.floor((point.x-right)/cell)+1;
+        if(!eventNote.hand||finger<1||finger>5)throw Error(t('Перетащите ноту в колонку пальца той же руки.'));
+        select(eventNote.id);
+        apply(finger).catch(error);
+      }catch(failure){error(failure);}
+    });
+  }
+}
+
 function ready(){if(controller)return;controller=window.play12MainController;if(!controller)return;doc=controller.document;revision=doc.revision;D.activate(doc.id);layout.classList.remove('main-layout-unloaded');empty.hidden=true;$('playback-stage').hidden=false;tools.replaceChildren();
 center.insertBefore(element('p',null,{id:'main-coverage',role:'status',hidden:''}),fieldHost);showCoverage();
 const editTools=element('div',null,{id:'main-edit-tools'}),undo=button(t('Отменить'),()=>{if(editorAdapter.undo()){cache();refresh();}}),redo=button(t('Повторить'),()=>{if(editorAdapter.redo()){cache();refresh();}}),saveButton=button(t('Сохранить изменения'),save);undo.id='main-undo';redo.id='main-redo';undo.title=t('Отменить');undo.setAttribute('aria-label',t('Отменить'));undo.textContent='↶';redo.title=t('Повторить');redo.setAttribute('aria-label',t('Повторить'));redo.textContent='↷';saveButton.id='main-save';editTools.append(undo,redo,saveButton,button(t('Готово'),()=>mode(false)));const fingers=element('div',null,{id:'main-fingers'});fingers.append(element('span','',{id:'main-selection'}));for(let i=1;i<=5;i++)fingers.append(button(String(i),()=>apply(i)));fingers.setAttribute('role','dialog');fingers.setAttribute('aria-label',t('Выбор пальца'));fingers.hidden=true;document.body.append(fingers);tools.append(editTools);
@@ -294,7 +400,7 @@ const raw=localStorage.getItem('play12.main.draft:'+doc.id);if(raw){try{const dr
 let localeState=null;try{localeState=JSON.parse(sessionStorage.getItem('play12.main.locale-state:'+doc.id));sessionStorage.removeItem('play12.main.locale-state:'+doc.id);}catch(_){}if(localeState?.practice){controller.playback.setPracticeSettings(localeState.practice);controller.playback.setMetronome(localeState.metronome===true,false);controller.playback.musicAudioInput.checked=localeState.music!==false;}
 controller.playback.onScoreWindowChange=()=>{bindDrag();if(selected){const visible=[...$('play12-score').querySelectorAll('g[data-event-id]')].some(g=>g.dataset.eventId===selected);if(!visible)selected=null;sync();}};
 const at=Number(sessionStorage.getItem('play12.main.position:'+doc.id));if(Number.isFinite(at)&&at>=0)controller.playback.seek(at);bindDrag();shell=Play12TrainingShell.create({runtime:{midiDiagnostic:window.play12MidiDiagnostic,stage:$('playback-stage'),pianoView:controller.playback.pianoView,playback:controller.playback},root:layout,playbackHost:fieldHost,controlRow,pianoHost,footer,zones:{left,center,right},controls:[$('metronome-board').parentElement,$('practice-board')]});
-footer.prepend($('keyboard-range-warning'));$('onboarding-choose-zero').hidden=false;$('round-loop-board').hidden=false;shell.mount();mode(new URLSearchParams(location.search).get('mode')==='edit'||dirty);connectMidi();if(window.play12MidiDiagnostic)installRangeAdaptation(window.play12MidiDiagnostic);if(controller.playback.transposeDelta)updateZeroFingering();if(localeState?.selected&&editing)select(localeState.selected);library().catch(error);}
+footer.prepend($('keyboard-range-warning'));$('onboarding-choose-zero').hidden=false;$('round-loop-board').hidden=false;shell.mount();mode(new URLSearchParams(location.search).get('mode')==='edit'||dirty);connectMidi();if(window.play12MidiDiagnostic)installRangeAdaptation(window.play12MidiDiagnostic);if(controller.playback.transposeDelta)checkTransposedFingering();if(localeState?.selected&&editing)select(localeState.selected);library().catch(error);}
 
 let lastAction=-Infinity,lastTick=performance.now();const activeInput=()=>{lastAction=performance.now();};for(const type of ['pointerdown','keydown'])document.addEventListener(type,activeInput,{passive:true});
 const activityTimer=setInterval(()=>{const now=performance.now(),elapsed=now-lastTick;lastTick=now;if(doc&&!document.hidden&&elapsed<5000&&(controller?.playback.clock.running||now-lastAction<15000)){const state=D.addActivity(elapsed);$('main-practice-time').textContent=t('Время занятий: ')+Math.floor(state.practiceMs/60000)+t(' мин');}},1000);

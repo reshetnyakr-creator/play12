@@ -49,6 +49,8 @@ const {join}=require('node:path');
   await box.waitFor();
   await p.screenshot({path:join(output,lang+'-'+(octave?'three':'two')+'.png')});
   assert.equal(await box.locator('[data-mode]').count(),octave?3:2);
+  assert.equal(await box.locator('button').count(),octave?3:2);
+  assert.equal(await box.locator('p').count(),2);
   const state=()=>p.evaluate(()=>{const c=play12MainController,p=c.playback;return {mode:c.performanceChoice?.mode,pitches:p.events.map(e=>e.midi),events:p.events.map(e=>[e.id,e.start,e.duration,e.midi]),total:p.totalQuarters,rounds:p.rounds.length,expected:p.practiceEvents.flatMap(e=>e.events.map(n=>n.midi))};});
   const original=await state();
   await p.keyboard.press('Escape');

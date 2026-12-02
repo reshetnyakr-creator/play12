@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="play12-playback.css?v=stage235">
   <link rel="stylesheet" href="play12-onboarding.css?v=stage235">
   <link rel="stylesheet" href="music-workspace.css?v=zero-board-2">
-<link rel="stylesheet" href="/MVP/mobile-tablet.css?v=stage21"><script src="/MVP/mobile-tablet.js?v=stage21"></script></head>
+<link rel="stylesheet" href="/MVP/mobile-tablet.css?v=stage21"><script src="/MVP/mobile-tablet.js?v=stage21"></script><link rel="stylesheet" href="/assets/play12-buttons.css?v=1"></head>
 <body class="play12-onboarding-boot">
   <section id="play12-onboarding" class="play12-onboarding mvp-shell" aria-label="Play12 onboarding">
     <button id="onboarding-skip" class="mvp-choose-zero-control mvp-skip-control" type="button" hidden>Skip</button>
@@ -636,7 +636,7 @@
         Object.assign(document.getElementById('playback-stage').dataset, {
           selectedPitchClass: String(candidateZeroPitchClass), layoutZeroNote: String(candidateZeroMidi), zeroMidi: String(candidateZeroMidi)
         });
-        if (savedCompositionId) { const warning = document.getElementById('keyboard-range-warning'); warning.hidden = false; warning.textContent = 'Физическая транспозиция: применимость аппликатуры устарела. Вернитесь в редактор для проверки.'; }
+        if (savedCompositionId && !(mainMode && window.Play12Responsive?.state==='desktop')) { const warning = document.getElementById('keyboard-range-warning'); warning.hidden = false; warning.textContent = 'Физическая транспозиция: применимость аппликатуры устарела. Вернитесь в редактор для проверки.'; }
         window.dispatchEvent(new CustomEvent('play12:zero-confirmed', { detail: {
           selectedPitchClass: candidateZeroPitchClass, layoutZeroNote: candidateZeroMidi
         }}));

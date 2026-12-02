@@ -1,0 +1,66 @@
+@layer play12-buttons {
+  :root {
+    --play12-button-lime: #cef932;
+    --play12-button-orange: #e96e40;
+    --play12-button-ink: #111111;
+    --play12-button-hover-ink: #ffffff;
+    --play12-button-motion: .25s ease;
+  }
+
+  :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.button,a.mvp-button,label.button,[data-play12-button])
+    :where(svg) { color: inherit; }
+
+  :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.button,a.mvp-button,label.button,[data-play12-button])
+    :where(svg) :where([stroke="currentColor"],[fill="currentColor"]) { transition: color var(--play12-button-motion); }
+
+  :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.button,a.mvp-button,label.button,[data-play12-button])
+    :where(svg,span) { transition-property: color; }
+
+  :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.button,a.mvp-button,label.button,[data-play12-button]):not(
+    :disabled,[aria-disabled="true"],.import-help,.round-navigator-number,#onboarding-choose-zero,#choose-zero,
+    .main-plant,.main-midi-range-action,.main-melody-title,.main-editable-name
+  ) {
+    --play12-button-rest: transparent;
+    background-color: var(--play12-button-rest) !important;
+    border-color: var(--play12-button-lime) !important;
+    color: var(--play12-button-ink) !important;
+    box-shadow: inset 0 0 0 1px var(--play12-button-lime) !important;
+    transition: background-color var(--play12-button-motion), color var(--play12-button-motion),
+      border-color var(--play12-button-motion), box-shadow var(--play12-button-motion) !important;
+  }
+
+  :is(.button-primary,.mvp-button-primary,[data-play12-button="primary"],#play,#onboarding-continue,
+    #main-save,#review-save,#enable-midi,[aria-pressed="true"],.is-mode-active):not(:disabled,[aria-disabled="true"]) {
+    --play12-button-rest: var(--play12-button-lime) !important;
+  }
+
+  :is(button,a.button,a.mvp-button,[data-play12-button])[aria-pressed="true"]:not(.round-navigator-number),
+  button.is-mode-active {
+    outline: 1px solid currentColor !important;
+    outline-offset: -3px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.button,a.mvp-button,label.button,[data-play12-button]):hover:not(
+      :disabled,[aria-disabled="true"],.import-help,.round-navigator-number,#onboarding-choose-zero,#choose-zero,
+      .main-plant,.main-midi-range-action,.main-melody-title,.main-editable-name
+    ) {
+      background-color: var(--play12-button-orange) !important;
+      border-color: var(--play12-button-orange) !important;
+      color: var(--play12-button-hover-ink) !important;
+      box-shadow: inset 0 0 0 1px var(--play12-button-orange) !important;
+    }
+    .import-help:hover { background-color: var(--play12-button-orange) !important; color: var(--play12-button-hover-ink) !important; }
+  }
+
+  .import-help { transition: background-color var(--play12-button-motion),color var(--play12-button-motion); }
+
+  :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.button,a.mvp-button,label.button,[data-play12-button]):focus-visible {
+    outline: 2px solid #111 !important;
+    outline-offset: 3px !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root { --play12-button-motion: 0s linear; }
+  }
+}

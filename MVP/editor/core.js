@@ -857,7 +857,7 @@ function recoverPartial(score, run, locks = {}, clock = Date.now, research = nul
 
 const runtimeFingerings = new WeakMap();
 function setRuntimeFingering(doc, run) { if(run) runtimeFingerings.set(doc,run); else runtimeFingerings.delete(doc); }
-function baseAssignments(doc){return doc.mode==='source'?Object.fromEntries(events(doc.score).map(e=>[e.id,e.source_fingering])):(runtimeFingerings.get(doc)??doc.run).assignments;}
+function baseAssignments(doc){return runtimeFingerings.get(doc)?.assignments??(doc.mode==='source'?Object.fromEntries(events(doc.score).map(e=>[e.id,e.source_fingering])):doc.run.assignments);}
 const runtimeMetrics=new WeakMap();
 function sameScoreTiming(before, after, includeTempo=false) {
   const a=before.editor,b=after.editor;
@@ -903,7 +903,7 @@ function effective(doc) {
   for(const e of notes){
     e.sharedContactLock=doc.manual[e.id]??null;
     e.method.finger=doc.manual[e.id]??base[e.id]??null;
-    e.method.fingering_source=e.method.finger==null?null:doc.manual[e.id]!=null?'user':doc.mode==='source'?'source':'engine';
+    e.method.fingering_source=e.method.finger==null?null:doc.manual[e.id]!=null?'user':doc.mode==='source'&&!runtimeFingerings.has(doc)?'source':'engine';
   }
   for(const c of contacts(score).contacts){
     if(c.ids.length<2)continue;
@@ -914,7 +914,7 @@ function effective(doc) {
       for(const id of [head,...followers]){
         const e=byId.get(id);
         e.method.finger=finger;
-        e.method.fingering_source=finger==null?null:manual!=null?'user':doc.mode==='source'?'source':'engine';
+        e.method.fingering_source=finger==null?null:manual!=null?'user':doc.mode==='source'&&!runtimeFingerings.has(doc)?'source':'engine';
       }
       for(const id of followers)byId.get(id).sharedContactRepresentative=head;
     }
