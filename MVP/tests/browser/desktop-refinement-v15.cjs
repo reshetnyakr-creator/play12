@@ -250,10 +250,17 @@ async function captureComparison(page,version){
     for(const [i,x] of note.columns.entries()){
      await p.mouse.move(x,Math.max(3,note.y-30-i*10));await p.waitForTimeout(120);
      assert.equal(await ghost.getAttribute('data-finger'),String(hand==='L'?5-i:i+1));
-     const actual=await ghost.boundingBox();
-     assert(Math.abs(actual.x+actual.width/2-x)<1);
-     assert(Math.abs(actual.y+actual.height/2-note.y)<1);
-     evidence.push({hand,i,x,y:actual.y+actual.height/2});
+     // Compare both note bodies in the same frame so a late score layout
+     // does not turn a shared board offset into apparent vertical drag.
+     const actual=await ghost.evaluate((copy,id)=>{
+      const source=[...copy.ownerSVGElement.querySelectorAll('g[data-event-id]')].find(node=>node.dataset.eventId===id);
+      const body=copy.querySelector('rect').getBoundingClientRect();
+      const original=source.querySelector('rect').getBoundingClientRect();
+      return {x:body.left+body.width/2,y:body.top+body.height/2,originalY:original.top+original.height/2};
+     },note.id);
+     assert(Math.abs(actual.x-x)<1);
+     assert(Math.abs(actual.y-actual.originalY)<1);
+     evidence.push({hand,i,x,y:actual.y,originalY:actual.originalY});
     }
     assert.equal(await ghost.evaluate(e=>getComputedStyle(e).opacity),'0.25');
     await p.mouse.move(hand==='L'?0:1435,30);await p.waitForTimeout(140);
