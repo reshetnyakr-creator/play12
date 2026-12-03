@@ -445,7 +445,7 @@
       const recommendedGrid = gridOptions.includes(gridMetadata) ? gridMetadata : reviewGrid.value;
       const unifiedGrid=mainMode||!compositionReviewMode;
       const gridStorageKey='play12.display-grid.v1:'+(savedCompositionId||'tutorial');
-      if(unifiedGrid){for(const option of [...reviewGrid.options])if(option.value==='1/64')option.remove();const saved=localStorage.getItem(gridStorageKey);reviewGrid.value=['1/4','1/8','1/16','1/32'].includes(saved)?saved:'1/4';}
+      if(unifiedGrid){for(const option of [...reviewGrid.options])if(['1/32','1/64'].includes(option.value))option.remove();const saved=localStorage.getItem(gridStorageKey);reviewGrid.value=['1/4','1/8','1/16'].includes(saved)?saved:'1/4';}
       else if (!compositionReviewMode) reviewGrid.value = recommendedGrid;
       const gridButton = document.getElementById('playback-grid');
       const syncGridButton = () => {

@@ -1759,7 +1759,7 @@
   }
 
   // Main's approved UI cycle; legacy renderer resolution support remains unchanged.
-  const MAIN_GRIDS = Object.freeze(['1/4','1/8','1/16','1/32']);
+  const MAIN_GRIDS = Object.freeze(['1/4','1/8','1/16']);
   const mainGridState = current => {
     const index=Math.max(0,MAIN_GRIDS.indexOf(current)),grid=MAIN_GRIDS[index];
     return {grid,multiplier:Number(grid.split('/')[1])/4,next:MAIN_GRIDS[(index+1)%MAIN_GRIDS.length]};

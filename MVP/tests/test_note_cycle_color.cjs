@@ -216,9 +216,9 @@ test('Main Grab refines simple and compound meter without changing note time',()
       const words=countAnd==='И'?['РАЗ','ДВА','ТРИ','ЧЕ']:['ONE','TWO','THREE','FOUR'];
       const expected=counts.flatMap(({index})=>Array.from({length:slots},(_,slot)=>{
         if(slot===0)return words[index];
-        if(divisions===3)return slot===slots/3?countAnd:slot===2*slots/3?(countAnd==='И'?'А':'A'):null;
-        if(slot===slots/2)return countAnd;
-        if(countAnd==='И'&&slots>=4)return slot===slots/4?'И':slot===3*slots/4?'А':null;
+        if(slots===3)return slot===1?countAnd:(countAnd==='И'?'А':'A');
+        if(slots===2)return countAnd;
+        if(slots===4)return (countAnd==='И'?['','И','И','А']:['','E','AND','A'])[slot];
         return null;
       }));
       assert.deepEqual(labels.map(node=>node.textContent),expected.filter(Boolean));
@@ -239,7 +239,7 @@ test('Main Grab refines simple and compound meter without changing note time',()
     });
     const rows=svg.children.filter(child=>child.attrs.class==='play12-count-space');
     assert.equal(rows.length, counts.length * 2 + 4);
-    assert(rows.slice(0,6).every(row=>Math.abs(Number(row.attrs.height)-pulse/6*64)<1e-8));
+    assert(rows.slice(0,6).every(row=>Math.abs(Number(row.attrs.height)-pulse/6*Number(svg.dataset.cellHeight)*2)<1e-8));
     assert(!svg.children.some(child=>child.tag==='text'&&child.textContent==='ignored'));
   }
 });
