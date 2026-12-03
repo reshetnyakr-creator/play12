@@ -1,19 +1,47 @@
-(async()=>{'use strict';const t=window.Play12UI?.t||((s)=>s),uiError=window.Play12UI?.error||((s)=>s);const E=Play12Editor,$=id=>document.getElementById(id),journal={import:{status:'idle'},engine:{status:'idle'},saving:{status:'not_saved'}};let xml,doc,selection,handMap={},mode='engine',busy=false,config=await fetch('/MVP/editor/beginner.json?v=stage19').then(r=>r.json());const developer=new URLSearchParams(location.search).get('dev')==='1';$('dev').hidden=!developer;function message(s){$('status').textContent=s;$('diagnostics').textContent=JSON.stringify(journal,null,2);}function failure(e){journal.error=e.message;message(t('Не удалось завершить обработку: ')+uiError(e.message));}function choose(value){mode=value;for(const [id,v]of [['engine-source','engine'],['file-source','source']]){$(id).setAttribute('aria-pressed',String(v===value));$(id).classList.toggle('button-primary',v===value);}}
-$('engine-source').onclick=()=>{if(!busy){doc=null;choose('engine');}};$('file-source').onclick=()=>{if(!busy){doc=null;choose('source');}};
+(async()=>{'use strict';const t=window.Play12UI?.t||((s)=>s),uiError=window.Play12UI?.error||((s)=>s);const E=Play12Editor,$=id=>document.getElementById(id),journal={import:{status:'idle'},engine:{status:'idle'},saving:{status:'not_saved'}};let xml,doc,selection,handMap={},mode='engine',busy=false,config=await fetch('/MVP/editor/beginner.json?v=stage19').then(r=>r.json());const developer=new URLSearchParams(location.search).get('dev')==='1';$('dev').hidden=!developer;function message(s){$('status').textContent=s;$('diagnostics').textContent=JSON.stringify(journal,null,2);}function failure(e){journal.error=e.message;message(t('Не удалось завершить обработку: ')+uiError(e.message));}function showTitle() {
+  $('upload-step').hidden=true;
+  $('setup').hidden=false;
+  $('composition-title').focus();
+  message('');
+}
+const fingeringDialog=$('choice');
+for(const [id,value] of [['engine-source','engine'],['file-source','source']]){
+  $(id).onclick=()=>{
+    mode=value;
+    fingeringDialog.close();
+    showTitle();
+  };
+}
+fingeringDialog.oncancel=event=>{
+  event.preventDefault();
+  fingeringDialog.close();
+  back();
+};
 const dialog=$('part-dialog');
 const partList=$('part-list');
 const copy=(ru,en)=>Play12UI.isEn()?en:ru;
 function reset(){
   xml=doc=selection=null;
   $('file').value='';
-  $('setup').hidden=$('save').hidden=true;
+  $('setup').hidden=true;
+  $('upload-step').hidden=false;
+  $('composition-title').value='';
+  handMap={};
   $('warnings').textContent='';
   journal.import={status:'idle'};
   journal.engine={status:'idle'};
   journal.saving={status:'not_saved'};
   delete journal.error;delete journal.hands;
 }
-function ready(parts){
+function back(){
+  if(busy)return;
+  reset();
+  message('');
+  $('import-file-button').focus();
+}
+$('back').onclick=back;
+$('edit-composition-title').onclick=()=>$('composition-title').focus();
+function ready(parts,restored){
   selection=parts.map(p=>p.id);
   handMap={};
   const unresolved=[];
@@ -29,21 +57,24 @@ function ready(parts){
     }
   }
   journal.hands={map:handMap,unresolved,basis:'two-staff convention or explicit G/F clef'};
-  $('choice').hidden=!parts.some(p=>p.node.querySelector('fingering'));
-  $('setup').hidden=$('save').hidden=false;
-  message('');
+  if(restored || !parts.some(p=>p.node.querySelector('fingering')))showTitle();
+  else{
+    message('');
+    Play12Dialog.open(fingeringDialog);
+  }
 }
-function loadScore(source,name,previousSelection){
+function loadScore(source,name,restored){
   const parsed=E.parseMusicXML(source);
   const {parts,automatic}=Play12ImportParts.inspect(parsed);
   xml=source;
-  $('title').textContent=parsed.querySelector('work-title')?.textContent.trim()||parsed.querySelector('movement-title')?.textContent.trim()||name;
-  const ids=previousSelection||automatic;
+  const title=parsed.querySelector('work-title')?.textContent.trim()||parsed.querySelector('movement-title')?.textContent.trim()||name;
+  $('composition-title').defaultValue=title;
+  $('composition-title').value=restored?.title ?? title;
+  const ids=restored?.selection||automatic||(parts.length===1?[parts[0].id]:null);
   const selected=ids&&parts.filter(p=>ids.includes(p.id));
   journal.import={status:'parsed',file:name,parts:parts.map(({node,...part})=>part)};
-  if(selected?.length){ready(selected);return;}
+  if(selected?.length){ready(selected,restored);return;}
 
-  const combine=$('combine-parts');
   const confirm=$('confirm-parts');
   const radios=[];
   partList.replaceChildren();
@@ -56,39 +87,28 @@ function loadScore(source,name,previousSelection){
     const name=part.name||part.id;
     const instrument=part.instrument||copy('Инструмент не определён','Unknown instrument');
     const notes=new Intl.NumberFormat(document.documentElement.lang).format(part.notes);
-    label.append(input,document.createTextNode(` ${name} [${part.id}] · ${instrument} · ${notes} ${copy('нот','notes')}`));
+    const text=document.createElement('span');
+    text.textContent=`${name} [${part.id}]${instrument===name?'':' · '+instrument} · ${notes} ${copy('нот','notes')}`;
+    label.append(input,text);
     partList.append(label);
     radios.push({input,part});
   }
-  combine.checked=false;
-  combine.disabled=parts.filter(p=>p.notes).length<2;
   const picked=()=>radios.filter(({input})=>input.checked).map(({part})=>part);
-  function update(){
-    confirm.disabled=picked().length<(combine.checked?2:1);
-    $('combine-warning').hidden=!combine.checked;
-  }
+  const update=()=>{confirm.disabled=!picked().length;};
   partList.onchange=update;
-  combine.onchange=()=>{
-    const checked=radios.find(({input})=>input.checked);
-    for(const {input} of radios){
-      input.type=combine.checked?'checkbox':'radio';
-      if(!combine.checked)input.checked=input===checked?.input;
-    }
-    update();
-  };
   confirm.onclick=()=>{dialog.close();ready(picked());};
-  const cancel=()=>{dialog.close();reset();message('');$('file').parentElement.focus();};
+  const cancel=()=>{dialog.close();back();};
   $('cancel-parts').onclick=cancel;
   dialog.oncancel=event=>{event.preventDefault();cancel();};
   update();
   message('');
-  dialog.showModal();
+  Play12Dialog.open(dialog);
 }
 async function importFile(file) {
-  if(!file||busy)return;
+  if(!file||busy||!$('setup').hidden)return;
   busy=true;
   reset();
-  choose('engine');
+  mode='engine';
   message(t('Чтение файла…'));
   try{
     if(!/\.(xml|musicxml|mxl)$/i.test(file.name))throw Error(t('Выберите MusicXML или MXL'));
@@ -133,7 +153,7 @@ async function prepare(){
   journal.source=mode;
   const sourceHash=await E.hash(xml);
   score.editor.metricMap.sourceHash=sourceHash;
-  doc={schema:'play12-editor-document/1',id:crypto.randomUUID(),title:$('title').textContent,source:xml,partIds:selection,sourceHash,score,run,runs:[run],mode,manual:{},history:[],cursor:0,revision:1};
+  doc={schema:'play12-editor-document/1',id:crypto.randomUUID(),title:$('composition-title').value.trim(),source:xml,partIds:selection,sourceHash,score,run,runs:[run],mode,manual:{},history:[],cursor:0,revision:1};
   journal.engine=run;
   const notes=E.events(E.effective(doc)),assigned=notes.filter(e=>e.method.finger!=null).length;
   const count=assigned+t(' из ')+notes.length+t(' нот.');
@@ -147,7 +167,17 @@ async function prepare(){
   }
   return true;
 }
-$('save').onclick=async()=>{if(busy)return;busy=true;try{$('save').disabled=true;if(!doc&&!await prepare()){$('save').disabled=false;return;}message(t('Сохранение…'));doc.userId=Play12MainData.profile().userId;const existing=await Play12MainData.findImport(doc.sourceHash,doc.mode,selection,selection.length===journal.import.parts.length);if(existing&&!E.sameScoreTiming(existing.score,doc.score,true)){
+$('save').onclick=async()=>{if(busy)return;
+const titleInput=$('composition-title'),title=titleInput.value.trim();
+if(!title){
+  titleInput.value='';
+  titleInput.reportValidity();
+  return;
+}
+busy=true;
+$('back').disabled=$('edit-composition-title').disabled=true;
+titleInput.readOnly=true;
+try{$('save').disabled=true;if(!doc&&!await prepare()){$('save').disabled=false;return;}doc.title=title;message(t('Сохранение…'));doc.userId=Play12MainData.profile().userId;const existing=await Play12MainData.findImport(doc.sourceHash,doc.mode,selection,selection.length===journal.import.parts.length);if(existing&&!E.sameScoreTiming(existing.score,doc.score,true)){
   if(confirm(copy('Распознанное музыкальное время изменилось. Сохранить новую версию отдельной мелодией? Существующая версия и ручная аппликатура сохранятся.',
     'The imported musical timing has changed. Save the new version as a separate melody? The existing melody and manual fingering will be kept.'))){
     doc.parentId=existing.id;
@@ -164,21 +194,21 @@ $('save').onclick=async()=>{if(busy)return;busy=true;try{$('save').disabled=true
     await E.Store.put({...existing,score:doc.score,run:doc.run,runs:[...(existing.runs||[existing.run]),doc.run],revision:revision+1},revision);
   }
   doc=await E.Store.get(existing.id);
-}else await E.Store.put(doc);const saved=await E.Store.get(doc.id);if(!saved||saved.sourceHash!==doc.sourceHash)throw Error(t('Не удалось подтвердить запись в библиотеке'));journal.saving={status:'saved',id:doc.id};location.href=Play12Routes.path('main')+'?composition='+encodeURIComponent(doc.id);}catch(e){journal.saving={status:'error',message:e.message};failure(e);$('save').disabled=false;}finally{busy=false;}};
+}else await E.Store.put(doc);
+if(doc.title!==title && titleInput.value!==titleInput.defaultValue){
+  await E.Store.put({...doc,title,revision:doc.revision+1},doc.revision);
+}
+const saved=await E.Store.get(doc.id);if(!saved||saved.sourceHash!==doc.sourceHash)throw Error(t('Не удалось подтвердить запись в библиотеке'));journal.saving={status:'saved',id:doc.id};location.href=Play12Routes.path('main')+'?composition='+encodeURIComponent(doc.id);}catch(e){journal.saving={status:'error',message:e.message};failure(e);$('save').disabled=false;}finally{busy=false;$('back').disabled=$('edit-composition-title').disabled=false;titleInput.readOnly=false;}};
 const importLanguageState='play12.import.locale-draft';Play12Routes.languages(document.querySelector('.language-switch'),'import');
-for(const link of document.querySelectorAll('[data-play12-language]'))link.addEventListener('click',ev=>{if(busy){ev.preventDefault();message(Play12UI.isEn()?'Wait until processing finishes before changing language.':'Дождитесь окончания обработки перед сменой языка.');return;}if(xml){try{sessionStorage.setItem(importLanguageState,JSON.stringify({xml,selection,mode,file:journal.import.file}));}catch(e){ev.preventDefault();failure(Error(Play12UI.isEn()?'The selected file could not be retained. Save it before changing language.':'Не удалось сохранить выбранный файл для смены языка. Сначала сохраните произведение.'));}}});
-try{const saved=JSON.parse(sessionStorage.getItem(importLanguageState));sessionStorage.removeItem(importLanguageState);if(saved?.xml){loadScore(saved.xml,saved.file||'MusicXML',saved.selection);choose(saved.mode||'engine');}}catch(e){failure(e);}
+for(const link of document.querySelectorAll('[data-play12-language]'))link.addEventListener('click',ev=>{if(busy){ev.preventDefault();message(Play12UI.isEn()?'Wait until processing finishes before changing language.':'Дождитесь окончания обработки перед сменой языка.');return;}if(xml){try{sessionStorage.setItem(importLanguageState,JSON.stringify({xml,selection,mode,file:journal.import.file,title:$('composition-title').value}));}catch(e){ev.preventDefault();failure(Error(Play12UI.isEn()?'The selected file could not be retained. Save it before changing language.':'Не удалось сохранить выбранный файл для смены языка. Сначала сохраните произведение.'));}}});
+try{const saved=JSON.parse(sessionStorage.getItem(importLanguageState));sessionStorage.removeItem(importLanguageState);if(saved?.xml){mode=saved.mode||'engine';loadScore(saved.xml,saved.file||'MusicXML',saved);}}catch(e){failure(e);}
 const upload=$('import-file-button');
 function importFiles(files) {
   if(busy || document.querySelector('dialog[open]')) return;
   if(files.length===1) importFile(files[0]);
   else if(files.length>1) failure(Error(copy('Загрузите один файл за раз.','Upload one file at a time.')));
 }
-upload.addEventListener('keydown',event=>{
-  if(event.key!=='Enter'&&event.key!==' ')return;
-  event.preventDefault();
-  $('file').click();
-});
+upload.onclick=()=>$('file').click();
 function fileDrag(event) {return Array.from(event.dataTransfer?.types||[]).includes('Files');}
 for(const type of ['dragenter','dragover']) upload.addEventListener(type,event=>{
   if(!fileDrag(event))return;
@@ -220,7 +250,7 @@ function setupImportHelp() {
     return node;
   };
   const dialog=make('dialog'),heading=make('h2',title),sections=make('dl');
-  dialog.className='import-help-dialog';
+  dialog.className='play12-dialog import-help-dialog';
   heading.id='import-help-title';
   dialog.setAttribute('aria-labelledby',heading.id);
   for(const [question,answer] of [
@@ -233,13 +263,16 @@ function setupImportHelp() {
   confirm.type='button';
   confirm.className='button button-primary';
   confirm.onclick=()=>dialog.close();
-  dialog.append(heading,sections,confirm);
+  const actions=make('div');
+  actions.className='play12-dialog-actions';
+  actions.append(confirm);
+  dialog.append(heading,sections,actions);
   document.body.append(dialog);
   const key='play12.import.help-seen.v1';
-  const open=()=>{if(!document.querySelector('dialog[open]'))dialog.showModal();};
+  const open=()=>{if(!document.querySelector('dialog[open]'))Play12Dialog.open(dialog);};
   help.onclick=open;
   dialog.addEventListener('close',()=>{try{localStorage.setItem(key,'1');}catch(_){}});
   try{if(!localStorage.getItem(key))open();}catch(_){open();}
 }
 
-$('export').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(journal,null,2)],{type:'application/json'}));a.href=url;a.download='play12-import-log.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};$('file').disabled=false;setupImportHelp();message('');})().catch(e=>{const u=window.Play12UI;document.getElementById('status').textContent=(u?.t||((s)=>s))('Ошибка загрузки: ')+(u?.error||((s)=>s))(e.message);});
+$('export').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(journal,null,2)],{type:'application/json'}));a.href=url;a.download='play12-import-log.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};$('file').disabled=upload.disabled=false;setupImportHelp();message('');})().catch(e=>{const u=window.Play12UI;document.getElementById('status').textContent=(u?.t||((s)=>s))('Ошибка загрузки: ')+(u?.error||((s)=>s))(e.message);});

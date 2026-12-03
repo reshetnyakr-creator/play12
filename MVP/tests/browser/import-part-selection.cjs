@@ -19,7 +19,7 @@ const payload=xml=>({name:'parts.musicxml',mimeType:'application/xml',buffer:Buf
 async function run(){
   const browser=await chromium.launch({
     executablePath:process.env.PLAY12_TEST_CHROMIUM,
-    args:['--single-process','--no-zygote','--disable-gpu']
+    args:['--disable-gpu']
   });
   try{
     const page=await browser.newPage({viewport:{width:1440,height:900}});
@@ -29,6 +29,7 @@ async function run(){
     const upload=async(file,ru=false)=>{
       await page.goto(base+(ru?'/ru':'')+'/MVP/import/?dev=1');
       await page.waitForFunction(()=>document.getElementById('file')?.disabled===false);
+      if(await page.locator('.import-help-dialog').isVisible())await page.locator('.import-help-dialog button').click();
       await page.locator('#file').setInputFiles(file);
     };
     const openMain=()=>page.waitForFunction(()=>window.play12MainController||document.querySelector("#status")?.textContent.startsWith("Could not complete processing:")).then(async()=>{
@@ -41,6 +42,7 @@ async function run(){
     const save=page.locator('#save');
 
     await upload(payload(solo),true);
+    await page.locator('#engine-source').click();
     await save.waitFor();
     assert.equal(await dialog.isVisible(),false);
     await upload(payload(mixed()));
@@ -51,7 +53,7 @@ async function run(){
     await upload(payload(mixed('Unknown','')));
     await dialog.waitFor();
     assert.equal(await page.locator('#part-title').innerText(),'Select a part to import');
-    assert.equal(await page.locator('#combine-parts').locator('..').innerText(),'Combine selected parts');
+    assert.equal(await page.locator('#combine-parts').count(),0);
     assert.equal((await journal()).import.parts[0].staves,2);
     assert.equal((await journal()).import.parts[0].kind,'unknown');
     assert.match(await page.locator('#part-list label').first().innerText(),/Unknown instrument/);
@@ -80,7 +82,9 @@ async function run(){
     assert.equal(saved.score.editor.tempo,97);
     assert.deepEqual(saved.score.editor.tempoMap,[{at:0,q:'0/1',bpm:120},{at:1,q:'1/1',bpm:97}]);
 
+    console.log('Part selection, cancellation, source preservation and selected timing passed');
     await upload(payload(solo));
+    await page.locator('#engine-source').click();
     await save.click();
     await openMain();
     const nav=page.locator('#round-navigator');
@@ -136,15 +140,9 @@ async function run(){
       assert.deepEqual((await journal()).import.parts.map(p=>[p.id,p.notes,p.measures]),[['P1',1594,219],['P2',1594,219]]);
       assert.match(await page.locator('#part-list label').nth(0).innerText(),/Piano \[P1\]/);
       assert.match(await page.locator('#part-list label').nth(1).innerText(),/Piano \[P2\]/);
-      for(const ids of [['P1'],['P2'],['P1','P2']]){
+      for(const ids of [['P1'],['P2']]){
         if(ids[0]!=='P1'||ids.length>1)await upload(control);
         await dialog.waitFor();
-        if(ids.length===2){
-          await page.locator('#combine-parts').check();
-          await page.locator('#combine-warning').waitFor();
-          await selected.nth(0).check();
-          assert.equal(await confirm.isEnabled(),false);
-        }
         await selected.nth(ids.includes('P2')?1:0).check();
         await confirm.click();
         if(ids[0]==='P1'&&ids.length===1){
@@ -153,15 +151,6 @@ async function run(){
           assert.deepEqual(Object.keys((await journal()).hands.map),['P1:1','P1:2']);
         }
         await save.click();
-        if(ids.length===2){
-          await page.waitForFunction(()=>document.querySelector('#warnings').textContent.includes('Overlapping physical contacts'));
-          const {engine}=await journal();
-          assert.equal(engine.assigned,0);
-          assert.equal(engine.total,3188);
-          assert.equal(engine.search_status,'partial');
-          assert(Object.values(engine.unassignedReasons).includes('MODEL_CONFLICT_UNRESOLVED_KEY'));
-          await save.click();
-        }
         await page.waitForFunction(()=>window.play12MainController,null,{timeout:35000});
         const result=await page.evaluate(()=>{
           const d=play12MainController.document;
@@ -173,11 +162,11 @@ async function run(){
         assert.deepEqual(result.ids,ids);
         assert.equal(result.tempo,158);
         assert.equal(result.tempoMap.length,4);
-        assert.equal(result.assigned,ids.length===2?0:1594);
+        assert.equal(result.assigned,1594);
         assert.equal(result.total,ids.length*1594);
         console.log(JSON.stringify(result));
       }
-      assert.equal(await page.evaluate(async()=> (await Play12Editor.Store.list()).filter(d=>d.score.editor.tempo===158).length),3);
+      assert.equal(await page.evaluate(async()=> (await Play12Editor.Store.list()).filter(d=>d.score.editor.tempo===158).length),2);
     }
     for(const prefix of ['', '/ru']){
       await page.goto(base+prefix+'/MVP/tutorial/');

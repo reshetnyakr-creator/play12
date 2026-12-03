@@ -175,8 +175,8 @@ function checkTransposedFingering(){
   if(!fingeringPrompt){
     const ru=Play12Routes.locale()==='ru',label=(r,e)=>ru?r:e;
     const heading=element('h2',label('Проверка аппликатуры','Fingering check'),{id:'main-fingering-check-title'});
-    const dialog=element('dialog',null,{class:'main-auto-dialog','aria-labelledby':heading.id});
-    const options=element('div',null,{class:'main-range-options'});
+    const dialog=element('dialog',null,{class:'main-auto-dialog play12-dialog','aria-labelledby':heading.id});
+    const options=element('div',null,{class:'main-range-options play12-dialog-actions'});
     const choose=mode=>{
       const currentKey=transposeKey();
       localStorage.setItem(currentKey,mode);
@@ -198,7 +198,7 @@ function checkTransposedFingering(){
   }
   if(document.querySelector('dialog[open]'))return;
   controller.playback.pauseImmediate(controller.playback.clock.position);
-  fingeringPrompt.showModal();
+  Play12Dialog.open(fingeringPrompt);
 }
 window.addEventListener('play12:zero-confirmed',checkTransposedFingering);
 document.addEventListener('close',event=>{
@@ -220,12 +220,12 @@ function installRangeAdaptation(midi) {
   const ru = Play12Routes.locale() === 'ru';
   const word = (r, e) => ru ? r : e;
   const heading = element('h2',word('Диапазон клавиатуры','Keyboard range'),{id:'midi-range-title'});
-  const dialog = element('dialog',null,{class:'main-range-dialog','aria-labelledby':heading.id});
-  const options = element('div',null,{class:'main-range-options'});
+  const dialog = element('dialog',null,{class:'main-range-dialog play12-dialog','aria-labelledby':heading.id});
+  const options = element('div',null,{class:'main-range-options play12-dialog-actions'});
   const choiceButton = (text, mode) => {
     const control = button(text, () => choose(mode));
     control.dataset.mode = mode;
-    control.className = "mvp-button " + (mode === "octave" ? "mvp-button-primary" : "mvp-button-secondary");
+    control.className = "mvp-button " + (mode === "auto" ? "mvp-button-primary" : "mvp-button-secondary");
     return control;
   };
   const octave = choiceButton(word('Перенести произведение на октаву','Shift the piece by octaves'),'octave');
@@ -237,7 +237,7 @@ function installRangeAdaptation(midi) {
     element('p',word('Выберите способ исполнения.','Choose how to play the piece.')),
     options);
   const infoHeading = element('h2',word('Автоматическое воспроизведение','Automatic playback'),{id:'midi-auto-title'});
-  const info = element('dialog',null,{class:'main-auto-dialog','aria-labelledby':infoHeading.id});
+  const info = element('dialog',null,{class:'main-auto-dialog play12-dialog','aria-labelledby':infoHeading.id});
   const outline = element('span',word('синим контуром','blue outline'),{class:'main-auto-outline'});
   const firstLine = element('p',word('Ноты, недоступные на вашей клавиатуре, обозначены ','Notes that are outside your keyboard range are marked with a '));
   firstLine.append(outline,'.');
@@ -246,7 +246,10 @@ function installRangeAdaptation(midi) {
   info.append(infoHeading,firstLine,element('p',word(
     'Вам не нужно их играть — Play12 воспроизведёт их автоматически.',
     "You don't need to play them — Play12 will play them automatically."
-  )),understood);
+  )));
+  const infoActions = element('div',null,{class:'play12-dialog-actions'});
+  infoActions.append(understood);
+  info.append(infoActions);
   document.body.append(dialog,info);
 
   let context, shownKey, activeKey, requested = false;
@@ -256,7 +259,7 @@ function installRangeAdaptation(midi) {
     options.replaceChildren(...(analysis.octaves !== null ? [octave] : []), automatic,
       ...(analysis.available ? [exclude] : []), ...(controller.performanceChoice ? [original] : []));
     playback.pauseImmediate(playback.clock.position);
-    dialog.showModal();
+    Play12Dialog.open(dialog);
     shownKey = context.key;
     requested = false;
   }
@@ -280,7 +283,7 @@ function installRangeAdaptation(midi) {
     if (!savedMode && playback.practiceEnabled()) playback.setPracticeSettings({practiceModeEnabled:false});
     dialog.close();
     apply(savedMode);
-    if (savedMode === 'auto') info.showModal();
+    if (savedMode === 'auto') Play12Dialog.open(info);
   }
   function check() {
     const desktop = document.documentElement.dataset.deviceMode === 'desktop';

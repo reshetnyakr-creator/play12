@@ -15,14 +15,20 @@ async function transfer(page,kind,file,text){
     const data=new DataTransfer();
     if(file)data.items.add(new File([Uint8Array.from(atob(file.base64),c=>c.charCodeAt(0))],file.name,{type:file.type}));
     if(text)data.setData('text/plain',text);
-    if(kind==='drop')document.querySelector('#import-file-button').dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+    if(kind==='drop'){
+      const upload=document.querySelector('#import-file-button');
+      upload.dispatchEvent(new DragEvent('dragover',{dataTransfer:data,bubbles:true,cancelable:true}));
+      if(!upload.classList.contains('is-drop-target'))throw Error('Upload does not highlight during drag');
+      upload.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+      if(upload.classList.contains('is-drop-target'))throw Error('Upload highlights after drop');
+    }
     else document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
   },{kind,file,text});
 }
 
 (async()=>{
  fs.mkdirSync(output,{recursive:true});
- const b=await chromium.launch({
+ const b=await chromium.launch({executablePath:process.env.PLAY12_TEST_CHROMIUM,
    ...(process.env.PLAY12_TEST_PROXY?{proxy:{server:process.env.PLAY12_TEST_PROXY}}:{}),
    args:['--disable-gpu']
  });
@@ -72,21 +78,27 @@ async function transfer(page,kind,file,text){
     await p.waitForFunction(()=>/MXL|ZIP/.test(document.getElementById('status').textContent));
     assert.equal(await save.isVisible(),false);
     await transfer(p,'drop',payload(mxl,'saints.mxl'));
-    await p.locator('#part-dialog[open], #save:not([hidden])').first().waitFor();
+    await p.locator('#part-dialog[open], #setup:not([hidden]) #save').first().waitFor();
     if(await p.locator('#part-dialog').isVisible()){
      await p.locator('#part-list input[type=radio]:enabled').first().check();
      await p.locator('#confirm-parts').click();
     }
     await save.waitFor();
+    await p.locator('#back').click();
     await transfer(p,'paste',payload(xml,'fixture.xml'));
-    await p.waitForFunction(()=>document.getElementById('title').textContent==='Workspace fixture');
+    await p.locator('#engine-source').click();
+    await p.waitForFunction(()=>document.getElementById('composition-title').value==='Workspace fixture');
     const parts=xml.replace('</part-list>','<score-part id="P2"><part-name>Second piano</part-name></score-part></part-list>')
       .replace('</score-partwise>',xml.match(/<part id="P1">.*<\/part>/s)[0].replace('id="P1"','id="P2"')+'</score-partwise>');
+    await p.locator('#back').click();
     await transfer(p,'drop',payload(parts,'parts.musicxml'));
     await p.locator('#part-dialog[open]').waitFor();
     await p.locator('#part-list input[type=radio]:enabled').first().check();
-    await p.locator('#confirm-parts').click();await save.waitFor();
+    await p.locator('#confirm-parts').click();
+    await p.locator('#engine-source').click();await save.waitFor();
+    await p.locator('#back').click();
     await p.locator('#file').setInputFiles('MVP/tests/fixtures/piano-workspace.musicxml');
+    await p.locator('#engine-source').click();
     await save.click();await p.waitForFunction(()=>window.play12MainController?.document);
     assert.equal(await p.locator('.main-range-dialog[open]').count(),0);
     assert.deepEqual(errors,[]);
@@ -95,11 +107,21 @@ async function transfer(page,kind,file,text){
    }
    if(lang==='ru')await transfer(p,'drop',payload(arrangement.replace('<mf />','<pp />'),'arrangement.musicxml'));
    else await transfer(p,'paste',null,arrangement.replace('<mf />','<ff />'));
-   await save.waitFor();
    await p.locator('#file-source').click();await save.click();
    await p.waitForFunction(()=>window.play12MainController?.document);
    const choices=p.locator('dialog[aria-labelledby="midi-range-title"]');
    await choices.waitFor();
+   await centered(choices);
+   assert.equal(await p.evaluate(()=>document.activeElement.id),'midi-range-title');
+   const auto=choices.locator('[data-mode="auto"]'), exclude=choices.locator('[data-mode="exclude"]');
+   const rects=await Promise.all([auto.boundingBox(),exclude.boundingBox()]);
+   assert.equal(rects[0].x,rects[1].x);
+   assert.equal(rects[0].width,rects[1].width);
+   assert.equal(rects[0].height,rects[1].height);
+   assert.equal(await auto.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(206, 249, 50)');
+   await p.mouse.move(0,0);
+   await p.waitForFunction(()=>getComputedStyle(document.querySelector('.main-range-dialog [data-mode=exclude]')).backgroundColor==='rgba(0, 0, 0, 0)');
+   await choices.screenshot({path:join(output,id+'-keyboard-range.png')});
    const snapshot=()=>p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('#play12-score g[data-event-id]')].map(g=>{
      const box=g.querySelector('rect'),text=g.querySelector('text');
      const take=(node,attrs)=>attrs.map(a=>node.getAttribute(a));

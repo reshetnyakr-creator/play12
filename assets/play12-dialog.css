@@ -1,0 +1,45 @@
+.play12-dialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px;
+  overflow: auto;
+  border: 1px solid #dedcd9;
+  border-radius: 16px;
+  background: #f5f5f5;
+  color: #111;
+}
+.play12-dialog::backdrop { background: #1116; }
+.play12-dialog h2 { margin: 0 0 12px; }
+.play12-dialog h2:focus { outline: none; }
+.play12-dialog-actions {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 8px;
+}
+.play12-dialog-actions button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #cef932;
+  border-radius: 16px;
+  background: #f5f5f5;
+  color: #111;
+  font: inherit;
+  font-weight: 700;
+  white-space: normal;
+}
+.play12-dialog-actions .mvp-button-primary,
+.play12-dialog-actions .button-primary { background: #cef932; }
+@layer play12-buttons {
+  @media (hover: hover) and (pointer: fine) {
+    .play12-dialog[data-opening] .play12-dialog-actions button:hover:not(:disabled) {
+      background-color: var(--play12-button-rest) !important;
+      border-color: #cef932 !important;
+      color: #111 !important;
+      box-shadow: none !important;
+    }
+  }
+}
