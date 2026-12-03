@@ -648,6 +648,29 @@ html[data-device-mode="desktop"] .main-profile .main-profile-name-text { display
   outline: none !important;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .play12-main #practice-loop-board .round-stepper:has(> button:hover:not(:disabled,[aria-disabled="true"]))::before {
+    --round-stepper-segment: calc((100% - var(--range-number)) / 2);
+    background: linear-gradient(var(--round-stepper-hover-direction),
+      var(--play12-button-orange) var(--round-stepper-segment), transparent 0);
+  }
+
+  .play12-main #practice-loop-board .round-stepper:has(> button:first-of-type:hover) {
+    --round-stepper-hover-direction: to right;
+  }
+
+  .play12-main #practice-loop-board .round-stepper:has(> button:last-of-type:hover) {
+    --round-stepper-hover-direction: to left;
+  }
+
+  @layer play12-buttons {
+    .play12-main #practice-loop-board .round-stepper > button:hover:not(:disabled,[aria-disabled="true"]) {
+      position: relative;
+      background-color: transparent !important;
+    }
+  }
+}
+
 /* Preserve the existing outer board footprint in the stacked layout. */
 .play12-main .is-three-narrow #practice-loop-board {
   height: 156px;
