@@ -34,11 +34,6 @@
   }
 
   // BigInt ratios stay exact until a planned row is projected into SVG.
-  function gcd(a, b) {
-    while (b) [a, b] = [b, a % b];
-    return a < 0n ? -a : a;
-  }
-  const lcm = (a, b) => a / gcd(a, b) * b;
   function ratio(value) {
     const [whole, denominator] = String(value).split('/');
     if (denominator !== undefined) return [BigInt(whole), BigInt(denominator)];
@@ -51,23 +46,6 @@
   const numberRatio = ([a, b]) => Number(a) / Number(b);
 
   const isExactCoordinate = value => typeof value === 'string' && /^-?\d+(?:\/[1-9]\d*)?$/.test(value);
-  const MAX_GRAB_ROWS_PER_PULSE = 512n;
-  const writtenBoundaryCache = new WeakMap();
-  function writtenBoundaries(document) {
-    if (!writtenBoundaryCache.has(document)) {
-      const points = [];
-      for (const part of document.score.parts) for (const measure of part.measures) for (const event of measure.events) {
-        if (event.grace || !isExactCoordinate(event.editor_onset_q) || !isExactCoordinate(event.duration_quarters)) continue;
-        const start = ratio(event.editor_onset_q), duration = ratio(event.duration_quarters);
-        if (duration[0] <= 0n) continue;
-        points.push(start, addRatio(start, duration));
-      }
-      points.sort(compareRatio);
-      writtenBoundaryCache.set(document, points);
-    }
-    return writtenBoundaryCache.get(document);
-  }
-
   function grabMetricSource(document) {
     const map = document.editor?.metricMap;
     const measures = document.score.parts[0]?.measures ?? [];
@@ -133,54 +111,36 @@
     })[divisions]?.[index] ?? null;
   }
 
-  function planRhythmicRows(document, round, count, detail, word, countAnd) {
+  function planRhythmicRows(round, count, detail, word, countAnd) {
     const pulse = ratio(round.pulseUnit);
-    const compound = round.defaultSubdivisions === 3;
     const origin = addRatio(subtractRatio(ratio(round.start), ratio(round.metricPhase ?? 0)),
       [pulse[0] * BigInt(count.index), pulse[1]]);
     const start = ratio(count.start), end = addRatio(start, ratio(count.duration));
-    const points = writtenBoundaries(document);
-    let lo = 0, hi = points.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-      if (compareRatio(points[mid], start) < 0) lo = mid + 1;
-      else hi = mid;
-    }
-
-    const displayDivisions = BigInt((compound ? 3 : 1) * detail);
-    let divisions = displayDivisions;
-    const include = point => {
-      const [n, d] = subtractRatio(point, origin);
-      const numerator = n * pulse[1], denominator = d * pulse[0];
-      divisions = lcm(divisions, denominator / gcd(numerator, denominator));
-    };
-    for (let i = lo; i < points.length && compareRatio(points[i], end) < 0; i++) include(points[i]);
-    for (const step of count.subdivisions ?? []) {
-      // Positions carry rhythmic information. Neither localized label is read.
-      if (!isExactCoordinate(step.position)) continue;
-      const point = ratio(step.position);
-      if (compareRatio(point, start) >= 0 && compareRatio(point, end) < 0) include(point);
-    }
-
+    // Existing third markers select the rhythmic family. Their coordinates
+    // never become extra visible grid lines.
+    const ternary = round.defaultSubdivisions === 3 || (count.subdivisions ?? []).some(step => {
+      if (!isExactCoordinate(step.position)) return false;
+      const [n,d] = subtractRatio(ratio(step.position), origin);
+      return n*pulse[1]*3n === d*pulse[0] || n*pulse[1]*3n === d*pulse[0]*2n;
+    });
+    const divisions = detail === 1 ? 1 : ternary ? (detail === 2 ? 3 : 6) : (detail === 2 ? 2 : 4);
+    const span = divisions === 6 ? 2 : 1;
+    const point = index => addRatio(origin, [BigInt(index)*pulse[0], BigInt(divisions)*pulse[1]]);
     const rows = [];
-    const renderedDivisions = divisions;
-    if (divisions > MAX_GRAB_ROWS_PER_PULSE) return {rows, divisions,
-      dense: {start: numberRatio(start), end: numberRatio(end), origin: numberRatio(origin),
-        unit: numberRatio([pulse[0], pulse[1]*divisions]), accent: count.pulse ? count.accent.toLowerCase() : null, word: count.pulse ? word : null}};
-    const point = index => addRatio(origin, [BigInt(index)*pulse[0], renderedDivisions*pulse[1]]);
-    const size = Number(renderedDivisions);
-    for (let index = 0; index < size; index++) {
+    for (let index = 0; index < divisions; index++) {
       const left = point(index), right = point(index + 1);
       const a = compareRatio(left, start) >= 0 ? left : start;
       const b = compareRatio(right, end) <= 0 ? right : end;
       if (compareRatio(a, b) >= 0) continue;
-      const onBoundary = compareRatio(a, left) === 0;
       const primary = index === 0 && count.pulse;
+      const groupEnd = point(index + span);
       rows.push({start: numberRatio(a), end: numberRatio(b),
         accent: primary ? count.accent.toLowerCase() : null,
-        label: onBoundary && (index !== 0 || primary) ? rhythmicLabel(index, size, word, countAnd) : null});
+        label: index % span === 0 && compareRatio(a,left) === 0 && (index !== 0 || primary)
+          ? rhythmicLabel(index / span, divisions / span, word, countAnd) : null,
+        labelEnd: numberRatio(compareRatio(groupEnd,end)<0 ? groupEnd : end)});
     }
-    return {rows, divisions, renderedDivisions};
+    return rows;
   }
 
   function gridInQuarters(resolution) {
@@ -455,26 +415,6 @@
         }
         draw(start,end);
       };
-      const drawDense = dense => {
-        svg.dataset.grabDenseGrid = 'true';
-        drawWritten(dense.start,dense.end,(a,b)=>{
-          const start=performed(a),end=performed(b,false);
-          if(end<=lower||start>=upper)return;
-          const h=dense.unit/stepQ*height;
-          const shift=start-a;
-          const pattern=make('pattern',{id:`grab-dense-${svg.querySelectorAll('pattern').length}`,patternUnits:'userSpaceOnUse',
-            width,height:h,y:(steps-(dense.origin+shift)/stepQ)*height});
-          const line=global.document.createElementNS(svgNS,'path');
-          line.setAttribute('d',`M0 0H${width}`);
-          line.setAttribute('stroke','#dedcd9');
-          line.setAttribute('stroke-width',String(Math.min(h/4,1)));
-          pattern.appendChild(line);
-          const top=Math.min(upper,end),bottom=Math.max(lower,start);
-          make('rect',{x:0,y:(steps-top/stepQ)*height,width:totalWidth,height:(top-bottom)/stepQ*height,
-            fill:`url(#${pattern.getAttribute('id')})`,class:'play12-cell play12-grab-dense'});
-        });
-        if(dense.word)drawWritten(dense.start,Math.min(dense.end,dense.start+dense.unit),(a,b)=>drawStep(performed(a),performed(b,false),a===dense.start?dense.accent:null,a===dense.start?dense.word:null));
-      };
       if(cfg.grabMetricDetail){
         svg.dataset.grabMetricMode ||= 'unified';
         for(const hold of grabHolds){
@@ -502,16 +442,20 @@
           for (const count of round.counts) {
             let plan;
             try {
-              plan = planRhythmicRows(document, round, count, Math.round(1 / stepQ),
+              plan = planRhythmicRows(round, count, Math.round(1 / stepQ),
                 words[count.index] ?? String(count.index + 1), cfg.countAnd);
             } catch (cause) {
               throw new Error(`GRAB_PLANNER_ERROR: ${round.id ?? round.start}, pulse ${count.index}`, {cause});
             }
-            if (plan.divisions > 4n) svg.dataset.grabBaseLimit = 'unsupported-count-labels';
-            if (plan.dense) drawDense(plan.dense);
-            for (const row of plan.rows) {
+            for (const row of plan) {
               drawWritten(row.start,row.end,(a,b)=>drawStep(performed(a),performed(b,false),
-                a===row.start ? row.accent : null,a===row.start ? row.label : null));
+                a===row.start ? row.accent : null,null));
+              const center = performed((row.start+row.labelEnd)/2, false);
+              if(row.label&&center>=lower&&center<upper) countLabels.push({
+                text:row.label,x:handWidth+countWidth/2,y:(steps-center/stepQ)*height,
+                beat:!!row.accent,primary:row.accent==='primary',fit:true,
+                fontSize:row.accent ? 9 : 7
+              });
             }
           }
           continue;
@@ -601,7 +545,8 @@
       const countClass = item.primary ? "play12-count play12-count-primary" : item.beat ? "play12-count play12-count-beat" : "play12-count play12-count-and";
       const fit=item.fit&&item.text.length>=5?{textLength:Math.min(countWidth*.9,item.text.length*3.8),lengthAdjust:'spacingAndGlyphs'}:{};
       make("text", { x: item.x, y: item.y, "text-anchor": "middle", class: countClass,
-        ...(item.fit?{'dominant-baseline':'central'}:{}),...fit }, item.text);
+        ...(item.fit?{'dominant-baseline':'central'}:{}),
+        ...(item.fontSize?{style:`font-size:${item.fontSize}px`}:{}),...fit }, item.text);
     }
 
     const dynamic = cfg.editorTimeline ? (document.score.parts.flatMap(p => p.measures).flatMap(m => m.dynamic_marks || [])[0]?.value || "mf") : dynamicAtStart(document);
@@ -796,7 +741,7 @@
       if (preCount) svg.appendChild(preCount);
       svg.setAttribute("viewBox", next.getAttribute("viewBox"));
       svg.dataset.windowShiftY = next.dataset.windowShiftY;
-      for (const key of ['grabMetricMode', 'grabBaseLimit', 'grabDenseGrid', 'grabMetricReason']) {
+      for (const key of ['grabMetricMode', 'grabMetricReason']) {
         if (next.dataset[key]) svg.dataset[key] = next.dataset[key];
         else delete svg.dataset[key];
       }
