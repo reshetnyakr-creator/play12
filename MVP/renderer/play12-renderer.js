@@ -33,6 +33,107 @@
     return d ? n / d : n;
   }
 
+  // BigInt ratios stay exact until a planned row is projected into SVG.
+  function gcd(a, b) {
+    while (b) [a, b] = [b, a % b];
+    return a < 0n ? -a : a;
+  }
+  const lcm = (a, b) => a / gcd(a, b) * b;
+  function ratio(value) {
+    const [whole, denominator] = String(value).split('/');
+    if (denominator !== undefined) return [BigInt(whole), BigInt(denominator)];
+    const [integer, decimal = ''] = whole.split('.');
+    return [BigInt(integer + decimal), 10n ** BigInt(decimal.length)];
+  }
+  const addRatio = ([a, b], [c, d]) => [a*d + c*b, b*d];
+  const subtractRatio = ([a, b], [c, d]) => [a*d - c*b, b*d];
+  const compareRatio = ([a, b], [c, d]) => a*d < c*b ? -1 : a*d > c*b ? 1 : 0;
+  const numberRatio = ([a, b]) => Number(a) / Number(b);
+
+  const isExactCoordinate = value => typeof value === 'string' && /^-?\d+(?:\/[1-9]\d*)?$/.test(value);
+  const MAX_GRAB_ROWS_PER_PULSE = 512n;
+  const writtenBoundaryCache = new WeakMap();
+  function writtenBoundaries(document) {
+    if (!writtenBoundaryCache.has(document)) {
+      const points = [];
+      for (const part of document.score.parts) for (const measure of part.measures) for (const event of measure.events) {
+        if (event.grace || !isExactCoordinate(event.editor_onset_q) || !isExactCoordinate(event.duration_quarters)) continue;
+        const start = ratio(event.editor_onset_q), duration = ratio(event.duration_quarters);
+        if (duration[0] <= 0n) continue;
+        points.push(start, addRatio(start, duration));
+      }
+      points.sort(compareRatio);
+      writtenBoundaryCache.set(document, points);
+    }
+    return writtenBoundaryCache.get(document);
+  }
+
+  // A02/A03 remain open: deep grids keep the established anchor syllables
+  // where their positions coincide, without introducing new syllables.
+  function rhythmicLabel(index, divisions, compound, word, countAnd) {
+    if (index === 0) return word;
+    if (divisions === 3 || compound) {
+      if (index * 3 === divisions) return countAnd;
+      if (index * 3 === divisions * 2) return countAnd === 'И' ? 'А' : 'A';
+      return null;
+    }
+    // Mixed families have no approved subdivision labels.
+    if (divisions % 3 === 0 || (divisions & (divisions - 1)) !== 0) return null;
+    if (index * 2 === divisions) return countAnd;
+    if (countAnd === 'И' && index * 4 === divisions) return 'И';
+    if (countAnd === 'И' && index * 4 === divisions * 3) return 'А';
+    return null;
+  }
+
+  function planRhythmicRows(document, round, count, detail, word, countAnd) {
+    const pulse = ratio(round.pulseUnit);
+    const compound = round.defaultSubdivisions === 3;
+    const origin = addRatio(subtractRatio(ratio(round.start), ratio(round.metricPhase ?? 0)),
+      [pulse[0] * BigInt(count.index), pulse[1]]);
+    const start = ratio(count.start), end = addRatio(start, ratio(count.duration));
+    const points = writtenBoundaries(document);
+    let lo = 0, hi = points.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (compareRatio(points[mid], start) < 0) lo = mid + 1;
+      else hi = mid;
+    }
+
+    const displayDivisions = BigInt((compound ? 3 : 1) * detail);
+    let divisions = displayDivisions;
+    const include = point => {
+      const [n, d] = subtractRatio(point, origin);
+      const numerator = n * pulse[1], denominator = d * pulse[0];
+      divisions = lcm(divisions, denominator / gcd(numerator, denominator));
+    };
+    for (let i = lo; i < points.length && compareRatio(points[i], end) < 0; i++) include(points[i]);
+    for (const step of count.subdivisions ?? []) {
+      // Positions carry rhythmic information. Neither localized label is read.
+      if (!isExactCoordinate(step.position)) continue;
+      const point = ratio(step.position);
+      if (compareRatio(point, start) >= 0 && compareRatio(point, end) < 0) include(point);
+    }
+
+    // Keep pathological imported tuplets from allocating an unbounded SVG.
+    // The exact requested count remains available for diagnostics.
+    const rows = [];
+    const renderedDivisions = divisions > MAX_GRAB_ROWS_PER_PULSE ? displayDivisions : divisions;
+    const point = index => addRatio(origin, [BigInt(index)*pulse[0], renderedDivisions*pulse[1]]);
+    const size = Number(renderedDivisions);
+    for (let index = 0; index < size; index++) {
+      const left = point(index), right = point(index + 1);
+      const a = compareRatio(left, start) >= 0 ? left : start;
+      const b = compareRatio(right, end) <= 0 ? right : end;
+      if (compareRatio(a, b) >= 0) continue;
+      const onBoundary = compareRatio(a, left) === 0;
+      const primary = index === 0 && count.pulse;
+      rows.push({start: numberRatio(a), end: numberRatio(b),
+        accent: primary ? count.accent.toLowerCase() : null,
+        label: onBoundary && (index !== 0 || primary) ? rhythmicLabel(index, size, compound, word, countAnd) : null});
+    }
+    return {rows, divisions, renderedDivisions};
+  }
+
   function gridInQuarters(resolution) {
     const [n, d] = resolution.split("/").map(Number);
     return (n / d) * 4;
@@ -291,46 +392,15 @@
         if(!round.counts.length){drawStep(performed(start),performed(end),null,null);continue;}
         const pulse=fraction(round.pulseUnit);
         if(cfg.grabMetricDetail){
-          const ternary=round.defaultSubdivisions===3;
-          const divisions=(ternary?3:1)*Math.round(1/stepQ);
-          const unit=pulse/divisions;
-          const origin=start-fraction(round.metricPhase??0);
-          const epsilon=1e-9;
-          for(const count of round.counts){
-            const at=fraction(count.start),until=at+fraction(count.duration);
-            const beatStart=origin+count.index*pulse;
-            const boundaries=[at,until];
-            const labels=[];
-            if(count.pulse)labels.push({position:at,text:words[count.index]??String(count.index+1)});
-            for(let index=1;index<divisions;index++){
-              const position=beatStart+index*unit;
-              if(position<at-epsilon||position>=until-epsilon)continue;
-              boundaries.push(position);
-              if(ternary&&index===divisions*2/3)labels.push({position,text:cfg.countAnd==='И'?'А':'A'});
-              else if(index===divisions/(ternary?3:2))labels.push({position,text:cfg.countAnd});
-              else if(!ternary&&cfg.countAnd==='И'&&divisions>=4){
-                if(index===divisions/4)labels.push({position,text:'И'});
-                if(index===3*divisions/4)labels.push({position,text:'А'});
-              }
+          for (const count of round.counts) {
+            const plan = planRhythmicRows(document, round, count, Math.round(1 / stepQ),
+              words[count.index] ?? String(count.index + 1), cfg.countAnd);
+            if (plan.divisions !== plan.renderedDivisions) {
+              svg.dataset.grabGridOverflow = 'true';
+              svg.dataset.grabGridRequestedRows = String(plan.divisions);
             }
-            if(stepQ<1){
-              // Preserve explicit rhythmic syllables from the canonical metric map.
-              // Unlabelled note boundaries do not split the background.
-              for(const step of count.subdivisions??[]){
-                const text=cfg.countAnd==='И'?step.labelRU:step.labelEN;
-                const position=fraction(step.position);
-                if(!text||position<at-epsilon||position>=until-epsilon)continue;
-                boundaries.push(position);
-                labels.push({position,text});
-              }
-            }
-            boundaries.sort((a,b)=>a-b);
-            const cuts=boundaries.filter((position,index)=>index===0||position-boundaries[index-1]>epsilon);
-            for(let index=0;index<cuts.length-1;index++){
-              const cellStart=cuts[index],cellEnd=cuts[index+1];
-              const isCount=count.pulse&&Math.abs(cellStart-at)<epsilon;
-              const label=labels.find(({position})=>Math.abs(position-cellStart)<epsilon)?.text;
-              drawStep(performed(cellStart),performed(cellEnd),isCount?count.accent.toLowerCase():null,label);
+            for (const row of plan.rows) {
+              drawStep(performed(row.start), performed(row.end), row.accent, row.label);
             }
           }
           continue;
@@ -614,6 +684,10 @@
       if (preCount) svg.appendChild(preCount);
       svg.setAttribute("viewBox", next.getAttribute("viewBox"));
       svg.dataset.windowShiftY = next.dataset.windowShiftY;
+      for (const key of ['grabGridOverflow', 'grabGridRequestedRows']) {
+        if (next.dataset[key]) svg.dataset[key] = next.dataset[key];
+        else delete svg.dataset[key];
+      }
       return true;
     };
     return svg;

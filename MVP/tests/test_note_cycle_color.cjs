@@ -200,7 +200,7 @@ test('Main Grab refines simple and compound meter without changing note time',()
     const measure=doc.score.parts[0].measures[0],length=beats*4/beatType;
     measure.attributes.time={beats,beat_type:beatType};
     measure.editor_duration_q=String(length);
-    measure.events=[{...structuredClone(notes[0]),id:'grab-note',editor_onset_q:'0',duration_quarters:'1/8'}];
+    measure.events=[{...structuredClone(notes[0]),id:'grab-note',editor_onset_q:'0',duration_quarters:String(pulse)}];
     const counts=Array.from({length:length/pulse},(_,index)=>({index,start:index*pulse,duration:pulse,
       pulse:true,accent:index?'WEAK':'PRIMARY',subdivisions:[]}));
     doc.editor={rounds:[{start:0,end:length,measureStart:0,beats,beatType}],
@@ -228,13 +228,18 @@ test('Main Grab refines simple and compound meter without changing note time',()
       }),expected);
       const note=svg.children.find(child=>child.attrs['data-event-id']==='grab-note');
       assert.equal(note.attrs['data-global-start-quarters'],'0');
-      assert.equal(note.attrs['data-duration-quarters'],'0.125');
+      assert.equal(note.attrs['data-duration-quarters'],String(pulse));
     }
     const binary=divisions===1;
-    if(binary)counts[0].subdivisions=[{position:pulse/3,labelRU:'И'},{position:pulse*2/3,labelRU:'А'}];
+    if(!binary)continue;
+    const denominator=String(3/pulse);
+    counts[0].subdivisions=[{position:'1/'+denominator,labelRU:'ignored'},{position:'2/'+denominator,labelRU:'ignored'}];
     const svg=window.Play12Renderer.render(doc,new Element('div'),{
       zeroNote:'C',measureCount:1,editorTimeline:true,grabMetricDetail:true,gridResolution:'1/8'
     });
-    assert(svg.children.some(child=>child.tag==='text'&&child.textContent==='А'));
+    const rows=svg.children.filter(child=>child.attrs.class==='play12-count-space');
+    assert.equal(rows.length, counts.length * 2 + 4);
+    assert(rows.slice(0,6).every(row=>Math.abs(Number(row.attrs.height)-pulse/6*64)<1e-8));
+    assert(!svg.children.some(child=>child.tag==='text'&&child.textContent==='ignored'));
   }
 });

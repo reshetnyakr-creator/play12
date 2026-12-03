@@ -516,6 +516,32 @@
     }
     updateScoreWindow(position, height, anchor = position) {
       if (!this.svg.ensureScoreWindow?.(position + this.timelineOffset, height / this.cellHeight * this.stepQuarters, anchor + this.timelineOffset)) return;
+      this.bindMountedEvents();
+    }
+    replaceGridSvg(svg) {
+      this.preCountView?.clear();
+      this.preCountView = null;
+      this.svg = svg;
+      this.stepQuarters = Number(svg.dataset.stepQuarters);
+      this.cellHeight = Number(svg.dataset.cellHeight);
+      this.originY = Number(svg.dataset.timelineOriginY);
+      this.stage.dataset.gridResolution = this.gridResolutionInput.value;
+      this.stage.dataset.stepQuarters = String(this.stepQuarters);
+      this.previousPaintPosition = null;
+      this.bindMountedEvents();
+      this.layoutCoreGeometry();
+
+      const position = this.displayPosition ?? this.clock.position;
+      this.paint(position);
+      if (this.countIn) {
+        const {selected, plan, signature} = this.countIn;
+        this.preCountView = global.Play12PreCountView?.create({
+          svg, selected, plan, signature, stepQuarters: this.stepQuarters,
+          cellHeight: this.cellHeight, originY: this.originY, timelineOffset: this.timelineOffset
+        });
+      }
+    }
+    bindMountedEvents() {
       for (const event of this.mountedEvents) event.group = null;
       this.mountedEvents = [];
       for (const group of this.svg.querySelectorAll("g[data-event-id]")) {
