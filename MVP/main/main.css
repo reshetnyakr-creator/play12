@@ -510,57 +510,158 @@ html[data-device-mode="desktop"] .main-profile .main-profile-pencil {
 }
 html[data-device-mode="desktop"] .main-profile .main-profile-name-text { display: none; }
 
-html[data-device-mode="desktop"] .is-proportional #practice-loop-board {
-  --practice-button-height: 28px;
-  --practice-button-font: var(--mvp-control-font-size, 11px);
-  gap: 3px;
+/* All Practice Board coordinates are relative to the inner frame. */
+.play12-main #practice-loop-board {
+  --practice-inset: 6px;
+  --practice-gap: 2px;
+  --practice-control-height: 28px;
+  --practice-font: var(--mvp-control-font-size, 11px);
+  position: relative;
+  container-type: inline-size;
+  padding: var(--practice-inset);
+  gap: 0;
 }
-html[lang="ru"][data-device-mode="desktop"] .is-proportional #practice-loop-board {
-  --practice-button-font: 10px;
-}
-@media (max-width: 1100px) {
-  html[lang="ru"][data-device-mode="desktop"] .is-proportional #practice-loop-board {
-    --practice-button-font: 8px;
-  }
-}
-html[data-device-mode="desktop"] .is-proportional #practice-loop-board button {
-  height: var(--practice-button-height);
-  font-size: var(--practice-button-font) !important;
-}
-html[data-device-mode="desktop"] .is-proportional #practice-loop-board > .mvp-loop-controls {
-  min-height: 0;
-  flex: 1;
-  gap: 4px;
-}
-html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-timeline {
-  flex: 1;
-  margin-block: 0;
-}
-html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-controls {
-  flex: none;
-  gap: 4px;
-}
-html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-controls > button {
-  border-radius: 16px;
-  padding-inline: 5px;
-}
-html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-range-controls,
-html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-stepper {
-  gap: 3px;
-}
-html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-stepper button {
+
+.play12-main #practice-loop-board > #practice-board:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--practice-gap);
   box-sizing: border-box;
-  width: var(--practice-button-height);
-  flex: 0 0 var(--practice-button-height);
-  border-radius: 50%;
+  width: 100%;
+  height: var(--practice-control-height);
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.play12-main #practice-loop-board button,
+.play12-main #practice-loop-board .round-controls {
+  font-size: var(--practice-font) !important;
+}
+
+.play12-main #practice-loop-board button {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  height: var(--practice-control-height);
+  padding: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.play12-main #practice-loop-board > .mvp-loop-controls:not([hidden]) {
+  /* The top and bottom rows are fixed to the common inset. The independent
+     timeline stays at the true centre even when the board height changes. */
+  display: contents;
+}
+
+.play12-main #practice-loop-board .round-timeline {
+  position: absolute;
+  inset-inline: var(--practice-inset);
+  top: 50%;
+  transform: translateY(-50%);
+  height: min(var(--round-mini-height, 32px), calc(100% - 2 * (var(--practice-inset) + var(--practice-control-height) + var(--practice-gap))));
+  min-height: 0;
+  margin: 0;
+}
+
+.play12-main #practice-loop-board .round-playhead {
+  transform: translateX(-50%);
+}
+
+.play12-main #practice-loop-board .round-strip {
+  inset-block: var(--practice-gap);
+}
+
+.play12-main #practice-loop-board .round-controls {
+  position: absolute;
+  inset-inline: var(--practice-inset);
+  bottom: var(--practice-inset);
+  display: grid;
+  grid-template-columns: minmax(0, 13fr) minmax(0, 46fr) minmax(0, 29fr) minmax(0, 15fr);
+  gap: var(--practice-gap);
+  align-items: center;
+  min-height: 0;
+  margin: 0;
+}
+
+.play12-main #practice-loop-board .round-range-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--practice-gap);
+}
+
+.play12-main #practice-loop-board .round-stepper {
+  --range-label: 2.8em;
+  --range-number: 2.5em;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--range-label) minmax(0, 1fr) var(--range-number) minmax(0, 1fr);
+  gap: 0;
+  height: var(--practice-control-height);
+  align-items: stretch;
+}
+
+.play12-main #practice-loop-board .round-stepper::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 var(--range-label);
+  border: 1px solid var(--play12-button-lime, #cef932);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.play12-main #practice-loop-board .round-stepper > span,
+.play12-main #practice-loop-board .round-stepper > output {
   display: grid;
   place-items: center;
-  padding: 0;
+  min-width: 0;
+  text-align: center;
+  font-size: inherit !important;
   line-height: 1;
 }
 
-html[data-device-mode="desktop"] .is-proportional #practice-loop-board .round-stepper button:disabled {
-  border-color: var(--play12-button-lime, #cef932);
+.play12-main #practice-loop-board .round-stepper > span {
+  margin-inline-end: var(--practice-gap);
+}
+
+.play12-main #practice-loop-board .round-stepper output {
+  border-inline: 1px solid var(--play12-button-lime, #cef932);
+}
+
+.play12-main #practice-loop-board .round-stepper button {
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+}
+
+@layer play12-buttons {
+  .play12-main #practice-loop-board .round-stepper button {
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+.play12-main #practice-loop-board .round-stepper button:not(:focus-visible) {
+  outline: none !important;
+}
+
+/* Preserve the existing outer board footprint in the stacked layout. */
+.play12-main .is-three-narrow #practice-loop-board {
+  height: 156px;
+}
+
+html[data-device-mode="tablet-portrait"] .play12-main .is-three-narrow #practice-loop-board {
+  height: 137px;
+  max-width: 425.5px;
+}
+
+@container (max-width: 440px) {
+  .play12-main #practice-loop-board :is(button, .round-controls) {
+    --practice-font: clamp(8px, 2.7cqw, 10px);
+  }
 }
 
 .round-navigator-dialog-desktop {
