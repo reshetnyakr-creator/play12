@@ -212,20 +212,22 @@ test('Main Grab refines simple and compound meter without changing note time',()
       const cells=svg.children.filter(child=>child.attrs.class==='play12-count-space');
       const labels=svg.children.filter(child=>child.attrs.class?.startsWith('play12-count '));
       const slots=(divisions===3?[1,3,6]:[1,2,4])[level];
-      const span=slots===6?2:1;
-      assert.equal(cells.length,counts.length*slots);
+      const span=slots===6?2:1, row=Number(svg.dataset.fingerColumnWidth)*8.67/8;
+      const fingerCells=svg.children.filter(child=>child.attrs.class==='play12-cell');
+      assert.equal(fingerCells.length,10*counts.length*slots);
+      assert(fingerCells.every(cell=>Math.abs(Number(cell.attrs.height)-row)<1e-8));
+      assert.equal(cells.length,counts.length*slots/span);
+      assert(cells.every(cell=>Math.abs(Number(cell.attrs.height)-row*span)<1e-8));
+      assert(cells.every(cell=>Number(cell.attrs.width)===Number(svg.dataset.fingerColumnWidth)*26/8));
       const words=countAnd==='И'?['РАЗ','ДВА','ТРИ','ЧЕ']:['ONE','TWO','THREE','FOUR'];
-      const expected=counts.flatMap(({index})=>Array.from({length:slots},(_,slot)=>{
-        if(slot===0)return words[index];
-        if(slots===3||slots===6)return slot===span?countAnd:slot===2*span?(countAnd==='И'?'А':'A'):null;
-        if(slots===2)return countAnd;
-        if(slots===4)return (countAnd==='И'?['','И','И','А']:['','E','AND','A'])[slot];
-        return null;
-      }));
-      assert.deepEqual(labels.map(node=>node.textContent),expected.filter(Boolean));
+      const expected=counts.flatMap(({index})=>[words[index],...({
+        2:[countAnd],3:[countAnd,countAnd==='И'?'А':'A'],
+        4:countAnd==='И'?['И','И','А']:['E','AND','A']
+      })[slots/span]??[]]);
+      assert.deepEqual(labels.map(node=>node.textContent),expected);
       assert.deepEqual(cells.map(cell=>{
         const center=Number(cell.attrs.y)+Number(cell.attrs.height)/2;
-        return labels.find(node=>Math.abs(Number(node.attrs.y)-center+Number(cell.attrs.height)*(span-1)/2)<1e-8)?.textContent??null;
+        return labels.find(node=>Math.abs(Number(node.attrs.y)-center)<1e-8)?.textContent;
       }),expected);
       if(level===1){
         assert.equal(labels[0].attrs.style,'font-size:9px');
@@ -249,7 +251,7 @@ test('Main Grab refines simple and compound meter without changing note time',()
     });
     const rows=svg.children.filter(child=>child.attrs.class==='play12-count-space');
     assert.equal(rows.length, counts.length * 2 + 1);
-    assert(rows.slice(0,3).every(row=>Math.abs(Number(row.attrs.height)-pulse/3*Number(svg.dataset.cellHeight)*2)<1e-8));
+    assert(rows.slice(0,3).every(row=>Math.abs(Number(row.attrs.height)-Number(svg.dataset.cellHeight))<1e-8));
     assert(!svg.children.some(child=>child.tag==='text'&&child.textContent==='ignored'));
   }
 });

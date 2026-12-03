@@ -1,0 +1,186 @@
+[
+  {
+    "name": "no-surprises",
+    "runs": [
+      {
+        "zoom": 1,
+        "left": 1,
+        "right": 1,
+        "countCells": 1,
+        "width": 20,
+        "height": 21.675,
+        "labels": [
+          "РАЗ"
+        ]
+      },
+      {
+        "zoom": 2,
+        "left": 2,
+        "right": 2,
+        "countCells": 2,
+        "width": 20,
+        "height": 43.35,
+        "labels": [
+          "РАЗ",
+          "И"
+        ]
+      },
+      {
+        "zoom": 4,
+        "left": 4,
+        "right": 4,
+        "countCells": 4,
+        "width": 20,
+        "height": 86.7,
+        "labels": [
+          "РАЗ",
+          "И",
+          "И",
+          "А"
+        ]
+      }
+    ],
+    "playbackContinued": true
+  },
+  {
+    "name": "interstellar",
+    "runs": [
+      {
+        "zoom": 1,
+        "left": 1,
+        "right": 1,
+        "countCells": 1,
+        "width": 20,
+        "height": 21.675,
+        "labels": [
+          "РАЗ"
+        ]
+      },
+      {
+        "zoom": 2,
+        "left": 3,
+        "right": 3,
+        "countCells": 3,
+        "width": 20,
+        "height": 65.025,
+        "labels": [
+          "РАЗ",
+          "И",
+          "А"
+        ]
+      },
+      {
+        "zoom": 4,
+        "left": 6,
+        "right": 6,
+        "countCells": 3,
+        "width": 20,
+        "height": 130.05,
+        "labels": [
+          "РАЗ",
+          "И",
+          "А"
+        ]
+      }
+    ],
+    "playbackContinued": true
+  },
+  {
+    "name": "left-binary",
+    "runs": [
+      {
+        "zoom": 1,
+        "left": 1,
+        "right": 1,
+        "countCells": 1,
+        "width": 20,
+        "height": 21.675,
+        "labels": [
+          "РАЗ"
+        ]
+      },
+      {
+        "zoom": 2,
+        "left": 2,
+        "right": 3,
+        "countCells": 5,
+        "width": 20,
+        "height": 65.025,
+        "labels": [
+          "РАЗ",
+          "И",
+          "РАЗ",
+          "И",
+          "А"
+        ]
+      },
+      {
+        "zoom": 4,
+        "left": 4,
+        "right": 6,
+        "countCells": 7,
+        "width": 20,
+        "height": 130.05,
+        "labels": [
+          "РАЗ",
+          "И",
+          "И",
+          "А",
+          "РАЗ",
+          "И",
+          "А"
+        ]
+      }
+    ],
+    "playbackContinued": true
+  },
+  {
+    "name": "left-ternary",
+    "runs": [
+      {
+        "zoom": 1,
+        "left": 1,
+        "right": 1,
+        "countCells": 1,
+        "width": 20,
+        "height": 21.675,
+        "labels": [
+          "РАЗ"
+        ]
+      },
+      {
+        "zoom": 2,
+        "left": 3,
+        "right": 2,
+        "countCells": 5,
+        "width": 20,
+        "height": 65.025,
+        "labels": [
+          "РАЗ",
+          "И",
+          "А",
+          "РАЗ",
+          "И"
+        ]
+      },
+      {
+        "zoom": 4,
+        "left": 6,
+        "right": 4,
+        "countCells": 7,
+        "width": 20,
+        "height": 130.05,
+        "labels": [
+          "РАЗ",
+          "И",
+          "А",
+          "РАЗ",
+          "И",
+          "И",
+          "А"
+        ]
+      }
+    ],
+    "playbackContinued": true
+  }
+]

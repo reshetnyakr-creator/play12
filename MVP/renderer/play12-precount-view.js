@@ -4,9 +4,15 @@
   function create({svg,selected,plan,signature,stepQuarters,cellHeight,originY,timelineOffset}){
     const ns='http://www.w3.org/2000/svg',layer=document.createElementNS(ns,'g');layer.setAttribute('class','play12-precount-layer');
     const box=svg.viewBox.baseVal,previousOverflow=svg.style.overflow;svg.style.overflow='visible';
-    const scale=cellHeight/stepQuarters,gridOrigin=Number(svg.dataset?.gridOriginY ?? (originY+box.y));
-    const templateBottom=gridOrigin-((signature.measureStart ?? selected)+timelineOffset)*scale;
-    const templateTop=templateBottom-signature.measureQuarters*scale;
+    const measureStart=(signature.measureStart??selected)+timelineOffset;
+    const measured=signature.measureQuarters;
+    const projectScore=svg.projectTime??(q=>q*cellHeight/stepQuarters);
+    const scale=measured>0?(projectScore(measureStart+measured)-projectScore(measureStart))/measured:cellHeight/stepQuarters;
+    const selectedQ=selected+timelineOffset, selectedPixel=projectScore(selectedQ);
+    const project=q=>selectedPixel+(q-selectedQ)*scale;
+    const gridOrigin=Number(svg.dataset?.gridOriginY ?? (originY+box.y));
+    const templateBottom=gridOrigin-projectScore(measureStart);
+    const templateTop=gridOrigin-projectScore(measureStart+measured);
     const template=[...svg.querySelectorAll('.play12-cell,.play12-count-space,.play12-count,rect[fill="none"][stroke="#6B7280"]')].filter(node=>{
       const y=Number(node.getAttribute('y'));return y>=templateTop-1e-7 && y<templateBottom-1e-7;
     });
@@ -20,7 +26,7 @@
       ['ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN','ELEVEN','TWELVE'];
     for(let elapsed=0;elapsed<plan.quarters-1e-7;elapsed+=cycle){
       const duration=Math.min(cycle,plan.quarters-elapsed),start=selected-plan.quarters+elapsed;
-      const bottom=gridOrigin-(start+timelineOffset)*scale,top=bottom-duration*scale;
+      const bottom=gridOrigin-project(start+timelineOffset),top=bottom-duration*scale;
       const round=make(layer,'svg',{x:box.x,y:top,width:box.width,height:duration*scale,viewBox:`${box.x} ${top} ${box.width} ${duration*scale}`,overflow:'hidden',class:'play12-precount-round'});
       make(round,'rect',{x:box.x,y:top,width:box.width,height:duration*scale,fill:'#FFFFFF'});
       if(virtual&&match&&signature.pulseQ){
@@ -49,7 +55,7 @@
       make(round,'line',{x1:iconX+3,y1:iconY-3,x2:iconX-3,y2:iconY+3,stroke:'#777','stroke-width':1.4,'stroke-linecap':'round'});
     }
     svg.appendChild(layer);
-    return {clear(){layer.remove();svg.style.overflow=previousOverflow;}};
+    return {project,clear(){layer.remove();svg.style.overflow=previousOverflow;}};
   }
   global.Play12PreCountView={create};
 })(window);

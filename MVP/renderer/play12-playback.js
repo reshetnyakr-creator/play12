@@ -515,7 +515,11 @@
       this.layoutCoreGeometry();
     }
     updateScoreWindow(position, height, anchor = position) {
-      if (!this.svg.ensureScoreWindow?.(position + this.timelineOffset, height / this.cellHeight * this.stepQuarters, anchor + this.timelineOffset)) return;
+      const q=position+this.timelineOffset;
+      const span=this.svg.projectTime
+        ? this.svg.unprojectTime(this.svg.projectTime(q)+height)-q
+        : height / this.cellHeight * this.stepQuarters;
+      if (!this.svg.ensureScoreWindow?.(q, span, anchor + this.timelineOffset)) return;
       this.bindMountedEvents();
     }
     replaceGridSvg(svg) {
@@ -539,6 +543,7 @@
           svg, selected, plan, signature, stepQuarters: this.stepQuarters,
           cellHeight: this.cellHeight, originY: this.originY, timelineOffset: this.timelineOffset
         });
+        this.paint(position);
       }
     }
     bindMountedEvents() {
@@ -623,7 +628,7 @@
         this.playline.style.right = "auto";
       }
       this.playline.style.width = `${compactPlayer ? noteFieldWidth + shellPadding * 2 : noteFieldWidth + lineOverhang * 2}px`;
-      this.playline.style.height = `${this.cellHeight}px`;
+      this.playline.style.height = `${Number(this.svg.dataset.playlineHeight)||this.cellHeight}px`;
       this.pulse.style.left = `${compactPlayer ? 0 : scoreLeft - lineOverhang}px`;
       this.pulse.style.right = "auto";
       this.pulse.style.width = `${compactPlayer ? noteFieldWidth + shellPadding * 2 : noteFieldWidth + lineOverhang * 2}px`;
@@ -1605,7 +1610,11 @@
       this.updateScoreWindow(position, playlineY, this.countIn?.selected ?? position);
       // SVG coordinates retain the score's global pickup padding; playback time
       // is normalized so the first sounding event is q=0.
-      const scoreY = playlineY - this.originY + (position + this.timelineOffset) / this.stepQuarters * this.cellHeight;
+      const q=position+this.timelineOffset;
+      const distance=this.countIn && this.preCountView?.project
+        ? this.preCountView.project(q)
+        : this.svg.projectTime?.(q) ?? q / this.stepQuarters * this.cellHeight;
+      const scoreY = playlineY - this.originY + distance;
       this.svg.style.transform = `translateY(${scoreY + Number(this.svg.dataset.windowShiftY || 0)}px)`;
       this.stage.dataset.musicalPosition = String(this.clock.position);
       this.stage.dataset.displayPosition = String(position);

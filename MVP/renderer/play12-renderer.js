@@ -111,36 +111,107 @@
     })[divisions]?.[index] ?? null;
   }
 
-  function planRhythmicRows(round, count, detail, word, countAnd) {
-    const pulse = ratio(round.pulseUnit);
-    const origin = addRatio(subtractRatio(ratio(round.start), ratio(round.metricPhase ?? 0)),
+  function pulseOrigin(round, count, pulse) {
+    return addRatio(subtractRatio(ratio(round.start), ratio(round.metricPhase ?? 0)),
       [pulse[0] * BigInt(count.index), pulse[1]]);
-    const start = ratio(count.start), end = addRatio(start, ratio(count.duration));
-    // Existing third markers select the rhythmic family. Their coordinates
-    // never become extra visible grid lines.
-    const ternary = round.defaultSubdivisions === 3 || (count.subdivisions ?? []).some(step => {
-      if (!isExactCoordinate(step.position)) return false;
-      const [n,d] = subtractRatio(ratio(step.position), origin);
-      return n*pulse[1]*3n === d*pulse[0] || n*pulse[1]*3n === d*pulse[0]*2n;
-    });
-    const divisions = detail === 1 ? 1 : ternary ? (detail === 2 ? 3 : 6) : (detail === 2 ? 2 : 4);
-    const span = divisions === 6 ? 2 : 1;
-    const point = index => addRatio(origin, [BigInt(index)*pulse[0], BigInt(divisions)*pulse[1]]);
-    const rows = [];
-    for (let index = 0; index < divisions; index++) {
-      const left = point(index), right = point(index + 1);
-      const a = compareRatio(left, start) >= 0 ? left : start;
-      const b = compareRatio(right, end) <= 0 ? right : end;
-      if (compareRatio(a, b) >= 0) continue;
-      const primary = index === 0 && count.pulse;
-      const groupEnd = point(index + span);
-      rows.push({start: numberRatio(a), end: numberRatio(b),
-        accent: primary ? count.accent.toLowerCase() : null,
-        label: index % span === 0 && compareRatio(a,left) === 0 && (index !== 0 || primary)
-          ? rhythmicLabel(index / span, divisions / span, word, countAnd) : null,
-        labelEnd: numberRatio(compareRatio(groupEnd,end)<0 ? groupEnd : end)});
+  }
+
+  function makeGrabLayout(document, cfg, measureCount, rowHeight, detail) {
+    if (!cfg.grabMetricDetail || !cfg.editorTimeline) return null;
+    const source = document.editor?.metricMap && document.editor.metricMap.version == null
+      ? {mode:'unified', rounds:document.editor.metricMap.rounds} : grabMetricSource(document);
+    if (!source.rounds) return source;
+    const handPoints = {L:[], R:[]};
+    for (const part of document.score.parts) for (const measure of part.measures) for (const event of measure.events) {
+      if (!handPoints[event.hand] || event.grace || !isExactCoordinate(event.editor_onset_q) ||
+          !isExactCoordinate(event.duration_quarters)) continue;
+      const start = ratio(event.editor_onset_q);
+      handPoints[event.hand].push(start, addRatio(start,ratio(event.duration_quarters)));
     }
-    return rows;
+    for (const points of Object.values(handPoints)) points.sort(compareRatio);
+
+    const holds = document.editor?.fermataTimeline?.holds ?? [];
+    const families = new Map(), segments = [];
+    let lastTime = 0, distance = 0;
+    const segment = (time, scale) => {
+      if (time <= lastTime) return;
+      segments.push({time:lastTime, distance, scale});
+      distance += (time-lastTime)*scale;
+      lastTime = time;
+    };
+    for (const round of source.rounds.slice(0,measureCount)) for (const count of round.counts) {
+      const pulse=ratio(round.pulseUnit), origin=pulseOrigin(round,count,pulse);
+      const start=ratio(count.start), end=addRatio(start,ratio(count.duration));
+      const evidence = points => {
+        let low=0, high=points.length;
+        while(low<high){
+          const mid=(low+high)>>>1;
+          if(compareRatio(points[mid],start)<=0)low=mid+1;else high=mid;
+        }
+        let binary=false;
+        for(let i=low;i<points.length&&compareRatio(points[i],end)<0;i++){
+          const [n,d]=subtractRatio(points[i],origin), a=n*pulse[1], b=d*pulse[0];
+          if(a*4n%b===0n)binary=true;
+          else if(a*6n%b===0n || a*12n%b===0n)return 'ternary';
+        }
+        return binary?'binary':null;
+      };
+      const left=evidence(handPoints.L),right=evidence(handPoints.R);
+      const metricThirds=(count.subdivisions??[]).some(step=>{
+        if(!isExactCoordinate(step.position))return false;
+        const [n,d]=subtractRatio(ratio(step.position),origin);
+        return n*pulse[1]*3n===d*pulse[0] || n*pulse[1]*3n===d*pulse[0]*2n;
+      });
+      const ternary=left==='ternary'||right==='ternary'||round.defaultSubdivisions===3||metricThirds;
+      const rows=family=>detail===1?1:family==='ternary'?(detail===2?3:6):detail;
+      const split=detail>1&&left&&right&&left!==right;
+      const full=rows(ternary?'ternary':'binary');
+      const plan={left:split?rows(left):full,right:split?rows(right):full,split};
+      families.set(count,plan);
+      const scale=rowHeight*Math.max(plan.left,plan.right)/numberRatio(pulse);
+      const from=numberRatio(start),to=numberRatio(end);
+      segment(from+holds.reduce((n,h)=>from-1e-9>fraction(h.q)?n+fraction(h.extra):n,0),rowHeight*detail);
+      segment(to+holds.reduce((n,h)=>to+1e-9>=fraction(h.q)?n+fraction(h.extra):n,0),scale);
+    }
+    const lastScale=segments.at(-1)?.scale??rowHeight*detail;
+    segments.push({time:lastTime,distance,scale:lastScale});
+    const lookup=(value,key)=>{
+      let low=0,high=segments.length;
+      while(high-low>1){
+        const mid=(low+high)>>>1;
+        if(segments[mid][key]<=value)low=mid;else high=mid;
+      }
+      return segments[low];
+    };
+    return {...source,families,
+      project(time){const s=lookup(time,'time');return s.distance+(time-s.time)*s.scale;},
+      unproject(pixel){const s=lookup(pixel,'distance');return s.time+(pixel-s.distance)/s.scale;}
+    };
+  }
+
+  function planRhythmicRows(round, count, divisions, word, countAnd) {
+    const pulse=ratio(round.pulseUnit),origin=pulseOrigin(round,count,pulse);
+    const start=ratio(count.start),end=addRatio(start,ratio(count.duration));
+    const span=divisions===6?2:1;
+    const point=index=>addRatio(origin,[BigInt(index)*pulse[0],BigInt(divisions)*pulse[1]]);
+    const rows=[],labels=[];
+    for(let index=0;index<divisions;index++){
+      const left=point(index),right=point(index+1);
+      const a=compareRatio(left,start)>=0?left:start,b=compareRatio(right,end)<=0?right:end;
+      if(compareRatio(a,b)>=0)continue;
+      const accent=index===0&&count.pulse?count.accent.toLowerCase():null;
+      rows.push({start:numberRatio(a),end:numberRatio(b),accent});
+    }
+    for(let index=0;index<divisions;index+=span){
+      const left=point(index),right=point(index+span);
+      const a=compareRatio(left,start)>=0?left:start,b=compareRatio(right,end)<=0?right:end;
+      if(compareRatio(a,b)>=0)continue;
+      const accent=index===0&&count.pulse?count.accent.toLowerCase():null;
+      labels.push({start:numberRatio(a),end:numberRatio(b),accent,
+        text:compareRatio(a,left)===0&&(index!==0||accent)
+          ?rhythmicLabel(index/span,divisions/span,word,countAnd):null});
+    }
+    return {rows,labels};
   }
 
   function gridInQuarters(resolution) {
@@ -253,9 +324,14 @@
     const startQ = 0;
     const endQ = selection.totalQuarters;
     const width = cfg.cellWidth * cfg.zoom;
-    const height = Math.max(cfg.cellHeight, cfg.grabMetricDetail ? 44 : 0) * cfg.zoom;
+    const compactHeight=width*(8.67/8);
+    const grab=options.grabLayout??makeGrabLayout(document,cfg,measureCount,compactHeight,Math.round(1/stepQ));
+    const height=grab?.rounds?compactHeight:Math.max(cfg.cellHeight,cfg.grabMetricDetail?44:0)*cfg.zoom;
+    const project = grab?.project ?? (time=>time/stepQ*height);
+    const gridOrigin = project(steps*stepQ);
+    const yAt = time=>gridOrigin-project(time);
     const handWidth = 5 * width;
-    const countWidth = width * cfg.countColumnWidthRatio;
+    const countWidth = width * (grab?.rounds ? 26/8 : cfg.countColumnWidthRatio);
     const rightStart = handWidth + countWidth;
     const totalWidth = handWidth * 2 + countWidth;
     const svgNS = "http://www.w3.org/2000/svg";
@@ -276,10 +352,10 @@
     const noteFieldLeft = -edgePadding - leftRibbonSpace;
     const markersRight = cfg.roundMarkerPlacement === "right-top";
     const renderedWidth = noteFieldWidth + (markersRight ? rightMarkerGutter : markerGap) + markerDiameter;
-    const viewportY = (steps - lastRow) * height - edgePadding;
-    svg.setAttribute("viewBox", `${markersRight ? noteFieldLeft : noteFieldLeft - markerGap - markerDiameter} ${viewportY} ${renderedWidth} ${(lastRow-firstRow) * height + edgePadding * 2}`);
-    svg.dataset.windowShiftY = String((steps - lastRow) * height);
-    svg.dataset.gridOriginY = String(steps * height);
+    const viewportY = yAt(lastRow*stepQ) - edgePadding;
+    svg.setAttribute("viewBox", `${markersRight ? noteFieldLeft : noteFieldLeft - markerGap - markerDiameter} ${viewportY} ${renderedWidth} ${project(lastRow*stepQ)-project(firstRow*stepQ)+edgePadding*2}`);
+    svg.dataset.windowShiftY = String(yAt(lastRow*stepQ));
+    svg.dataset.gridOriginY = String(gridOrigin);
     // Expanding the viewBox for ribbons must not scale down the established grid geometry.
     svg.style.width = `${renderedWidth}px`;
     svg.setAttribute("role", "img");
@@ -289,9 +365,14 @@
     svg.dataset.totalQuarters = String(endQ);
     svg.dataset.stepQuarters = String(stepQ);
     svg.dataset.cellHeight = String(height);
+    if(grab?.project)svg.dataset.playlineHeight=String(Math.max(cfg.cellHeight,44)*cfg.zoom);
     svg.dataset.fingerColumnWidth = String(width);
     svg.dataset.rightHandStart = String(rightStart);
-    svg.dataset.timelineOriginY = String(steps * height + edgePadding);
+    svg.dataset.timelineOriginY = String(gridOrigin + edgePadding);
+    if(grab?.project){
+      svg.projectTime=grab.project;
+      svg.unprojectTime=grab.unproject;
+    }
     svg.dataset.noteFieldWidth = String(noteFieldWidth);
     const countAxis = handWidth + countWidth / 2;
     svg.dataset.countAxisFromLeft = String(countAxis - Number(svg.getAttribute("viewBox").split(" ")[0]));
@@ -313,12 +394,12 @@
           const occurrenceStart = fraction(occurrence.start_quarters_global);
           const occurrenceEnd = fraction(occurrence.end_quarters_global);
           if (window && (occurrenceEnd < firstRow * stepQ || occurrenceStart > lastRow * stepQ)) continue;
-          const y = (steps - (occurrenceEnd - startQ) / stepQ) * height;
+          const y = yAt(occurrenceEnd - startQ);
           const ribbon = make("rect", {
             x: segment.hand === "R" ? totalWidth + ribbonGap : -ribbonGap - ribbonWidth,
             y,
             width: ribbonWidth,
-            height: ((occurrenceEnd - occurrenceStart) / stepQ) * height,
+            height: project(occurrenceEnd)-project(occurrenceStart),
             rx: ribbonWidth / 2,
             fill: segment.display_color,
             "fill-opacity": 0.78,
@@ -342,7 +423,7 @@
       const measureStart = roundStart;
       roundStart += length;
       if (window && (roundStart < firstRow * stepQ || measureStart > lastRow * stepQ)) return;
-      const centerY = (steps - (measureStart + length / 2 - startQ) / stepQ) * height;
+      const centerY = yAt(measureStart + length / 2 - startQ);
       const centerX = markersRight ? noteFieldLeft + noteFieldWidth + rightMarkerGap + markerDiameter / 2 :
         noteFieldLeft - markerGap - markerDiameter / 2;
       const marker = global.document.createElementNS(svgNS, "g");
@@ -351,7 +432,7 @@
       marker.setAttribute("data-round-left-x",String(noteFieldLeft - markerGap - markerDiameter / 2));
       marker.setAttribute("data-round-right-x",String(noteFieldLeft + noteFieldWidth + rightMarkerGap + markerDiameter / 2));
       marker.setAttribute("data-round-top-x", String(noteFieldLeft + noteFieldWidth / 2));
-      marker.setAttribute("data-round-top-y", String((steps - (roundStart - startQ) / stepQ) * height));
+      marker.setAttribute("data-round-top-y", String(yAt(roundStart - startQ)));
       marker.setAttribute("transform", (markersRight||cfg.roundMarkerPlacement==='left-top')?`translate(${centerX} ${marker.getAttribute("data-round-top-y")})`:cfg.roundMarkerPlacement==='top-center'?`translate(${marker.getAttribute("data-round-top-x")} ${marker.getAttribute("data-round-top-y")})`:`translate(${centerX} ${centerY})`);
       const circle = global.document.createElementNS(svgNS, "circle");
       circle.setAttribute("r", String(markerDiameter / 2)); circle.setAttribute("class", "play12-round-marker-circle");
@@ -369,34 +450,30 @@
     const metricMap = cfg.metricMaps[meter] || (cfg.editorTimeline ? Array.from({length:time.beats}, (_,i) => i === 0 ? "primary" : "weak") : undefined);
     const countLabels = [];
     const holdWaves = [];
-    const metric = cfg.editorTimeline && cfg.grabMetricDetail && document.editor?.metricMap?.version != null
-      ? grabMetricSource(document)
-      : cfg.editorTimeline && cfg.grabMetricDetail && !document.editor?.metricMap
-        ? grabMetricSource(document) : null;
-    if(metric){
-      svg.dataset.grabMetricMode=metric.mode;
-      if(metric.reason)svg.dataset.grabMetricReason=metric.reason;
+    if(grab){
+      svg.dataset.grabMetricMode=grab.mode;
+      if(grab.reason)svg.dataset.grabMetricReason=grab.reason;
     }
-    const metricRounds=metric ? metric.rounds : cfg.editorTimeline&&document.editor?.metricMap?.rounds;
+    const metricRounds=grab ? grab.rounds : cfg.editorTimeline&&document.editor?.metricMap?.rounds;
     if(metricRounds){
       const lower=firstRow*stepQ, upper=lastRow*stepQ;
       const words=cfg.countAnd==='И'
         ? ['РАЗ','ДВА','ТРИ','ЧЕ','ПЯТЬ','ШЕСТЬ','СЕМЬ','ВОСЕМЬ','ДЕВЯТЬ','ДЕСЯТЬ','ОДИННАДЦАТЬ','ДВЕНАДЦАТЬ']
         : ['ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN','ELEVEN','TWELVE'];
-      const drawStep=(start,end,level,label)=>{
+      const drawStep=(start,end,level,label,{lanes=[0,10],countX=handWidth,countSpan=countWidth}={})=>{
         const top=Math.min(upper,end),bottom=Math.max(lower,start);
         if(top<=bottom)return;
-        const y=(steps-top/stepQ)*height, h=(top-bottom)/stepQ*height;
+        const y=yAt(top), h=project(top)-project(bottom);
         const background={y,height:h,rx:width*cfg.radiusRatio,fill:level?'#CEF932':'#FFFFFF',
           'fill-opacity':level?cfg.metricOpacity[level]:1};
-        make('rect',{...background,x:handWidth,width:countWidth,class:'play12-count-space'});
-        for(let lane=0;lane<10;lane++){
+        if(countSpan)make('rect',{...background,x:countX,width:countSpan,class:'play12-count-space'});
+        for(let lane=lanes[0];lane<lanes[1];lane++){
           const x=lane<5?lane*width:rightStart+(lane-5)*width;
           make('rect',{...background,x,width,class:'play12-cell'});
         }
         const center=(start+end)/2;
         if(label&&center>=lower&&center<upper)countLabels.push({
-          text:label,x:handWidth+countWidth/2,y:(steps-center/stepQ)*height,
+          text:label,x:handWidth+countWidth/2,y:yAt(center),
           beat:!!level,primary:level==='primary',fit:true,
         });
       };
@@ -420,7 +497,7 @@
         for(const hold of grabHolds){
           const start=performed(hold.point,false),end=performed(hold.point);
           if(end<=lower||start>=upper)continue;
-          const y=(steps-end/stepQ)*height,h=(end-start)/stepQ*height;
+          const y=yAt(end),h=project(end)-project(start);
           make('rect',{x:handWidth,y,width:countWidth,height:h,fill:'#CEF932','fill-opacity':.12,
             class:'play12-grab-hold','data-hold-start':start,'data-hold-end':end});
           const envelope=[.62,.94,.72,1,.6,.88,.52,.76,.6,.85,.72,.91,.56,.8,.68,.48];
@@ -440,23 +517,26 @@
         const pulse=fraction(round.pulseUnit);
         if(cfg.grabMetricDetail){
           for (const count of round.counts) {
-            let plan;
-            try {
-              plan = planRhythmicRows(round, count, Math.round(1 / stepQ),
-                words[count.index] ?? String(count.index + 1), cfg.countAnd);
-            } catch (cause) {
-              throw new Error(`GRAB_PLANNER_ERROR: ${round.id ?? round.start}, pulse ${count.index}`, {cause});
-            }
-            for (const row of plan) {
-              drawWritten(row.start,row.end,(a,b)=>drawStep(performed(a),performed(b,false),
-                a===row.start ? row.accent : null,null));
-              const center = performed((row.start+row.labelEnd)/2, false);
-              if(row.label&&center>=lower&&center<upper) countLabels.push({
-                text:row.label,x:handWidth+countWidth/2,y:(steps-center/stepQ)*height,
-                beat:!!row.accent,primary:row.accent==='primary',fit:true,
-                fontSize:row.accent ? 9 : 7
-              });
-            }
+            const {left,right,split}=grab.families.get(count);
+            const word=words[count.index]??String(count.index+1);
+            const drawSide=(divisions,lanes,countX,countSpan)=>{
+              const plan=planRhythmicRows(round,count,divisions,word,cfg.countAnd);
+              for(const row of plan.rows)drawWritten(row.start,row.end,(a,b)=>
+                drawStep(performed(a),performed(b,false),a===row.start?row.accent:null,null,{lanes,countSpan:0}));
+              for(const cell of plan.labels){
+                drawWritten(cell.start,cell.end,(a,b)=>
+                  drawStep(performed(a),performed(b,false),a===cell.start?cell.accent:null,null,{lanes:[0,0],countX,countSpan}));
+                const middle=performed((cell.start+cell.end)/2,false);
+                if(cell.text&&middle>=lower&&middle<upper)countLabels.push({
+                  text:cell.text,x:countX+countSpan/2,y:yAt(middle),
+                  beat:!!cell.accent,primary:cell.accent==='primary',fit:true,fontSize:cell.accent?9:7
+                });
+              }
+            };
+            if(split){
+              drawSide(left,[0,5],handWidth,countWidth/2);
+              drawSide(right,[5,10],handWidth+countWidth/2,countWidth/2);
+            }else drawSide(left,[0,10],handWidth,countWidth);
           }
           continue;
         }
@@ -536,8 +616,8 @@
       Array.from({length: Math.ceil(steps / measureSteps)}, (_, i) => ({start: i * measureSteps * stepQ, end: (i + 1) * measureSteps * stepQ}));
     for (const round of borders) {
       if (round.end <= firstRow * stepQ || round.start >= lastRow * stepQ) continue;
-      const measureY = (steps - round.end / stepQ) * height;
-      const measureHeight = (round.end - round.start) / stepQ * height;
+      const measureY = yAt(round.end);
+      const measureHeight = project(round.end)-project(round.start);
       make("rect", { x: 0, y: measureY, width: handWidth, height: measureHeight, rx: width * cfg.radiusRatio, fill: "none", stroke: "#6B7280", "stroke-opacity": 0.28, "stroke-width": 1 });
       make("rect", { x: rightStart, y: measureY, width: handWidth, height: measureHeight, rx: width * cfg.radiusRatio, fill: "none", stroke: "#6B7280", "stroke-opacity": 0.28, "stroke-width": 1 });
     }
@@ -568,9 +648,10 @@
         ? (note.hand === "R" ? rightStart : handWidth - width)
         : (note.hand === "R" ? rightStart - blockWidth : handWidth))
         : (note.hand === "R" ? noteX : (5 - finger) * width);
-      const noteStart = (note.globalStart - startQ) / stepQ;
-      const noteDuration = fraction(note.duration_quarters) / stepQ;
-      const y = (steps - noteStart - noteDuration) * height;
+      const noteStart=note.globalStart-startQ;
+      const noteEnd=noteStart+fraction(note.duration_quarters);
+      const noteHeight=project(noteEnd)-project(noteStart);
+      const y=yAt(noteEnd);
       const group = global.document.createElementNS(svgNS, "g");
       group.setAttribute("data-event-id", note.id);
       if (automatic) group.setAttribute("data-automatic-playback", "true");
@@ -607,13 +688,13 @@
       block.setAttribute("x", handX);
       block.setAttribute("y", y);
       block.setAttribute("width", blockWidth);
-      block.setAttribute("height", noteDuration * height);
+      block.setAttribute("height", noteHeight);
       block.setAttribute("rx", width * cfg.radiusRatio);
       const officialColor = cfg.wrapCycles ? cfg.colors[((Math.floor((note.pitch.midi-(document.play12.reference_zero_midi ?? 21))/12)%cfg.colors.length)+cfg.colors.length)%cfg.colors.length] : colorForMidi(note.pitch.midi, cfg.colors, document.play12.reference_zero_midi ?? 21);
       block.setAttribute("fill", mixWithWhite(officialColor, fillOpacity));
       if(note.fermataTrail){
-        const trailHeight=fraction(note.fermataTrail)/stepQ*height;
-        const overlap=(note.continuousPerformance ? fraction(note.trailSegment)/stepQ : noteDuration)*height/3;
+        const trailHeight=project(noteEnd+fraction(note.fermataTrail))-project(noteEnd);
+        const overlap=(note.continuousPerformance ? project(noteEnd)-project(noteEnd-fraction(note.trailSegment)) : noteHeight)/3;
         const color=block.getAttribute("fill");
         const fadeStart=(overlap/(trailHeight+overlap)).toFixed(9);
         const key=`${color}:${fadeStart}`;
@@ -648,7 +729,7 @@
       activeGlow.setAttribute("x", handX);
       activeGlow.setAttribute("y", y);
       activeGlow.setAttribute("width", blockWidth);
-      activeGlow.setAttribute("height", noteDuration * height);
+      activeGlow.setAttribute("height", noteHeight);
       activeGlow.setAttribute("rx", width * cfg.radiusRatio);
       activeGlow.setAttribute("fill", "#FFFFFF");
       activeGlow.setAttribute("class", "play12-active-glow");
@@ -656,7 +737,7 @@
       group.appendChild(activeGlow);
       const label = global.document.createElementNS(svgNS, "text");
       label.setAttribute("x", handX + blockWidth / 2);
-      label.setAttribute("y", y + noteDuration * height - 5 * cfg.zoom);
+      label.setAttribute("y", y + noteHeight - 5 * cfg.zoom);
       label.setAttribute("text-anchor", "middle");
       label.setAttribute("class", "play12-symbol");
       if (note.hand === "L") label.classList.add("play12-symbol-left");
@@ -686,6 +767,8 @@
     const selection = selectMeasureRange(document, options.measureCount, options);
     const step = gridInQuarters(options.gridResolution);
     const steps = Math.ceil(selection.totalQuarters / step);
+    const cfg={...DEFAULTS,...options};
+    const grabLayout=makeGrabLayout(document,cfg,options.measureCount,cfg.cellWidth*cfg.zoom*(8.67/8),Math.round(1/step));
     const buffer = Math.ceil(8 / step);
     let range = {from: 0, to: Math.min(steps, buffer * 2)};
     let longest = 0;
@@ -707,7 +790,7 @@
         if (index[i].end >= start) visible.push(index[i]);
       }
       const windowNotes = visible.sort((a, b) => a.order - b.order).map(item => item.note);
-      return renderPlay12(document, host, {...options, selection, scoreWindow, windowNotes});
+      return renderPlay12(document, host, {...options, selection, grabLayout, scoreWindow, windowNotes});
     };
     const svg = draw(range, mount);
     svg.setRoundMarkerSide = right => {
