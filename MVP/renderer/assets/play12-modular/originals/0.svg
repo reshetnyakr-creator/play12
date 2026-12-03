@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="6.9512024mm"
+   height="23.408001mm"
+   viewBox="0 0 6.9512024 23.408001"
+   version="1.1"
+   id="svg1"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#111111"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="1"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm">
+    <inkscape:page
+       x="0"
+       y="0"
+       width="6.9512024"
+       height="23.408001"
+       id="page2"
+       margin="0"
+       bleed="0" />
+  </sodipodi:namedview>
+  <defs
+     id="defs1" />
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <rect
+       x="0"
+       y="0"
+       width="6.9512024"
+       height="23.408001"
+       rx="0"
+       ry="0"
+       fill-opacity="0.75"
+       style="stroke-width:1.00002;paint-order:stroke fill markers"
+       id="rect94" />
+    <text
+       transform="scale(1.0055054,0.99452477)"
+       x="3.4564943"
+       y="13.277707"
+       fill="#ffffff"
+       fill-opacity="0.9"
+       font-family="inter"
+       font-size="8.90754px"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       stroke-width="1.00011"
+       text-align="center"
+       text-anchor="middle"
+       style="paint-order:stroke fill markers"
+       xml:space="preserve"
+       id="text96"><tspan
+         x="3.4564943"
+         y="13.277707"
+         fill="#ffffff"
+         fill-opacity="0.9"
+         font-family="inter"
+         stroke-width="1.00011"
+         sodipodi:role="line"
+         id="tspan96">O</tspan></text>
+  </g>
+</svg>
