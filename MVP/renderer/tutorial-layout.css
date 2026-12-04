@@ -30,6 +30,10 @@ body.tutorial-main-aligned{background:#faf9fc}
 .tutorial-main-aligned .mvp-piano-host .play12-piano-view{position:relative;inset:auto;left:auto;top:auto;transform:none;min-height:0;margin-inline:auto}
 .tutorial-main-aligned .mvp-listen .music-workspace .playback-zone{position:relative;inset:auto;transform:none}
 .tutorial-main-aligned .training-zone-controls>[hidden]{display:none!important}
+/* The shared Practice Board positions its lower row and timeline absolutely. */
+.tutorial-main-aligned #practice-loop-board {
+  min-height: calc(2 * (var(--practice-inset) + var(--practice-control-height) + var(--practice-gap)) + var(--round-mini-height, 32px));
+}
 .tutorial-main-aligned .music-workspace .playback-progress-head{top:auto;bottom:1px;transform:translateX(-50%)}
 body.tutorial-main-aligned{font-family:Inter,sans-serif}
 body.tutorial-main-aligned>main.playback-page{display:none}
