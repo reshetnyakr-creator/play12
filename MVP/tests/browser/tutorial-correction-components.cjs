@@ -61,6 +61,14 @@ async function check(browser, locale) {
     assert.deepEqual(mismatches, []);
     await page.locator('#onboarding-demo').click();
     await page.locator('#piano-view').screenshot({path:output+'/'+locale+'-piano.png'});
+    const pianoRect = await page.locator('#piano-view').boundingBox();
+    for (const [edge, offset] of [['first',0], ['last',pianoRect.width-160]]) {
+      await page.screenshot({
+        path:output+'/'+locale+'-piano-'+edge+'.png',
+        clip:{x:pianoRect.x+offset,y:pianoRect.y,width:160,height:pianoRect.height}
+      });
+    }
+
     await page.keyboard.press('p');
     await page.waitForFunction(() => play12Playback.clock.position > 5);
     await page.locator('#pause').click();

@@ -21,19 +21,32 @@ body.tutorial-main-aligned{background:#faf9fc}
   position: fixed;
   inset: max(var(--mvp-skip-top, 78px), env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto auto;
   z-index: 10003;
-  border: 1px solid var(--play12-button-lime, #cef932);
-  background: #fff;
-  color: var(--play12-button-ink, #111);
-  transition: color var(--play12-button-motion, .25s ease), background-color var(--play12-button-motion, .25s ease), border-color var(--play12-button-motion, .25s ease);
+
 }
 /* Keep the compact Practice zone clear of the viewport-level lesson action. */
 .tutorial-main-aligned:has(> #onboarding-skip:not([hidden])) .is-three-narrow > .tutorial-right {
   padding-top: 60px;
 }
-.tutorial-main-aligned #onboarding-skip:hover {
-  background: var(--play12-button-orange, #e96e40);
-  border-color: var(--play12-button-orange, #e96e40);
-  color: var(--play12-button-hover-ink, #fff);
+/* In landscape the Skip action fits beside the board. The Music pane's
+   viewport notice belongs to the Music pane, where it is still shown. */
+@media (max-height: 440px) and (orientation: landscape) {
+  .tutorial-main-aligned:has(> #onboarding-skip:not([hidden])) .is-three-narrow > .tutorial-right {
+    padding-top: 0;
+  }
+  .tutorial-main-aligned .tutorial-right > .training-panel-slot {
+    margin-inline-end: min(20px, 3vw);
+  }
+  .tutorial-main-aligned .is-three-narrow #practice-loop-board {
+    height: auto;
+  }
+  .tutorial-main-aligned:has(.is-three-narrow[data-active-zone="right"]) .training-keyboard-notice {
+    display: none;
+  }
+}
+/* Touch landscape keeps its 160px workspace. Put the board below Skip
+   throughout the horizontal transition between lesson panes. */
+html[data-device-mode="phone-landscape"] .tutorial-main-aligned:has(> #onboarding-skip:not([hidden])) .is-three-narrow > .tutorial-right {
+  padding-top: 52px;
 }
 .tutorial-main-aligned .mvp-control-row{display:none!important}
 .tutorial-main-aligned .mvp-listen-complete-action{position:fixed;bottom:calc(var(--training-footer-height,260px) + 16px);right:24px;z-index:10005}
