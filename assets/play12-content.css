@@ -1,0 +1,60 @@
+/* Standard actions inside editorial pages. Reading and print layouts remain local. */
+:where(.buttons, .card-item, .play12-dialog-actions) .play12-action,
+.toc .play12-action {
+  min-height: var(--play12-ui-action-height);
+  border: var(--play12-ui-border-width) solid var(--play12-button-lime);
+  border-radius: var(--play12-ui-radius);
+  font-family: var(--play12-ui-font);
+}
+
+.toc .play12-action {
+  padding: 8px 12px;
+}
+.toc .play12-action[aria-expanded="true"] {
+  --play12-button-rest: var(--play12-button-lime);
+}
+
+.language-modal .language-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--play12-ui-gap);
+}
+.language-modal h2 {
+  margin: 0 34px 12px;
+  font-size: 24px;
+  letter-spacing: normal;
+}
+.language-modal .language-options .button {
+  display: grid;
+  place-items: center;
+  min-height: var(--play12-ui-action-height);
+  padding: 8px 12px;
+  text-align: center;
+  text-decoration: none;
+}
+.language-modal .language-modal-close {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  top: 12px;
+  right: 12px;
+  border-radius: 50%;
+  font-size: 22px;
+}
+.language-modal[data-opening] .language-modal-close:hover {
+  background: transparent !important;
+  color: var(--play12-ui-text) !important;
+}
+@layer play12-buttons {
+  @media (hover: hover) and (pointer: fine) {
+    .language-modal[data-opening] .language-modal-close:hover:not(:disabled) {
+      background-color: transparent !important;
+      color: var(--play12-ui-text) !important;
+      border-color: var(--play12-button-lime) !important;
+      box-shadow: inset 0 0 0 1px var(--play12-button-lime) !important;
+    }
+  }
+  .toc .play12-action[aria-expanded="true"]:not(:hover) {
+    --play12-button-rest: var(--play12-button-lime);
+  }
+}

@@ -154,7 +154,7 @@ nav a:hover::after {
 }
 
 .hero {
-  min-height: calc(100vh - 96px);
+  min-height: calc(100dvh - var(--play12-content-header-height, 96px));
   display: grid;
   grid-template-columns: 0.9fr 1.1fr;
   align-items: center;
@@ -236,19 +236,9 @@ h1 {
   cursor: pointer;
 }
 
-.language-modal {
-  width: min(520px, calc(100% - 44px));
-  margin: auto;
-  padding: 44px;
-  border: 2px solid #CEF932;
-  border-radius: 10px;
-  background: #F5F5F5;
-  color: #111111;
-}
 
-.language-modal::backdrop {
-  background: rgba(17, 17, 17, 0.55);
-}
+
+
 
 .language-modal-close {
   position: absolute;
@@ -386,9 +376,7 @@ h1 {
     width: 100%;
   }
 
-  .language-modal {
-    padding: 42px 22px 28px;
-  }
+  
 
   .language-modal h2 {
     font-size: 27px;
@@ -474,14 +462,14 @@ h1 {
 }
 
 </style>
-<link rel="stylesheet" href="/MVP/mobile-tablet.css?v=mobile-2"><script src="/MVP/mobile-tablet.js?v=mobile-1"></script><link rel="stylesheet" href="/assets/play12-buttons.css?v=1"></head>
+<link rel="stylesheet" href="/MVP/mobile-tablet.css?v=mobile-2"><script src="/MVP/mobile-tablet.js?v=mobile-1"></script><link rel="stylesheet" href="/assets/play12-buttons.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-header.css?v=design-v1"><script defer src="/assets/play12-header.js?v=design-v1"></script><link rel="stylesheet" href="/assets/play12-content.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-dialog.css?v=design-v1"><script defer src="/assets/play12-dialog.js?v=import-workflow-1"></script></head>
 
 <body>
 <!-- Yandex.Metrika counter -->
 <noscript><div><img src="https://mc.yandex.ru/watch/111746696" style="position:absolute; left:-9999px;" alt=""></div></noscript>
 <!-- /Yandex.Metrika counter -->
 
-<header>
+<header data-play12-header>
   <a href="/ru/" class="logo-link" aria-label="Главная страница Play12">
     <img src="../P12 logo.png" alt="Play12 logo" class="logo-img">
   </a>
@@ -505,9 +493,9 @@ h1 {
     <div class="tagline">Музыка. Просто. Играй.</div>
     <p class="description">Play12 — простой способ научиться играть любимые мелодии на пианино.<br><br>Play12 использует навыки, которыми ты уже пользуешься каждый день, чтобы сделать музыку понятнее и быстрее путь к игре.</p>
     <div class="buttons">
-      <a class="button button-primary" href="/ru/MVP/menu/" data-metrika-goal="try_play12_ru">Попробовать Play12</a>
-      <a class="button" href="manual.html">Читать инструкцию</a>
-      <button class="button download-trigger" type="button" id="open-language-modal">Скачать PDF</button>
+      <a class="button play12-action button-primary" href="/ru/MVP/menu/" data-metrika-goal="try_play12_ru">Попробовать Play12</a>
+      <a class="button play12-action" href="manual.html">Читать инструкцию</a>
+      <button class="button play12-action download-trigger" type="button" id="open-language-modal">Скачать PDF</button>
     </div>
   </section>
   <section class="hero-visual" aria-label="Клавиатура Play12">
@@ -515,12 +503,12 @@ h1 {
   </section>
 </main>
 
-<dialog class="language-modal" id="language-modal" aria-labelledby="language-modal-title">
+<dialog class="language-modal play12-dialog" id="language-modal" aria-labelledby="language-modal-title">
   <button class="language-modal-close" type="button" aria-label="Закрыть выбор языка">&times;</button>
   <h2 id="language-modal-title">Выберите язык</h2>
-  <div class="language-options">
-    <a class="button language-download" href="../assets/pdf/Play12_Manual_v_01.pdf" download>English</a>
-    <a class="button language-download" href="../assets/pdf/Play12_Manual_RU.pdf" download>Русский</a>
+  <div class="language-options play12-dialog-actions">
+    <a class="button play12-action language-download" href="../assets/pdf/Play12_Manual_v_01.pdf" download>English</a>
+    <a class="button play12-action language-download" href="../assets/pdf/Play12_Manual_RU.pdf" download>Русский</a>
   </div>
 </dialog>
 
@@ -540,7 +528,7 @@ h1 {
   const openLanguageModal = document.getElementById("open-language-modal");
   const closeLanguageModal = languageModal.querySelector(".language-modal-close");
 
-  openLanguageModal.addEventListener("click", () => languageModal.showModal());
+  openLanguageModal.addEventListener("click", () => Play12Dialog.open(languageModal));
   closeLanguageModal.addEventListener("click", () => languageModal.close());
 
   languageModal.addEventListener("click", (event) => {
