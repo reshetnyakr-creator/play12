@@ -1368,12 +1368,16 @@
           saveState(storage, state);
         }
         if (state.playLearned && snapshot.ended && !state.listenFragmentCompleted) {
-          state = { ...state, listenFragmentCompleted: true, onboardingStep: 'CHOOSE_ZERO' };
+          state = { ...state, listenFragmentCompleted: true };
           saveState(storage, state);
-          showStep('CHOOSE_ZERO');
+          rewardSuccess('listen-complete', () => {
+            state.onboardingStep = 'CHOOSE_ZERO';
+            saveState(storage, state);
+            showStep('CHOOSE_ZERO');
+          });
           return;
         }
-        syncListenCopy();
+        if (!roundTraining.feedbackPending) syncListenCopy();
       }) || null;
       if (resumeRequested) {
         if (state.onboardingStep === 'TRY_IT_YOURSELF') restorePracticeSettings();

@@ -190,6 +190,24 @@
   transition: color var(--play12-site-transition), background var(--play12-site-transition), border-color var(--play12-site-transition);
 }
 
+.mvp-actions.mvp-connect-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 2vw, 22px);
+  width: min(100%, 462px);
+  margin-inline: auto;
+}
+
+.mvp-connect-actions .mvp-button {
+  width: 100%;
+  min-width: 0;
+  padding-inline: clamp(8px, 2vw, 24px);
+}
+
+.mvp-connect-actions #onboarding-demo {
+  grid-column: 1 / -1;
+}
+
 .mvp-button-primary {
   border: 2px solid var(--play12-site-accent);
   color: var(--play12-site-text);
