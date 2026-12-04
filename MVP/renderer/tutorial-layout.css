@@ -17,7 +17,20 @@ body.tutorial-main-aligned{background:#faf9fc}
 .tutorial-main-aligned .tutorial-progress-card li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:center;font-size:15px}
 .tutorial-main-aligned .tutorial-progress-card li span{border-radius:50%;width:34px;height:34px;display:grid;place-items:center;background:#eee;border:1px solid #ddd}
 .tutorial-main-aligned .tutorial-progress-card li.is-active span,.tutorial-main-aligned .tutorial-progress-card li.is-complete span{background:#CEF932}
-.tutorial-main-aligned #onboarding-skip{position:relative;inset:auto;align-self:flex-end;z-index:21}
+.tutorial-main-aligned #onboarding-skip {
+  position: fixed;
+  inset: max(var(--mvp-skip-top, 78px), env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto auto;
+  z-index: 10003;
+  border: 1px solid var(--play12-button-lime, #cef932);
+  background: #fff;
+  color: var(--play12-button-ink, #111);
+  transition: color var(--play12-button-motion, .25s ease), background-color var(--play12-button-motion, .25s ease), border-color var(--play12-button-motion, .25s ease);
+}
+.tutorial-main-aligned #onboarding-skip:hover {
+  background: var(--play12-button-orange, #e96e40);
+  border-color: var(--play12-button-orange, #e96e40);
+  color: var(--play12-button-hover-ink, #fff);
+}
 .tutorial-main-aligned .mvp-control-row{display:none!important}
 .tutorial-main-aligned .mvp-listen-complete-action{position:fixed;bottom:calc(var(--training-footer-height,260px) + 16px);right:24px;z-index:10005}
 .tutorial-main-aligned .tutorial-portal{z-index:10004}

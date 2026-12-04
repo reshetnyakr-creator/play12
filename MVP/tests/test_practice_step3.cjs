@@ -309,26 +309,24 @@ test('Chord expiry clears on tick; wrong note cannot extend window; Restart clea
   c.audioContext.currentTime=.1;c.acceptPracticeInput(70);c.audioContext.currentTime=.151;c.tick();assert.equal(c.waitingForInput.matchedPitches.size,0);assert.equal(c.waitingForInput.candidateStartedAt,null);
   c.acceptPracticeInput(64);assert(c.waitingForInput);c.restart();assert.equal(c.expectedPracticeEvent.matchedPitches.size,0);assert.equal(c.expectedPracticeEvent.candidateStartedAt,null);
 });
-test('Information may be dismissed while Practice still requires its own control',()=>{
+test('Skip advances past the Practice action without enabling Practice or awarding success',()=>{
  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'practice-info',inputMode:'demo'});
  h.controller.continueSession();
  const skip=()=>h.node('#onboarding-skip').handlers.click();
  skip();assert.equal(h.controller.getState().practiceGuideStage,'enable');
- skip();assert.equal(h.controller.getState().practiceGuideStage,'enable');
+ skip();assert.equal(h.controller.getState().practiceGuideStage,'hand');
  assert.equal(h.c.practiceEnabled(),false);
- h.node('#practice-board-mode').handlers.click();expire(h,950);
- assert.equal(h.controller.getState().practiceGuideStage,'hand');
+ assert.equal(Boolean(h.controller.getState().successes['practice-enable']),false);
 });
 test('Action cards persist; Info cards share a 6s timeout and advance cleanly',()=>{
  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',chooseZeroCompleted:true,practiceGuideStage:'practice-info',inputMode:'demo'});h.controller.continueSession();assert.equal(h.controller.getState().practiceGuideStage,'practice-info');expire(h,6000);assert.equal(h.controller.getState().practiceGuideStage,'enable');assert.equal(h.timers.size,0);
  h.c.emitState();assert.equal(h.node('#onboarding-listen-coach').hidden,false);h.node('#practice-board-mode').handlers.click();assert.equal(h.node('#round-ok12').hidden,false);expire(h,950);assert.equal(h.controller.getState().practiceGuideStage,'hand');h.node('#practice-left-hand').handlers.click();expire(h,950);assert.equal(h.controller.getState().practiceGuideStage,'ready');assert.equal(h.timers.size,0);
 });
 
-test('A wrong hand toggle and dismiss do not credit the hand task',()=>{
+test('A wrong hand toggle does not credit the hand task',()=>{
  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'hand',inputMode:'demo',practiceModeEnabled:true});
  h.controller.continueSession();
  h.node('#practice-right-hand').handlers.click();
- h.node('#onboarding-skip').handlers.click();
  assert.equal(h.controller.getState().practiceGuideStage,'hand');assert(!h.controller.getState().successes['practice-hand']);
  h.node('#practice-right-hand').handlers.click();
  h.node('#practice-left-hand').handlers.click();expire(h,950);
@@ -411,7 +409,6 @@ test('Tempo guidance waits for an actual tempo change',()=>{
  h.controller.continueSession();expire(h,6000);
  assert.equal(h.controller.getState().practiceGuideStage,'metronome-tempo');
  h.window.dispatchEvent({type:'play12:tempo-change'});
- h.node('#onboarding-skip').handlers.click();
  assert.equal(h.controller.getState().practiceGuideStage,'metronome-tempo');
  h.c.setUserBpm(61);
  assert.equal(h.controller.getState().practiceGuideStage,'metronome-on');

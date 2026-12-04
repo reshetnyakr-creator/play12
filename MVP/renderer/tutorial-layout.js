@@ -6,7 +6,7 @@ function create({runtime,root}){
  const make=(tag,cls)=>{const n=doc.createElement(tag);n.className=cls;return n;};
  const homes=[],keep=n=>homes.push({n,parent:n.parentElement,next:n.nextSibling});
  let shell=null,layout=null,footer=null,removeStatus=null;const markerHomes=[];let progressHome=null,stepObserver=null,stepResize=null,revealGeometry=null,coachInline=null;
- const overlays=['onboarding-listen-coach','zero-chooser','onboarding-completion','round-ok12','onboarding-confetti','returning-midi'];
+ const overlays=['onboarding-listen-coach','zero-chooser','onboarding-completion','round-ok12','onboarding-confetti','returning-midi','onboarding-skip'];
  function mount(){if(shell){shell.layoutNow();return;}
   runtime.playback.tutorialProgress=true;
   for(const n of runtime.playback.svg.querySelectorAll('[data-round-marker]')){markerHomes.push([n,n.getAttribute('transform')]);n.setAttribute('transform',`translate(${n.dataset.roundLeftX} ${n.dataset.roundTopY})`);}
@@ -24,7 +24,6 @@ function create({runtime,root}){
   const midiStatus=make('div','main-midi tutorial-midi-status'),label=doc.createElement('span');label.className='main-midi-status';label.setAttribute('role','status');label.setAttribute('aria-live','polite');midiStatus.append(label);footer.append(midiStatus);
   const updateStatus=event=>{const connected=event?.status==='connected';label.textContent=G.Play12I18n?.isRu?.()?(connected?'MIDI: подключено':'MIDI: не подключено'):(connected?'MIDI: connected':'MIDI: not connected');label.dataset.midiStatus=connected?'connected':event?.status||'no-input';};
   if(runtime.midiDiagnostic)removeStatus=runtime.midiDiagnostic.addStatusListener(updateStatus);updateStatus(runtime.midiDiagnostic?.currentStatus);shell.layoutNow();
-  const skip=doc.getElementById('onboarding-skip');if(skip){keep(skip);right.prepend(skip);}
   song.querySelector('strong')?.setAttribute('title',song.querySelector('strong').textContent);
   const showStep=()=>{
    if(steps.scrollHeight<=steps.clientHeight)return;

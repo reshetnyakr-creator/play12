@@ -85,7 +85,7 @@ await shot('03-practice-whole');await p.reload();await p.waitForFunction(()=>win
 await p.getByText(isEnglish ? 'Now turn on Practice.' : 'Теперь включи практику', {exact:true}).waitFor();
 assert.equal(await p.locator('#practice-board-mode').innerText(), isEnglish ? 'Practice' : 'Практика');
 await shot('03-practice-localized');
-assert(await skipButton.isHidden());await p.locator('#practice-board-mode').click();await guide('hand');assert.equal((await practice()).practiceLeftHandEnabled,true);
+assert(await skipButton.isVisible() && await skipButton.isEnabled());await skipButton.click({trial:true});await p.locator('#practice-board-mode').click();await guide('hand');assert.equal((await practice()).practiceLeftHandEnabled,true);
 await p.locator('#practice-right-hand').click();
 assert.equal((await state()).practiceGuideStage,'hand');
 await p.locator('#practice-right-hand').click();

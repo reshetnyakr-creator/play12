@@ -438,7 +438,6 @@
       if (songStep) songStep.textContent = t('Step {current} of 6', { current: activeStep });
       if (skipButton) {
         skipButton.hidden = !['LISTEN_AND_CONTROL', 'CHOOSE_ZERO', 'TRY_IT_YOURSELF'].includes(visibleStep);
-        skipButton.disabled = visibleStep === 'TRY_IT_YOURSELF' && skipDisabled(state.practiceGuideStage);
       }
       alignedLayout?.resize();
     };
@@ -644,14 +643,11 @@
     }
     root.querySelector('#returning-midi-retry').addEventListener('click', recoverMidi);
 
-    const actionStages = new Set(['enable','hand','ready','playing','metronome-tempo','metronome-on','metronome-play','metronome-playing','round-go4','round-loop','round-range','round-precount','round-practice','final-practice']);
     const musicalStages = new Set(['ready', 'playing', 'metronome-play', 'metronome-playing', 'round-practice', 'final-practice']);
-    const canSkipMusic = stage => state.inputMode === 'demo' && musicalStages.has(stage);
-    const skipDisabled = stage => actionStages.has(stage) && !canSkipMusic(stage);
 
     skipButton.addEventListener('click', () => {
-      if (state.onboardingStep === 'TRY_IT_YOURSELF' && skipDisabled(state.practiceGuideStage)) return;
-      const skippingMusic = state.onboardingStep === 'TRY_IT_YOURSELF' && canSkipMusic(state.practiceGuideStage);
+      if (roundTraining.feedbackPending) return;
+      const skippingMusic = state.onboardingStep === 'TRY_IT_YOURSELF' && musicalStages.has(state.practiceGuideStage);
       if (skippingMusic) {
         visualAttempt.active = false;
         metronomeAttempt.active = false;
@@ -1049,7 +1045,6 @@
 
       const stage = state.practiceGuideStage;
       updatePassCaption();
-      if (skipButton) skipButton.disabled = skipDisabled(stage);
       // An action recorded before the feedback timer is valid across a reload.
       const proven = {
         enable:['practice-enable','hand',settings.practiceModeEnabled],
