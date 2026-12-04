@@ -322,16 +322,16 @@
       .map((note) => ({ note, displayFingering: resolveDisplayFingering(document, note, cfg) }))
       .filter((item) => item.displayFingering);
     const startQ = 0;
-    const endQ = selection.totalQuarters;
+    const endQ = cfg.emptyGrid ? 0 : selection.totalQuarters;
     const width = cfg.cellWidth * cfg.zoom;
     const compactHeight=width*(8.67/8);
     const grab=options.grabLayout??makeGrabLayout(document,cfg,measureCount,compactHeight,Math.round(1/stepQ));
-    const height=grab?.rounds?compactHeight:Math.max(cfg.cellHeight,cfg.grabMetricDetail?44:0)*cfg.zoom;
+    const height=cfg.emptyGrid||grab?.rounds?compactHeight:Math.max(cfg.cellHeight,cfg.grabMetricDetail?44:0)*cfg.zoom;
     const project = grab?.project ?? (time=>time/stepQ*height);
     const gridOrigin = project(steps*stepQ);
     const yAt = time=>gridOrigin-project(time);
     const handWidth = 5 * width;
-    const countWidth = width * (grab?.rounds ? 26/8 : cfg.countColumnWidthRatio);
+    const countWidth = width * (cfg.emptyGrid||grab?.rounds ? 26/8 : cfg.countColumnWidthRatio);
     const rightStart = handWidth + countWidth;
     const totalWidth = handWidth * 2 + countWidth;
     const svgNS = "http://www.w3.org/2000/svg";
@@ -342,8 +342,9 @@
     const segmentList = cfg.segments?.segments || [];
     const hasLeftRibbons = segmentList.some((segment) => segment.hand === "L" || !segment.hand);
     const hasRightRibbons = segmentList.some((segment) => segment.hand === "R");
-    const leftRibbonSpace = hasLeftRibbons ? ribbonWidth + ribbonGap : 0;
-    const rightRibbonSpace = hasRightRibbons ? ribbonWidth + ribbonGap : 0;
+    // Main reserves both gutters so repetition ribbons cannot resize the workspace.
+    const leftRibbonSpace = (cfg.reserveRibbonGutters || hasLeftRibbons) ? ribbonWidth + ribbonGap : 0;
+    const rightRibbonSpace = (cfg.reserveRibbonGutters || hasRightRibbons) ? ribbonWidth + ribbonGap : 0;
     const markerDiameter = cfg.roundMarkerDiameter * cfg.zoom;
     const markerGap = cfg.roundMarkerGap * cfg.zoom;
     const rightMarkerGap = global.__PLAY12_MAIN__ ? Math.min(markerGap, 3 * cfg.zoom) : markerGap;
@@ -360,7 +361,7 @@
     svg.style.width = `${renderedWidth}px`;
     svg.setAttribute("role", "img");
     const scoreDescription=global.Play12I18n?.t?.('First {count} measures in Play12 notation',{count:measureCount}) || `First ${measureCount} measures in Play12 notation`;
-    svg.setAttribute("aria-label", `${document.score.title}: ${scoreDescription}`);
+    svg.setAttribute("aria-label", cfg.emptyGrid ? mount.parentElement.getAttribute("aria-label") : `${document.score.title}: ${scoreDescription}`);
     svg.classList.add("play12-score");
     svg.dataset.totalQuarters = String(endQ);
     svg.dataset.stepQuarters = String(stepQ);
@@ -443,7 +444,7 @@
       marker.appendChild(circle); marker.appendChild(number); marker.appendChild(check); svg.appendChild(marker);
     });
 
-    const time = selection.selectedMeasures[0].attributes.time;
+    const time = selection.selectedMeasures[0]?.attributes.time ?? {beats:4,beat_type:4};
     const meter = `${time.beats}/${time.beat_type}`;
     const beatSteps = (4 / time.beat_type) / stepQ;
     const measureSteps = time.beats * beatSteps;
@@ -567,7 +568,7 @@
         const beat = round?.beatsAt ? round.beatsAt.findIndex(q=>Math.abs(q-s*stepQ)<1e-7) : Math.floor(relative / size);
         const withinBeat = round?.beatsAt ? (beat<0?1:0) : relative % size;
         const map = round ? cfg.metricMaps[`${round.beats}/${round.beatType}`] : metricMap;
-        const level = withinBeat === 0 ? (map?.[beat] ?? (beat === 0 ? "primary" : "weak")) : null;
+        const level = !cfg.emptyGrid && withinBeat === 0 ? (map?.[beat] ?? (beat === 0 ? "primary" : "weak")) : null;
         make("rect", {
           x: handWidth,
           y,
@@ -593,7 +594,7 @@
         }
         const inHold=holds.some(h=>h.start<=s*stepQ&&s*stepQ<h.end);
         const countText = withinBeat === 0 ? (cfg.countWords[beat + 1] ?? String(beat + 1)) : cfg.countAnd;
-        if (!inHold && !(cfg.editorTimeline && (round?.beatQuarters ?? beatSteps*stepQ) < stepQ)) countLabels.push({ text: countText, x: handWidth + countWidth / 2, y: y + height * 0.63, beat: withinBeat === 0, primary: withinBeat === 0 && beat === 0 });
+        if (!cfg.emptyGrid && !inHold && !(cfg.editorTimeline && (round?.beatQuarters ?? beatSteps*stepQ) < stepQ)) countLabels.push({ text: countText, x: handWidth + countWidth / 2, y: y + height * 0.63, beat: withinBeat === 0, primary: withinBeat === 0 && beat === 0 });
       }
 
       // A coarse grid can have fewer rows than the meter has beats (e.g. 6/8).
@@ -833,5 +834,13 @@
     return svg;
   }
 
-  global.Play12Renderer = { render: renderPlay12, renderWindowed, collectMissingFingering, resolveDisplayFingering, defaults: DEFAULTS };
+  function renderEmpty(mount, {roundMarkerPlacement}) {
+    return renderPlay12({format:"play12-json",version:"0.1",
+      play12:{zero_pitch_class:"C"},score:{parts:[]}}, mount, {
+      emptyGrid:true, reserveRibbonGutters:true, zeroNote:"C", editorTimeline:true, gridResolution:"1/4",
+      roundMarkerPlacement, selection:{selectedMeasures:[],notes:[],totalQuarters:48}
+    });
+  }
+
+  global.Play12Renderer = { render: renderPlay12, renderEmpty, renderWindowed, collectMissingFingering, resolveDisplayFingering, defaults: DEFAULTS };
 })(window);

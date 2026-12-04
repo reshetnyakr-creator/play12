@@ -26,7 +26,8 @@
     if(tempo)playback={stage:playback.stage,rounds:tempoSteps,executionY:()=>playback.controller.executionY(),
       controller:playback,clock:{position:playback.clock.bpm}};
     const {stage,rounds}=playback, doc=stage.ownerDocument, last=rounds.length-1;
-    if(last<0)return null;
+    const empty=Boolean((tempo?playback.controller:playback).emptyMain);
+    if(last<0&&!empty)return null;
     const root=doc.createElement('div');
     root.id=tempo?'tempo-navigator':'round-navigator';
     root.className='round-navigator';
@@ -45,6 +46,12 @@
     const previous=button('▼',tempo?'Decrease tempo by 1 BPM':'Previous round');
     number.className='round-navigator-number';
 
+    if(empty){
+      number.textContent='—';
+      if(tempo){const unit=doc.createElement('small');unit.textContent='BPM';number.append(unit);}
+      for(const control of [next,number,previous])control.disabled=true;
+      root.inert=true;
+    }
     stage.append(root);
     stage.classList.add(tempo?'has-tempo-navigator':'has-round-navigator');
 
@@ -69,6 +76,7 @@
       number.dataset.authorTempo=String(original);
     }
     function update(position,source=author,atSource=original){
+      if(empty)return;
       const rounded=tempo?clamp(Math.round(position),bpmMin,bpmMax):position;
       const current=indexAt(rounds,rounded);
       musicalPosition=position;
@@ -110,11 +118,12 @@
       root.style.bottom=bottom+'px';
       travel=Math.max(0,area-root.offsetHeight-8);
       root.dataset.travel=String(travel*scaleY);
+      if(empty)return;
       const current=index;
       index=-1;
       update(tempo&&positionForOutline!==null?positionForOutline:smooth()?musicalPosition:rounds[Math.max(0,current)].start);
     }
-    const canMove=direction=>!root.hidden&&index+direction>=0&&index+direction<=last;
+    const canMove=direction=>!empty&&!root.hidden&&index+direction>=0&&index+direction<=last;
     function jump(target,animate=false){
       if(target===index||target<0||target>last)return false;
       if(tempo){

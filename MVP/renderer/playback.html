@@ -373,13 +373,14 @@
       startButton: document.getElementById('onboarding-start'),
       continueButton: document.getElementById('onboarding-continue')
     });
-    if (!mainMode || savedCompositionId) Promise.all([
-      savedCompositionId ? loadEditorDocument().then(doc => { if (!doc) throw new Error('Сохранённое произведение не найдено в этом браузере'); window.play12EditorDocument = doc; document.title = doc.title + ' — Play12'; return Play12Editor.effective(doc); }) : fetch(saintsReviewMode ? '../examples/when_the_saints_play12_beginner.play12.json' : '../examples/when_the_saints_manual.play12.json').then(r => r.json()),
+    const emptyMain = mainMode && !savedCompositionId;
+    Promise.all([
+      savedCompositionId ? loadEditorDocument().then(doc => { if (!doc) throw new Error('Сохранённое произведение не найдено в этом браузере'); window.play12EditorDocument = doc; document.title = doc.title + ' — Play12'; return Play12Editor.effective(doc); }) : emptyMain ? null : fetch(saintsReviewMode ? '../examples/when_the_saints_play12_beginner.play12.json' : '../examples/when_the_saints_manual.play12.json').then(r => r.json()),
       Play12CardThemes.loadReadyAssets({modularCards: mainMode}),
       saintsReviewMode ? fetch('../reviews/when_the_saints_manual_review.overlay.json').then(r => r.json()) : Promise.resolve(null)
     ]).then(([baseScore, cardTheme, seedReviewOverlay]) => {
       let score = baseScore;
-      const firstMarkedTempo = Number(baseScore.score.parts.flatMap(part => part.measures)
+      const firstMarkedTempo = Number(baseScore?.score.parts.flatMap(part => part.measures)
         .flatMap(measure => measure.tempo_marks || []).find(mark => Number(mark.bpm) > 0)?.bpm) || 120;
       const tempoMap = savedCompositionId ? score.editor.fermataTimeline?.tempoMap??score.editor.tempoMap : null;
       const originalTempo = tempoMap?.find(mark=>mark.at===0)?.bpm ?? firstMarkedTempo;
@@ -405,7 +406,7 @@
       const savedZeroMidi = localStorage.getItem(zeroStorageKey)==null?NaN:Number(localStorage.getItem(zeroStorageKey));
       const savedPitchClass = localStorage.getItem(zeroPitchClassStorageKey)==null?NaN:Number(localStorage.getItem(zeroPitchClassStorageKey));
       const pitchClasses = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-      const referenceZeroNote = Number.isInteger(score.play12.reference_zero_midi)
+      const referenceZeroNote = emptyMain ? 60 : Number.isInteger(score.play12.reference_zero_midi)
         ? score.play12.reference_zero_midi
         : Array.from({length: 88}, (_, index) => index + 21).find(midi => pitchClasses[midi % 12] === score.play12.zero_pitch_class);
       if (!Number.isInteger(referenceZeroNote)) throw new Error(`Не удалось определить reference zero для ${score.play12.zero_pitch_class}`);
@@ -424,14 +425,17 @@
         gridSelect: reviewGrid
       }) : null;
       if (reviewController) score = reviewController.effective();
-      const reviewMeasureCount = score.score.parts[0].measures.length;
-      const repetitionSegments = Play12Repetitions.detect(score);
+      const measures = score?.score.parts[0].measures ?? [];
+      const reviewMeasureCount = measures.length;
+      const repetitionSegments = score ? Play12Repetitions.detect(score) : null;
       const mainLandscape = () => mainMode && matchMedia('(min-width: 1024px) and (orientation: landscape)').matches &&
         !['phone-landscape','phone-portrait','tablet-portrait'].includes(window.Play12Responsive?.state);
       let rightMarkers = mainLandscape();
-      const render = resolution => Play12Renderer[savedCompositionId && mainMode ? "renderWindowed" : "render"](score, scoreRoot, {
+      const render = resolution => emptyMain ? Play12Renderer.renderEmpty(scoreRoot, {
+        roundMarkerPlacement:rightMarkers ? "right-top" : "left-top"
+      }) : Play12Renderer[savedCompositionId && mainMode ? "renderWindowed" : "render"](score, scoreRoot, {
         measureCount: reviewMeasureCount, gridResolution: resolution, grabMetricDetail: mainMode, candidatePreview: false, candidateDebug: false,
-        segments: repetitionSegments, roundMarkerPlacement: mainMode || !compositionReviewMode ? 'left-top' : 'side',
+        segments: repetitionSegments, reserveRibbonGutters: mainMode, roundMarkerPlacement: mainMode || !compositionReviewMode ? 'left-top' : 'side',
         ...(rightMarkers ? {roundMarkerPlacement: 'right-top'} : {}),
         onboardingLayout: !savedCompositionId, editorTimeline: !!savedCompositionId, unassignedDisplay: !!savedCompositionId, wrapCycles: !!savedCompositionId, noteSelectionEnabled: saintsReviewMode || mainMode,
         selectedEventId: reviewController?.getSelectedId(), onNoteSelect: eventId => { if(mainMode) window.play12Main?.select(eventId); else reviewController?.select(eventId); },
@@ -440,12 +444,12 @@
         countAnd: window.Play12I18n.isRu()?'И':'AND'
       });
       const gridOptions = ['1/4', '1/8', '1/16', '1/32', '1/64'];
-      const gridMetadata = score.play12.recommended_grid || score.play12.default_grid;
+      const gridMetadata = score?.play12.recommended_grid || score?.play12.default_grid;
       // Without per-composition metadata retain the established configured display default.
       const recommendedGrid = gridOptions.includes(gridMetadata) ? gridMetadata : reviewGrid.value;
       const unifiedGrid=mainMode||!compositionReviewMode;
       const gridStorageKey='play12.display-grid.v1:'+(savedCompositionId||'tutorial');
-      if(unifiedGrid){for(const option of [...reviewGrid.options])if(['1/32','1/64'].includes(option.value))option.remove();const saved=localStorage.getItem(gridStorageKey);reviewGrid.value=['1/4','1/8','1/16'].includes(saved)?saved:'1/4';}
+      if(unifiedGrid){for(const option of [...reviewGrid.options])if(['1/32','1/64'].includes(option.value))option.remove();const saved=emptyMain?null:localStorage.getItem(gridStorageKey);reviewGrid.value=['1/4','1/8','1/16'].includes(saved)?saved:'1/4';}
       else if (!compositionReviewMode) reviewGrid.value = recommendedGrid;
       const gridButton = document.getElementById('playback-grid');
       const syncGridButton = () => {
@@ -470,7 +474,7 @@
       const timelineOffset = saintsReviewMode ? Math.min(...globalStarts) : 0;
       const rounds = [];
       let globalMeasureStart = 0;
-      for (const measure of score.score.parts[0].measures.slice(0, reviewMeasureCount)) {
+      for (const measure of measures) {
         const time = measure.attributes.time;
         const expanded = savedCompositionId && score.editor.fermataTimeline?.rounds[measure.index];
         const metric=metricRounds?.[measure.index];
@@ -521,7 +525,7 @@
         metronomeButton: document.getElementById('metronome-toggle'),
         bpmMinus: document.getElementById('bpm-minus'), bpmPlus: document.getElementById('bpm-plus'),
         metronomeInput: document.getElementById('metronome'), countInInput: document.getElementById('count-in'),
-        musicAudioInput: document.getElementById('music-audio'), practiceModeInput: document.getElementById('practice-mode'), timelineOffset, rounds,
+        musicAudioInput: document.getElementById('music-audio'), practiceModeInput: document.getElementById('practice-mode'), timelineOffset, rounds, emptyMain,
         previousRoundButton: document.getElementById('previous-round'), nextRoundButton: document.getElementById('next-round'),
         loopInput: document.getElementById('loop'), loopGapInput: document.getElementById('loop-gap'), loopStartInput: loopStart, loopEndInput: loopEnd,
         metronomeVolumeInput: document.getElementById('metronome-volume'),
@@ -553,7 +557,7 @@
         const back = document.createElement('a');back.href='../editor/';back.textContent='Вернуться в редактор';bar.append(back);document.querySelector('main.playback-page').prepend(bar);
         reviewGrid.addEventListener('change',()=>{window.play12Playback.pauseImmediate();window.play12Playback.replaceSvg(render(reviewGrid.value));syncGridButton();});
       }
-      window.play12Playback.roundBoard = Play12RoundBoard.create({root: document.getElementById('round-loop-board'), playback: window.play12Playback, repetitions: repetitionSegments, title: baseScore.score.title, tutorial: tutorialMode});
+      window.play12Playback.roundBoard = Play12RoundBoard.create({root: document.getElementById('round-loop-board'), playback: window.play12Playback, repetitions: repetitionSegments, title: baseScore?.score.title, tutorial: tutorialMode});
       window.play12Playback.roundNavigator = Play12RoundNavigator.create(window.play12Playback);
       window.play12Playback.tempoNavigator = Play12TempoNavigator.create(window.play12Playback);
       window.play12Playback.syncTempoReference();
@@ -706,7 +710,7 @@
         window.play12Playback.replaceSvg(render(event.target.value));
         syncGridButton();
       });
-      if(unifiedGrid)reviewGrid.addEventListener('change',()=>localStorage.setItem(gridStorageKey,reviewGrid.value));
+      if(unifiedGrid&&!emptyMain)reviewGrid.addEventListener('change',()=>localStorage.setItem(gridStorageKey,reviewGrid.value));
       gridButton.addEventListener('click', () => {
         reviewGrid.value = unifiedGrid?Play12Playback.mainGridState(reviewGrid.value).next:Play12Playback.nextGridResolution(reviewGrid.value, recommendedGrid);
         reviewGrid.dispatchEvent(new Event('change'));
@@ -714,7 +718,7 @@
       window.play12Playback.stage.dataset.recommendedGrid = recommendedGrid;
       if(mainMode) {
         window.play12MainController = {
-          document: window.play12EditorDocument, playback: window.play12Playback,
+          document: window.play12EditorDocument ?? null, playback: window.play12Playback,
           refresh(nextDocument) {
             const p=window.play12Playback, position=p.clock.position;
             p.pauseImmediate(position);
@@ -738,7 +742,7 @@
         window.addEventListener('play12:responsive-layout', syncMarkerSide);
         window.dispatchEvent(new Event('play12:main-ready'));
       }
-      if (playbackParams.has('at')) window.play12Playback.seek(Number(playbackParams.get('at')));
+      if (!emptyMain && playbackParams.has('at')) window.play12Playback.seek(Number(playbackParams.get('at')));
       localStorage.removeItem('play12.ui-module-position.play-mode');
       window.play12DraggableModules = Play12DraggableModules.init({
         boundary: document.getElementById('playback-stage'),

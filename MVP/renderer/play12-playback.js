@@ -327,9 +327,11 @@
       this.loopGap = null;
       this.lastPulseIndex = null;
       this.loopWrapCount = 0;
-      this.beatQuarters = this.rounds[0].beatQuarters;
-      this.beatsPerMeasure = this.rounds[0].beats;
-      this.measureQuarters = this.rounds[0].measureQuarters;
+      this.emptySignature = this.emptyMain ? {beatQuarters:1, beats:4, measureQuarters:4} : null;
+      const signature = this.rounds[0] ?? this.emptySignature;
+      this.beatQuarters = signature.beatQuarters;
+      this.beatsPerMeasure = signature.beats;
+      this.measureQuarters = signature.measureQuarters;
       this.lastPlaybackPosition = null;
       this.robotEvents = new Map();
       this.practiceSettings = { practiceLeftHandEnabled: true, practiceRightHandEnabled: true, oneSkillMode: false, activeSkillId: null };
@@ -665,6 +667,7 @@
       return this.playline.getBoundingClientRect().top - this.stage.getBoundingClientRect().top;
     }
     signatureAt(position) {
+      if (this.emptyMain) return this.emptySignature;
       return this.rounds.find(round => position >= round.start - EPSILON && position < round.end - EPSILON) || this.rounds[this.rounds.length - 1];
     }
     resetRobotNotes() {
@@ -1213,6 +1216,7 @@
       this.pauseImmediate(this.rounds[clamp(index + direction, 0, this.rounds.length - 1)].start);
     }
     commandAvailable(action) {
+      if (this.emptyMain) return false;
       if (this.roundNavigator && ['previous-round','next-round'].includes(action)) return this.roundNavigator.canMove(action==='previous-round'?-1:1);
       if (action === 'previous-round') return !!this.roundBoard?.navigate && !this.roundBoard.root?.hidden && !this.roundBoard.root?.inert && !this.roundBoard.root?.querySelector?.('#round-previous')?.disabled;
       if (action === 'next-round') return !!this.roundBoard?.navigate && !this.roundBoard.root?.hidden && !this.roundBoard.root?.inert && !this.roundBoard.root?.querySelector?.('#round-next')?.disabled;
@@ -1666,7 +1670,7 @@
     updateControls() {
       this.syncMetronomeIndicator();
       const busy = this.clock.running || !!this.preRollPrep || !!this.countIn || !!this.waitingForInput || !!this.loopGap;
-      this.playButton.disabled = busy;
+      this.playButton.disabled = this.emptyMain || busy;
       this.pauseButton.disabled = !busy || this.pauseTarget != null;
       this.stage.dataset.state = this.preRollPrep ? "pre-roll-prep" : this.countIn ? "count-in" : this.loopGap ? "loop-gap" : this.waitingForInput ? "waiting_for_input" : this.pauseTarget != null ? "pause-queued" : this.clock.running ? "playing" : "paused";
       const playing = this.clock.running && this.clock.position < this.totalQuarters - EPSILON;

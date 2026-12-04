@@ -414,14 +414,37 @@ function bindDrag(){
   }
 }
 
-function ready(){if(controller)return;controller=window.play12MainController;if(!controller)return;doc=controller.document;revision=doc.revision;D.activate(doc.id);layout.classList.remove('main-layout-unloaded');empty.hidden=true;$('playback-stage').hidden=false;tools.replaceChildren();
+function ready(){if(controller)return;controller=window.play12MainController;if(!controller)return;doc=controller.document;layout.classList.remove('main-layout-unloaded');empty.hidden=true;$('playback-stage').hidden=false;tools.replaceChildren();
+let localeState=null;
+if(doc){
+  revision=doc.revision;
+  D.activate(doc.id);
 center.insertBefore(element('p',null,{id:'main-coverage',role:'status',hidden:''}),fieldHost);showCoverage();
 const editTools=element('div',null,{id:'main-edit-tools'}),undo=button(t('Отменить'),()=>{if(editorAdapter.undo()){cache();refresh();}}),redo=button(t('Повторить'),()=>{if(editorAdapter.redo()){cache();refresh();}}),saveButton=button(t('Сохранить изменения'),save);undo.id='main-undo';redo.id='main-redo';undo.title=t('Отменить');undo.setAttribute('aria-label',t('Отменить'));undo.textContent='↶';redo.title=t('Повторить');redo.setAttribute('aria-label',t('Повторить'));redo.textContent='↷';saveButton.id='main-save';editTools.append(undo,redo,saveButton,button(t('Готово'),()=>mode(false)));const fingers=element('div',null,{id:'main-fingers'});fingers.append(element('span','',{id:'main-selection'}));for(let i=1;i<=5;i++)fingers.append(button(String(i),()=>apply(i)));fingers.setAttribute('role','dialog');fingers.setAttribute('aria-label',t('Выбор пальца'));fingers.hidden=true;document.body.append(fingers);tools.append(editTools);
 const raw=localStorage.getItem('play12.main.draft:'+doc.id);if(raw){try{const draft=JSON.parse(raw);if(draft.revision===revision&&confirm(t('Восстановить несохранённые изменения аппликатуры?'))){doc=draft.document??{...doc,...draft.changes};dirty=true;refresh();}else if(draft.revision!==revision)status.textContent=t('Есть черновик другой версии. Он сохранён в этом браузере; экспортируйте его в режиме разработчика.');}catch(e){error(e);}}
-let localeState=null;try{localeState=JSON.parse(sessionStorage.getItem('play12.main.locale-state:'+doc.id));sessionStorage.removeItem('play12.main.locale-state:'+doc.id);}catch(_){}if(localeState?.practice){controller.playback.setPracticeSettings(localeState.practice);controller.playback.setMetronome(localeState.metronome===true,false);controller.playback.musicAudioInput.checked=localeState.music!==false;}
+try{localeState=JSON.parse(sessionStorage.getItem('play12.main.locale-state:'+doc.id));sessionStorage.removeItem('play12.main.locale-state:'+doc.id);}catch(_){}if(localeState?.practice){controller.playback.setPracticeSettings(localeState.practice);controller.playback.setMetronome(localeState.metronome===true,false);controller.playback.musicAudioInput.checked=localeState.music!==false;}
 controller.playback.onScoreWindowChange=()=>{bindDrag();if(selected){const visible=[...$('play12-score').querySelectorAll('g[data-event-id]')].some(g=>g.dataset.eventId===selected);if(!visible)selected=null;sync();}};
-const at=Number(sessionStorage.getItem('play12.main.position:'+doc.id));if(Number.isFinite(at)&&at>=0)controller.playback.seek(at);bindDrag();shell=Play12TrainingShell.create({runtime:{midiDiagnostic:window.play12MidiDiagnostic,stage:$('playback-stage'),pianoView:controller.playback.pianoView,playback:controller.playback},root:layout,playbackHost:fieldHost,controlRow,pianoHost,footer,zones:{left,center,right},controls:[$('metronome-board').parentElement,$('practice-board')]});
-footer.prepend($('keyboard-range-warning'));$('onboarding-choose-zero').hidden=false;$('round-loop-board').hidden=false;shell.mount();mode(new URLSearchParams(location.search).get('mode')==='edit'||dirty);connectMidi();if(window.play12MidiDiagnostic)installRangeAdaptation(window.play12MidiDiagnostic);if(controller.playback.transposeDelta)checkTransposedFingering();if(localeState?.selected&&editing)select(localeState.selected);library().catch(error);}
+const at=Number(sessionStorage.getItem('play12.main.position:'+doc.id));if(Number.isFinite(at)&&at>=0)controller.playback.seek(at);bindDrag();  }
+shell=Play12TrainingShell.create({runtime:{midiDiagnostic:window.play12MidiDiagnostic,stage:$('playback-stage'),pianoView:controller.playback.pianoView,playback:controller.playback},root:layout,playbackHost:fieldHost,controlRow,pianoHost,footer,zones:{left,center,right},controls:[$('metronome-board').parentElement,$('practice-board')]});
+footer.prepend($('keyboard-range-warning'));
+$('onboarding-choose-zero').hidden=false;
+$('round-loop-board').hidden=false;
+shell.mount();
+connectMidi();
+if(doc){
+  mode(new URLSearchParams(location.search).get('mode')==='edit'||dirty);
+  if(window.play12MidiDiagnostic)installRangeAdaptation(window.play12MidiDiagnostic);
+  if(controller.playback.transposeDelta)checkTransposedFingering();
+  if(localeState?.selected&&editing)select(localeState.selected);
+}else{
+  for(const control of document.querySelectorAll('#playline button, #practice-loop-board button, #metronome-board button')){
+    control.disabled=true;
+    if(control.hasAttribute('aria-pressed'))control.setAttribute('aria-pressed','false');
+  }
+  $('round-timeline').inert=true;
+}
+library().catch(error);
+}
 
 let lastAction=-Infinity,lastTick=performance.now();const activeInput=()=>{lastAction=performance.now();};for(const type of ['pointerdown','keydown'])document.addEventListener(type,activeInput,{passive:true});
 const activityTimer=setInterval(()=>{const now=performance.now(),elapsed=now-lastTick;lastTick=now;if(doc&&!document.hidden&&elapsed<5000&&(controller?.playback.clock.running||now-lastAction<15000)){const state=D.addActivity(elapsed);$('main-practice-time').textContent=t('Время занятий: ')+Math.floor(state.practiceMs/60000)+t(' мин');}},1000);
