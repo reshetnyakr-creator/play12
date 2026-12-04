@@ -1,7 +1,7 @@
 // Real sequential course, without seeded progress or fabricated success events.
 const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
-const base=process.env.PLAY12_TEST_BASE_URL||'http://127.0.0.1:8768',out=process.env.PLAY12_TEST_OUTPUT_DIR||'/tmp/play12-interaction-acceptance/course';if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local server required');fs.mkdirSync(out,{recursive:true});
-(async()=>{const b=await chromium.launch({headless:true,executablePath:process.env.PLAY12_TEST_CHROMIUM,args:['--single-process','--in-process-gpu','--disable-gpu','--disable-software-rasterizer']}),p=await b.newPage({viewport:{width:Number(process.env.PLAY12_TEST_WIDTH)||1440,height:Number(process.env.PLAY12_TEST_HEIGHT)||900}}),errors=[],checks=[];p.on('pageerror',e=>{errors.push(e.stack);console.error(e.stack);});await p.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());await p.addInitScript(()=>{window.courseLoadErrors=[];window.addEventListener('play12:load-error',e=>courseLoadErrors.push(e.detail));});const cdp=await p.context().newCDPSession(p);const state=()=>p.evaluate(()=>play12Onboarding.getState()),guide=g=>p.waitForFunction(g=>play12Onboarding.getState().practiceGuideStage===g,g,{timeout:60000}),shot=async n=>{await p.waitForTimeout(220);await p.screenshot({path:`${out}/${n}.png`});};
+const base=process.env.PLAY12_TEST_BASE_URL||'http://127.0.0.1:8768',out=process.env.PLAY12_TEST_OUTPUT_DIR||'/tmp/play12-interaction-acceptance/course';if(!['localhost','127.0.0.1','play12.pro'].includes(new URL(base).hostname))throw Error('Use a local server or Play12 production');fs.mkdirSync(out,{recursive:true});
+(async()=>{const b=await chromium.launch({headless:true,executablePath:process.env.PLAY12_TEST_CHROMIUM,args:['--disable-gpu']}),p=await b.newPage({viewport:{width:Number(process.env.PLAY12_TEST_WIDTH)||1440,height:Number(process.env.PLAY12_TEST_HEIGHT)||900}}),errors=[],checks=[];p.on('pageerror',e=>{errors.push(e.stack);console.error(e.stack);});await p.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());await p.addInitScript(()=>{window.courseLoadErrors=[];window.addEventListener('play12:load-error',e=>courseLoadErrors.push(e.detail));});const cdp=await p.context().newCDPSession(p);const state=()=>p.evaluate(()=>play12Onboarding.getState()),guide=g=>p.waitForFunction(g=>play12Onboarding.getState().practiceGuideStage===g,g,{timeout:60000}),shot=async n=>{await p.waitForTimeout(220);await p.screenshot({path:`${out}/${n}.png`});};
 const key=async midi=>{const l=p.locator(`.piano-key[data-midi="${midi}"]`),r=await l.boundingBox();await l.click({position:{x:r.width/2,y:r.height*.9}});};
 const geometry=async()=>{const a=await p.evaluate(()=>({piano:document.getElementById('piano-view').getBoundingClientRect().toJSON(),w:innerWidth,h:innerHeight,scroll:document.documentElement.scrollWidth}));assert(a.piano.x>=-1&&a.piano.right<=a.w+1&&a.piano.bottom<=a.h+1&&a.scroll<=a.w,JSON.stringify(a));return a;};
 const skipMusic = process.env.PLAY12_TEST_SKIP_MUSIC === '1';
@@ -81,7 +81,17 @@ const initial=await p.evaluate(()=>({bpm:play12Playback.clock.bpm,original:play1
 assert.equal(initial.original,0);assert.equal(initial.metro,false);
 assert.equal(initial.loop.loop,false);assert.equal(initial.loop.precount,false);
 checks.push('Practice introduction displays Off with both hands On, Loop and Pre-count Off');
-await shot('03-practice-whole');await p.reload();await p.waitForFunction(()=>window.play12Playback);await p.locator('#onboarding-continue').click();await p.waitForFunction(()=>document.querySelector('#play12-score svg')?.getBoundingClientRect().height>0);assert.deepEqual(await p.evaluate(()=>courseLoadErrors),[]);checks.push('real saved progress resumed after reload');await guide('enable');
+await shot('03-practice-whole');
+const board = await p.locator('#practice-loop-board').boundingBox();
+const topRow = await p.locator('#practice-board').boundingBox();
+const timeline = await p.locator('#round-timeline').boundingBox();
+const lower = await p.locator('#round-precount-toggle').boundingBox();
+const skip = await skipButton.boundingBox();
+assert(topRow.y + topRow.height <= timeline.y && timeline.y + timeline.height <= lower.y && lower.y + lower.height <= board.y + board.height);
+assert(skip.x >= board.x + board.width || skip.x + skip.width <= board.x || skip.y + skip.height <= board.y || skip.y >= board.y + board.height,
+  JSON.stringify({board,skip}));
+await skipButton.click({trial:true});
+await p.reload();await p.waitForFunction(()=>window.play12Playback);await p.locator('#onboarding-continue').click();await p.waitForFunction(()=>document.querySelector('#play12-score svg')?.getBoundingClientRect().height>0);assert.deepEqual(await p.evaluate(()=>courseLoadErrors),[]);checks.push('real saved progress resumed after reload');await guide('enable');
 await p.getByText(isEnglish ? 'Now turn on Practice.' : 'Теперь включи практику', {exact:true}).waitFor();
 assert.equal(await p.locator('#practice-board-mode').innerText(), isEnglish ? 'Practice' : 'Практика');
 await shot('03-practice-localized');

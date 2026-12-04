@@ -26,6 +26,10 @@ body.tutorial-main-aligned{background:#faf9fc}
   color: var(--play12-button-ink, #111);
   transition: color var(--play12-button-motion, .25s ease), background-color var(--play12-button-motion, .25s ease), border-color var(--play12-button-motion, .25s ease);
 }
+/* Keep the compact Practice zone clear of the viewport-level lesson action. */
+.tutorial-main-aligned:has(> #onboarding-skip:not([hidden])) .is-three-narrow > .tutorial-right {
+  padding-top: 60px;
+}
 .tutorial-main-aligned #onboarding-skip:hover {
   background: var(--play12-button-orange, #e96e40);
   border-color: var(--play12-button-orange, #e96e40);

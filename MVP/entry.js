@@ -2,10 +2,13 @@
 (async function(){'use strict';const P=Play12Routes,lang=document.documentElement.lang==='ru'?'ru':'en',kind=P.kind(location.pathname);window.__PLAY12_LOCALE__=lang;window.__PLAY12_MAIN__=kind==='main';if(kind==='tutorial'&&sessionStorage.getItem('play12.tutorial.locale-resume')==='true'){window.__PLAY12_TUTORIAL_LOCALE_RESUME__=true;sessionStorage.removeItem('play12.tutorial.locale-resume');}
 const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=reject;document.head.append(s);});
 if(kind==='main'){await load('/MVP/editor/core.js?v=refine-14');await load('/MVP/main/data.js?v=en-routes-1');const q=new URLSearchParams(location.search);if(!q.has('composition')){const id=Play12MainData.workspace().activeId;if(id&&await Play12Editor.Store.get(id)){q.set('composition',id);history.replaceState(null,'',location.pathname+'?'+q+location.hash);}}}
-const endpoint=kind==='import'?'/MVP/import/page.html':'/MVP/renderer/playback.html';const response=await fetch(endpoint+(kind==='import'?'?v=design-v1':kind==='main'?'?v=main-empty-1':'?v=design-v1'));if(!response.ok)throw Error('HTTP '+response.status);let source=await response.text();
+const endpoint=kind==='import'?'/MVP/import/page.html':'/MVP/renderer/playback.html';const response=await fetch(endpoint+(kind==='import'?'?v=design-v1':kind==='main'?'?v=main-empty-1':'?v=tutorial-correction-v1'));if(!response.ok)throw Error('HTTP '+response.status);let source=await response.text();
 const base=kind==='import'?'/MVP/import/':'/MVP/renderer/';source=source.replace(/<html lang="[^"]+">/,'<html lang="'+lang+'">').replace('<head>','<head><link rel="canonical" href="https://play12.pro'+P.path(kind,lang)+'"><meta name="robots" content="noindex"><base href="'+base+'"><script>window.__PLAY12_LOCALE__="'+lang+'";window.__PLAY12_MAIN__='+String(kind==='main')+';<\/script><script src="/MVP/routes.js?v=en-routes-1"><\/script><script src="/MVP/ui-locale.js?v=import-workflow-1"><\/script>');
 if(kind==='tutorial')source=source.replace(/(play12-(?:i18n|onboarding|round-board)\.js)\?v=stage23[35]/g,'$1?v=stage236');
 if(kind==='tutorial')source=source
+  .replace(/((?:play12-onboarding\.(?:js|css)|tutorial-layout\.(?:js|css))\?v=)[^"']+/g,'$1tutorial-correction-v1')
+  .replace('cards-svg-theme.js?v=approved-strips-1','cards-svg-theme.js?v=cards-modular-1')
+  .replace('piano-view.js?v=mobile-1','piano-view.js?v=tutorial-correction-v1')
   .replace('<header class="mvp-site-header">','<header class="mvp-site-header" data-play12-header>')
   .replace('play12-buttons.css?v=1','play12-buttons.css?v=design-v1')
   .replace('</head>','<link rel="stylesheet" href="/assets/play12-header.css?v=design-v1"><script defer src="/assets/play12-header.js?v=design-v1"><\/script></head>');
