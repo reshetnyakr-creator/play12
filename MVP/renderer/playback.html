@@ -374,9 +374,10 @@
       continueButton: document.getElementById('onboarding-continue')
     });
     const emptyMain = mainMode && !savedCompositionId;
+    const tutorialMode = !mainMode && !compositionReviewMode;
     Promise.all([
       savedCompositionId ? loadEditorDocument().then(doc => { if (!doc) throw new Error('Сохранённое произведение не найдено в этом браузере'); window.play12EditorDocument = doc; document.title = doc.title + ' — Play12'; return Play12Editor.effective(doc); }) : emptyMain ? null : fetch(saintsReviewMode ? '../examples/when_the_saints_play12_beginner.play12.json' : '../examples/when_the_saints_manual.play12.json').then(r => r.json()),
-      Play12CardThemes.loadReadyAssets({modularCards: mainMode}),
+      Play12CardThemes.loadReadyAssets({modularCards: mainMode || tutorialMode}),
       saintsReviewMode ? fetch('../reviews/when_the_saints_manual_review.overlay.json').then(r => r.json()) : Promise.resolve(null)
     ]).then(([baseScore, cardTheme, seedReviewOverlay]) => {
       let score = baseScore;
@@ -384,7 +385,6 @@
         .flatMap(measure => measure.tempo_marks || []).find(mark => Number(mark.bpm) > 0)?.bpm) || 120;
       const tempoMap = savedCompositionId ? score.editor.fermataTimeline?.tempoMap??score.editor.tempoMap : null;
       const originalTempo = tempoMap?.find(mark=>mark.at===0)?.bpm ?? firstMarkedTempo;
-      const tutorialMode = !mainMode && !compositionReviewMode;
       const tempoStorageKey = tutorialMode ? "play12.tutorial.tempo.v1" : null;
       let savedTempo = {};
       try { if(tutorialMode) savedTempo = JSON.parse(localStorage.getItem(tempoStorageKey)) || {}; } catch (_) {}
@@ -463,6 +463,7 @@
         zeroMidi: initialZeroMidi,
         colors: Play12Renderer.defaults.colors,
         cardTheme,
+        useGeometricKeys: tutorialMode,
         minMidi: 21,
         maxMidi: 108
       });

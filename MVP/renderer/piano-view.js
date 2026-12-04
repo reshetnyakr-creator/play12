@@ -83,8 +83,8 @@
     }
 
     usesDesktopGeometry() {
-      return this.desktopWindow && global.Play12Responsive?.state === "desktop" &&
-        this.mount.parentElement?.parentElement?.previousElementSibling?.classList.contains("is-proportional");
+      return this.useGeometricKeys || (this.desktopWindow && global.Play12Responsive?.state === "desktop" &&
+        this.mount.parentElement?.parentElement?.previousElementSibling?.classList.contains("is-proportional"));
     }
 
     render(zeroMidi) {
@@ -95,6 +95,9 @@
       this.generatedBounds = this.desktopGeometry ? desktopBounds() : null;
       const viewHeight = this.desktopGeometry ? DESKTOP_HEIGHT : VIEW_HEIGHT;
       const viewWidth = this.desktopGeometry ? this.generatedBounds.get(FULL_MAX_MIDI).right : PIANO_WIDTH;
+      this.referenceWidth = viewWidth;
+      this.referenceHeight = viewHeight;
+      if (this.useGeometricKeys) this.cropWidth = viewWidth;
       const outer = element("svg", { viewBox:`0 0 ${viewWidth} ${viewHeight}`,
         preserveAspectRatio:"xMidYMid meet", role:"img", "aria-label":global.Play12I18n?.isRu?.()?`Фортепианная клавиатура Play12, MIDI ${zeroMidi} = 0`:`Play12 piano keyboard, MIDI ${zeroMidi} = 0` });
       outer.classList.add("play12-piano-svg","play12-piano-composite");
@@ -157,8 +160,13 @@
           if(midi>=FULL_MIN_MIDI&&midi<=FULL_MAX_MIDI)continue;
           let reference=midi;while(reference<FULL_MIN_MIDI)reference+=12;while(reference>FULL_MAX_MIDI)reference-=12;
           const original=faces[reference-FULL_MIN_MIDI],shift=(midi-reference)/12*octave,path=original.path.cloneNode(true);
-          path.removeAttribute('id');path.setAttribute('transform',`translate(${shift} 0) ${path.getAttribute('transform')||''}`);original.path.parentElement.appendChild(path);
-          const b=original.bounds;indexedFaces.push({path,midi,bounds:{...b,left:b.left+shift,right:b.right+shift}});
+          const b=original.bounds;
+          const bounds={...b,left:b.left+shift,right:b.right+shift};
+          path.removeAttribute('id');
+          if (this.desktopGeometry) path.setAttribute('d', keyFace(bounds, WHITE.has(modulo(midi,12)) ? 1.15 : 1.5));
+          else path.setAttribute('transform',`translate(${shift} 0) ${path.getAttribute('transform')||''}`);
+          original.path.parentElement.appendChild(path);
+          indexedFaces.push({path,midi,bounds});
         }
         this.keyboardSvg.style.overflow='visible';
       }
@@ -183,7 +191,7 @@
       const first=allAnchors.get(displayMin),last=allAnchors.get(displayMax);
       if(!first||!last)throw new Error(`Unsupported Piano View range: ${this.minMidi}–${this.maxMidi}`);
       this.cropLeft=this.visualWindow?Math.min(...[...keyAnchors.values()].map(anchor=>anchor.left)):Math.max(0,Math.min(...[...keyAnchors.values()].map(anchor=>anchor.left)));
-      this.cropRight=this.visualWindow?Math.max(...[...keyAnchors.values()].map(anchor=>anchor.right)):Math.min(PIANO_WIDTH,Math.max(...[...keyAnchors.values()].map(anchor=>anchor.right)));
+      this.cropRight=this.visualWindow?Math.max(...[...keyAnchors.values()].map(anchor=>anchor.right)):Math.min(this.useGeometricKeys ? this.referenceWidth : PIANO_WIDTH,Math.max(...[...keyAnchors.values()].map(anchor=>anchor.right)));
       this.cropWidth=this.cropRight-this.cropLeft;
       this.svg.setAttribute("viewBox",`${this.cropLeft} 0 ${this.cropWidth} ${this.desktopGeometry ? DESKTOP_HEIGHT : VIEW_HEIGHT}`);
       this.mount.dataset.keyCount=String(this.keys.size);
@@ -371,19 +379,21 @@
         this.mount.style.height = `${viewHeight * scale}px`;
         return;
       }
+      const referenceWidth = this.useGeometricKeys ? this.referenceWidth : PIANO_WIDTH;
+      const referenceHeight = this.useGeometricKeys ? this.referenceHeight : VIEW_HEIGHT;
       if(parent.classList.contains("mvp-piano-host")||this.mount.classList.contains("is-fixed-piano-view")){
         const availableWidth=this.mount.classList.contains("is-fixed-piano-view")
           ? Math.max(0,global.innerWidth-24)
           : Math.max(0,parent.clientWidth);
-        if(this.desktopWindow){const scale=availableWidth/PIANO_WIDTH;this.mount.style.width=`${(this.workspaceRange?this.cropWidth:PIANO_WIDTH)*scale}px`;this.mount.style.height=`${VIEW_HEIGHT*scale}px`;return;}
-        if(this.visualWindow){const visualWidth=Math.min(availableWidth,Math.max(36,this.cropWidth*.5),Math.max(72,Math.min(global.Play12Responsive?.state==="tablet-portrait"?300:180,(global.visualViewport?.height||global.innerHeight)*(global.Play12Responsive?.state==="phone-portrait"?.18:.25)))*this.cropWidth/VIEW_HEIGHT);this.mount.style.width=`${visualWidth}px`;this.mount.style.height=`${visualWidth*VIEW_HEIGHT/this.cropWidth}px`;return;}
+        if(this.desktopWindow){const scale=availableWidth/referenceWidth;this.mount.style.width=`${(this.workspaceRange?this.cropWidth:referenceWidth)*scale}px`;this.mount.style.height=`${referenceHeight*scale}px`;return;}
+        if(this.visualWindow){const visualWidth=Math.min(availableWidth,Math.max(36,this.cropWidth*.5),Math.max(72,Math.min(global.Play12Responsive?.state==="tablet-portrait"?300:180,(global.visualViewport?.height||global.innerHeight)*(global.Play12Responsive?.state==="phone-portrait"?.18:.25)))*this.cropWidth/referenceHeight);this.mount.style.width=`${visualWidth}px`;this.mount.style.height=`${visualWidth*referenceHeight/this.cropWidth}px`;return;}
         const fullWidth=Math.max(1100,availableWidth);
-        this.mount.style.width=`${fullWidth*this.cropWidth/PIANO_WIDTH}px`;
-        this.mount.style.height=`${fullWidth*VIEW_HEIGHT/PIANO_WIDTH}px`;
+        this.mount.style.width=`${fullWidth*this.cropWidth/referenceWidth}px`;
+        this.mount.style.height=`${fullWidth*referenceHeight/referenceWidth}px`;
         return;
       }
-      const fullWidth=Math.min(parent.clientWidth-2,availableHeight*PIANO_WIDTH/VIEW_HEIGHT+18);
-      this.mount.style.width=`${fullWidth*this.cropWidth/PIANO_WIDTH}px`;
+      const fullWidth=Math.min(parent.clientWidth-2,availableHeight*referenceWidth/referenceHeight+18);
+      this.mount.style.width=`${fullWidth*this.cropWidth/referenceWidth}px`;
       this.mount.style.height="";
     }
     syncContainer(){
