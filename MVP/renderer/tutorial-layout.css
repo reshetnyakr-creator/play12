@@ -21,7 +21,6 @@ body.tutorial-main-aligned{background:#faf9fc}
   position: fixed;
   inset: max(var(--mvp-skip-top, 78px), env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto auto;
   z-index: 10003;
-
 }
 /* Keep the compact Practice zone clear of the viewport-level lesson action. */
 .tutorial-main-aligned:has(> #onboarding-skip:not([hidden])) .is-three-narrow > .tutorial-right {
@@ -46,7 +45,10 @@ body.tutorial-main-aligned{background:#faf9fc}
 /* Touch landscape keeps its 160px workspace. Put the board below Skip
    throughout the horizontal transition between lesson panes. */
 html[data-device-mode="phone-landscape"] .tutorial-main-aligned:has(> #onboarding-skip:not([hidden])) .is-three-narrow > .tutorial-right {
-  padding-top: 52px;
+  padding-top: 46px;
+}
+html[data-device-mode="phone-landscape"] .tutorial-main-aligned #onboarding-skip {
+  top: max(72px, env(safe-area-inset-top));
 }
 .tutorial-main-aligned .mvp-control-row{display:none!important}
 .tutorial-main-aligned .mvp-listen-complete-action{position:fixed;bottom:calc(var(--training-footer-height,260px) + 16px);right:24px;z-index:10005}

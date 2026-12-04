@@ -1,0 +1,312 @@
+{
+  "ru-1440x900": {
+    "checks": [
+      "native P -> actual musical start -> OK12",
+      "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+      "real saved progress resumed after reload",
+      "real on-screen piano -> metronome-info",
+      "real on-screen piano -> round-info",
+      "metronome completed after five accepted actions, before whole-song end",
+      "real on-screen piano -> final-instruction",
+      "two separately completed passes of rounds 2\u20134",
+      "real on-screen piano -> completed"
+    ],
+    "errors": [],
+    "geometry": {
+      "piano": {
+        "x": 12,
+        "y": 628.71875,
+        "width": 1416,
+        "height": 230.28125,
+        "top": 628.71875,
+        "right": 1428,
+        "bottom": 859,
+        "left": 12
+      },
+      "w": 1440,
+      "h": 900,
+      "scroll": 1440
+    },
+    "input": "native browser mouse, keyboard and emulated touch on screen piano; no hardware",
+    "completed": true
+  },
+  "ru-1180x820": {
+    "checks": [
+      "native P -> actual musical start -> OK12",
+      "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+      "real saved progress resumed after reload",
+      "real on-screen piano -> metronome-info",
+      "real on-screen piano -> round-info",
+      "metronome completed after five accepted actions, before whole-song end",
+      "real on-screen piano -> final-instruction",
+      "two separately completed passes of rounds 2\u20134",
+      "real on-screen piano -> completed"
+    ],
+    "errors": [],
+    "geometry": {
+      "piano": {
+        "x": 12,
+        "y": 591,
+        "width": 1156,
+        "height": 188,
+        "top": 591,
+        "right": 1168,
+        "bottom": 779,
+        "left": 12
+      },
+      "w": 1180,
+      "h": 820,
+      "scroll": 1180
+    },
+    "input": "native browser mouse, keyboard and emulated touch on screen piano; no hardware",
+    "completed": true
+  },
+  "ru-820x1180": {
+    "checks": [
+      "native P -> actual musical start -> OK12",
+      "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+      "real saved progress resumed after reload",
+      "real on-screen piano -> metronome-info",
+      "real on-screen piano -> round-info",
+      "metronome completed after five accepted actions, before whole-song end",
+      "real on-screen piano -> final-instruction",
+      "two separately completed passes of rounds 2\u20134",
+      "real on-screen piano -> completed"
+    ],
+    "errors": [],
+    "geometry": {
+      "piano": {
+        "x": 292.5,
+        "y": 1039.640625,
+        "width": 235,
+        "height": 99.359375,
+        "top": 1039.640625,
+        "right": 527.5,
+        "bottom": 1139,
+        "left": 292.5
+      },
+      "w": 820,
+      "h": 1180,
+      "scroll": 820
+    },
+    "input": "native browser mouse, keyboard and emulated touch on screen piano; no hardware",
+    "completed": true
+  },
+  "ru-375x667": {
+    "checks": [
+      "native P -> actual musical start -> OK12",
+      "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+      "real saved progress resumed after reload",
+      "real on-screen piano -> metronome-info",
+      "real on-screen piano -> round-info",
+      "metronome completed after five accepted actions, before whole-song end",
+      "real on-screen piano -> final-instruction",
+      "two separately completed passes of rounds 2\u20134",
+      "real on-screen piano -> completed"
+    ],
+    "errors": [],
+    "geometry": {
+      "piano": {
+        "x": 70,
+        "y": 528.640625,
+        "width": 235,
+        "height": 99.359375,
+        "top": 528.640625,
+        "right": 305,
+        "bottom": 628,
+        "left": 70
+      },
+      "w": 375,
+      "h": 667,
+      "scroll": 375
+    },
+    "input": "native browser mouse, keyboard and emulated touch on screen piano; no hardware",
+    "completed": true
+  },
+  "ru-667x375": {
+    "checks": [
+      "native P -> actual musical start -> OK12",
+      "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+      "real saved progress resumed after reload",
+      "real on-screen piano -> metronome-info",
+      "real on-screen piano -> round-info",
+      "metronome completed after five accepted actions, before whole-song end",
+      "real on-screen piano -> final-instruction",
+      "two separately completed passes of rounds 2\u20134",
+      "real on-screen piano -> completed"
+    ],
+    "errors": [],
+    "geometry": {
+      "piano": {
+        "x": 222.640625,
+        "y": 270,
+        "width": 221.703125,
+        "height": 74,
+        "top": 270,
+        "right": 444.34375,
+        "bottom": 344,
+        "left": 222.640625
+      },
+      "w": 667,
+      "h": 375,
+      "scroll": 667
+    },
+    "input": "native browser mouse, keyboard and emulated touch on screen piano; no hardware",
+    "completed": true
+  },
+  "en-1440x900": {
+    "checks": [
+      "native P -> actual musical start -> OK12",
+      "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+      "real saved progress resumed after reload",
+      "real on-screen piano -> metronome-info",
+      "real on-screen piano -> round-info",
+      "metronome completed after five accepted actions, before whole-song end",
+      "real on-screen piano -> final-instruction",
+      "two separately completed passes of rounds 2\u20134",
+      "real on-screen piano -> completed"
+    ],
+    "errors": [],
+    "geometry": {
+      "piano": {
+        "x": 12,
+        "y": 628.71875,
+        "width": 1416,
+        "height": 230.28125,
+        "top": 628.71875,
+        "right": 1428,
+        "bottom": 859,
+        "left": 12
+      },
+      "w": 1440,
+      "h": 900,
+      "scroll": 1440
+    },
+    "input": "native browser mouse, keyboard and emulated touch on screen piano; no hardware",
+    "completed": true
+  },
+  "en-1180x820": {
+    "checks": [
+      "native P -> actual musical start -> OK12",
+      "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+      "real saved progress resumed after reload",
+      "real on-screen piano -> metronome-info",
+      "real on-screen piano -> round-info",
+      "metronome completed after five accepted actions, before whole-song end",
+      "real on-screen piano -> final-instruction",
+      "two separately completed passes of rounds 2\u20134",
+      "real on-screen piano -> completed"
+    ],
+    "errors": [],
+    "geometry": {
+      "piano": {
+        "x": 12,
+        "y": 591,
+        "width": 1156,
+        "height": 188,
+        "top": 591,
+        "right": 1168,
+        "bottom": 779,
+        "left": 12
+      },
+      "w": 1180,
+      "h": 820,
+      "scroll": 1180
+    },
+    "input": "native browser mouse, keyboard and emulated touch on screen piano; no hardware",
+    "completed": true
+  },
+  "en-820x1180": {
+    "checks": [
+      "native P -> actual musical start -> OK12",
+      "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+      "real saved progress resumed after reload",
+      "real on-screen piano -> metronome-info",
+      "real on-screen piano -> round-info",
+      "metronome completed after five accepted actions, before whole-song end",
+      "real on-screen piano -> final-instruction",
+      "two separately completed passes of rounds 2\u20134",
+      "real on-screen piano -> completed"
+    ],
+    "errors": [],
+    "geometry": {
+      "piano": {
+        "x": 292.5,
+        "y": 1039.640625,
+        "width": 235,
+        "height": 99.359375,
+        "top": 1039.640625,
+        "right": 527.5,
+        "bottom": 1139,
+        "left": 292.5
+      },
+      "w": 820,
+      "h": 1180,
+      "scroll": 820
+    },
+    "input": "native browser mouse, keyboard and emulated touch on screen piano; no hardware",
+    "completed": true
+  },
+  "en-375x667": {
+    "checks": [
+      "native P -> actual musical start -> OK12",
+      "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+      "real saved progress resumed after reload",
+      "real on-screen piano -> metronome-info",
+      "real on-screen piano -> round-info",
+      "metronome completed after five accepted actions, before whole-song end",
+      "real on-screen piano -> final-instruction",
+      "two separately completed passes of rounds 2\u20134",
+      "real on-screen piano -> completed"
+    ],
+    "errors": [],
+    "geometry": {
+      "piano": {
+        "x": 70,
+        "y": 528.640625,
+        "width": 235,
+        "height": 99.359375,
+        "top": 528.640625,
+        "right": 305,
+        "bottom": 628,
+        "left": 70
+      },
+      "w": 375,
+      "h": 667,
+      "scroll": 375
+    },
+    "input": "native browser mouse, keyboard and emulated touch on screen piano; no hardware",
+    "completed": true
+  },
+  "en-667x375": {
+    "checks": [
+      "native P -> actual musical start -> OK12",
+      "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+      "real saved progress resumed after reload",
+      "real on-screen piano -> metronome-info",
+      "real on-screen piano -> round-info",
+      "metronome completed after five accepted actions, before whole-song end",
+      "real on-screen piano -> final-instruction",
+      "two separately completed passes of rounds 2\u20134",
+      "real on-screen piano -> completed"
+    ],
+    "errors": [],
+    "geometry": {
+      "piano": {
+        "x": 222.640625,
+        "y": 270,
+        "width": 221.703125,
+        "height": 74,
+        "top": 270,
+        "right": 444.34375,
+        "bottom": 344,
+        "left": 222.640625
+      },
+      "w": 667,
+      "h": 375,
+      "scroll": 667
+    },
+    "input": "native browser mouse, keyboard and emulated touch on screen piano; no hardware",
+    "completed": true
+  }
+}
