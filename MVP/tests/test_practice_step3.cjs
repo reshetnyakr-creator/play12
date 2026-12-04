@@ -166,7 +166,21 @@ test('Saved tutorial state cannot expose Skip on the initial Continue screen',()
 });
 test('A/B: natural Listen → Zero → Step 3; no autoplay, delayed guide, actual controls advance',async()=>{
  const h=onboarding();h.controller.startNew();h.node('#onboarding-demo').handlers.click();
- for(const snapshot of [{state:'playing',position:1,running:true},{state:'paused',position:2,running:false},{state:'playing',position:2,running:true},{state:'paused',position:8,running:false,ended:true}])for(const fn of h.c.stateListeners)fn(snapshot);
+ const notifyPlayback = snapshot => { for (const listener of h.c.stateListeners) listener(snapshot); };
+ notifyPlayback({state:'playing',position:1,running:true});
+ notifyPlayback({state:'paused',position:2,running:false});
+ assert.equal(h.controller.getState().successes['listen-complete'],undefined);
+ assert.equal(h.node('#round-ok12').hidden,true);
+ notifyPlayback({state:'playing',position:2,running:true});
+ const ended = {state:'paused',position:8,running:false,ended:true};
+ notifyPlayback(ended);
+ notifyPlayback(ended);
+ assert.equal(h.controller.getState().onboardingStep,'LISTEN_AND_CONTROL');
+ assert.equal(h.controller.getState().successes['listen-complete'],true);
+ assert.equal(h.node('#round-ok12').hidden,false);
+ assert.equal([...h.timers.values()].filter(timer => timer.delay === 950).length,1);
+ expire(h,950);
+ assert.equal(h.node('#round-ok12').hidden,true);
  assert.equal(h.controller.getState().zeroSetupStage,'intro');assert.match(h.node('#onboarding-listen-prompt').innerHTML,/starting point/);expire(h,6000);assert.equal(h.controller.getState().zeroSetupStage,'button');
  h.window.dispatchEvent({type:'play12:zero-ui-open'});h.window.dispatchEvent({type:'play12:zero-confirmed'});expire(h,950);assert.equal(h.controller.getState().zeroSetupStage,'cards');h.node('#onboarding-skip').handlers.click();
  assert.equal(h.controller.getState().practiceGuideStage,'practice-info');assert.match(h.node('#onboarding-listen-prompt').innerHTML,/This is the Practice panel/);expire(h,6000);assert.equal(h.c.clock.running,false);
