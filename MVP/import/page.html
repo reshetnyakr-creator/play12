@@ -67,7 +67,7 @@ nav a:hover::after {
 }
 
 .hero {
-  min-height: calc(100vh - 96px);
+  min-height: calc(100dvh - var(--play12-content-header-height, 96px));
   display: grid;
   grid-template-columns: 0.9fr 1.1fr;
   align-items: center;
@@ -387,7 +387,7 @@ h1 {
 }
 
 
-.import-area{min-height:calc(100vh - 96px);display:flex;align-items:center;justify-content:center;padding:40px 24px}.import-card{width:100%;max-width:650px;text-align:center}.import-button{display:inline-block;padding:22px 32px;cursor:pointer;transition:background .25s}.import-button:hover{background:#E96E40}.import-button:focus-visible{outline:3px solid #111;outline-offset:4px}.import-button:disabled{opacity:.45;cursor:wait}#status{margin:24px 0;line-height:1.6}h2{font-size:24px;margin:20px 0}select{padding:10px;margin:6px}fieldset{padding:20px;margin:20px 0;text-align:left}fieldset label{display:block;margin:12px 0}#diagnostics{white-space:pre-wrap;text-align:left;font-size:12px}#warnings{color:#68431c;margin:16px 0;line-height:1.6}[hidden]{display:none!important}
+.import-area{min-height:calc(100dvh - var(--play12-content-header-height, 96px));display:flex;align-items:center;justify-content:center;padding:40px 24px}.import-card{width:100%;max-width:650px;text-align:center}.import-button{display:inline-block;padding:22px 32px;cursor:pointer;transition:background .25s}.import-button:hover{background:#E96E40}.import-button:focus-visible{outline:3px solid #111;outline-offset:4px}.import-button:disabled{opacity:.45;cursor:wait}#status{margin:24px 0;line-height:1.6}h2{font-size:24px;margin:20px 0}select{padding:10px;margin:6px}fieldset{padding:20px;margin:20px 0;text-align:left}fieldset label{display:block;margin:12px 0}#diagnostics{white-space:pre-wrap;text-align:left;font-size:12px}#warnings{color:#68431c;margin:16px 0;line-height:1.6}[hidden]{display:none!important}
 #part-list { max-height: 40dvh; padding: 3px; margin: 12px -3px; border: 0; overflow: auto; }
 #part-list label { position: relative; display: grid; margin: 0; }
 #part-list input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
@@ -401,7 +401,6 @@ h1 {
 .import-upload { justify-content: center; gap: 8px; max-width: 100%; }
 #composition-title { font: inherit; font-weight: 700; }
 .import-title-row { display: grid; grid-template-columns: minmax(0,1fr) 44px; gap: 8px; margin: 16px auto; }
-.import-title-row input { min-width: 0; padding: 10px 14px; border: 1px solid #dedcd9; border-radius: 16px; background: #fff; color: #111; }
 .import-title-row button { display: grid; place-items: center; min-width: 0; border: 1px solid #cef932; border-radius: 16px; cursor: pointer; }
 .import-title-row svg { width: 18px; height: 18px; }
 .import-actions, .part-actions { grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: auto; }
@@ -418,7 +417,7 @@ h1 {
 .import-upload .is-drop-target { outline: 2px solid #e96e40; outline-offset: 3px; }
 .import-help-dialog dt { font-weight: 700; }
 .import-help-dialog dd { margin: 4px 0 12px; }
-</style><link rel="stylesheet" href="/MVP/mobile-tablet.css?v=mobile-2"><script src="/MVP/mobile-tablet.js?v=mobile-1"></script><link rel="stylesheet" href="/assets/play12-buttons.css?v=1"><link rel="stylesheet" href="/assets/play12-dialog.css?v=import-workflow-1"><script src="/assets/play12-dialog.js?v=import-workflow-1"></script></head><body><header>
+</style><link rel="stylesheet" href="/MVP/mobile-tablet.css?v=mobile-2"><script src="/MVP/mobile-tablet.js?v=mobile-1"></script><link rel="stylesheet" href="/assets/play12-buttons.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-dialog.css?v=design-v1"><script src="/assets/play12-dialog.js?v=import-workflow-1"></script><link rel="stylesheet" href="/assets/play12-header.css?v=design-v1"><script defer src="/assets/play12-header.js?v=design-v1"></script></head><body><header data-play12-header>
   <a href="/ru/" class="logo-link" aria-label="Главная страница Play12">
     <img src="/P12%20logo.png" alt="Play12 logo" class="logo-img">
   </a>
@@ -438,7 +437,7 @@ h1 {
 <main class="import-area">
   <section class="import-card">
     <div class="import-upload" id="upload-step">
-      <button class="button button-primary import-button" id="import-file-button" type="button" disabled>Загрузить MusicXML / MXL</button>
+      <button class="button button-primary import-button play12-action" id="import-file-button" type="button" disabled>Загрузить MusicXML / MXL</button>
       <input hidden disabled id="file" type="file">
       <button id="import-help" class="import-help" type="button" aria-label="Где взять ноты?">?</button>
     </div>
@@ -446,9 +445,9 @@ h1 {
     <div id="setup" hidden>
       <h2><label for="composition-title">Название произведения</label></h2>
       <div class="import-title-row">
-        <input id="composition-title" type="text" required>
-        <button id="edit-composition-title" type="button" aria-label="Редактировать">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 16-1 5 5-1L21 7l-4-4ZM15 5l4 4"/></svg>
+        <input id="composition-title" class="play12-field" type="text" required>
+        <button id="edit-composition-title" class="play12-action" type="button" aria-label="Редактировать">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 16-1 5 5-1L21 7l-4-4zM14 6l4 4"/></svg>
         </button>
       </div>
       <div class="play12-dialog-actions import-actions">
