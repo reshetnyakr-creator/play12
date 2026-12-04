@@ -5,6 +5,16 @@
     --play12-button-ink: #111111;
     --play12-button-hover-ink: #ffffff;
     --play12-button-motion: .25s ease;
+    --play12-ui-font: Inter, Arial, sans-serif;
+    --play12-ui-text: #111;
+    --play12-ui-surface: #f5f5f5;
+    --play12-ui-border: #dedcd9;
+    --play12-ui-border-width: 1px;
+    --play12-ui-radius: 16px;
+    --play12-ui-padding: 24px;
+    --play12-ui-gap: 8px;
+    --play12-ui-action-height: 44px;
+    --play12-ui-backdrop: rgba(17, 17, 17, .4);
   }
 
   :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.button,a.mvp-button,label.button,[data-play12-button])
@@ -69,4 +79,26 @@
   @media (prefers-reduced-motion: reduce) {
     :root { --play12-button-motion: 0s linear; }
   }
+}
+
+
+/* Opt-in action geometry; existing application controls retain their sizing. */
+:where(.play12-action) {
+  box-sizing: border-box;
+  min-height: var(--play12-ui-action-height);
+  border: var(--play12-ui-border-width) solid var(--play12-button-lime);
+  border-radius: var(--play12-ui-radius);
+  font-family: var(--play12-ui-font);
+}
+
+:where(.play12-field) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--play12-ui-action-height);
+  padding: 10px 14px;
+  border: var(--play12-ui-border-width) solid var(--play12-ui-border);
+  border-radius: var(--play12-ui-radius);
+  font-family: var(--play12-ui-font);
+  color: var(--play12-ui-text);
+  background: #fff;
 }
