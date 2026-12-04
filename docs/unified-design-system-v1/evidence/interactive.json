@@ -1,0 +1,598 @@
+[
+  {
+    "lang": "ru",
+    "label": "download-dialog",
+    "initial": {
+      "rect": [
+        460,
+        338.59,
+        520,
+        222.8
+      ],
+      "focus": [
+        "BUTTON",
+        "",
+        "language-modal-close",
+        "rgb(17, 17, 17) none 0px"
+      ],
+      "fg": "rgb(17, 17, 17)",
+      "bg": "rgb(245, 245, 245)",
+      "radius": "10px",
+      "border": "2px solid rgb(206, 249, 50)",
+      "padding": "44px",
+      "backdrop": "rgba(17, 17, 17, 0.55)",
+      "buttons": [
+        [
+          "×",
+          [
+            940,
+            354.59,
+            20,
+            30
+          ],
+          "rgba(0, 0, 0, 0)",
+          "0px"
+        ],
+        [
+          "English",
+          [
+            506,
+            451.39,
+            205,
+            64
+          ],
+          "rgba(0, 0, 0, 0)",
+          "10px"
+        ],
+        [
+          "Русский",
+          [
+            729,
+            451.39,
+            205,
+            64
+          ],
+          "rgba(0, 0, 0, 0)",
+          "10px"
+        ]
+      ]
+    },
+    "tab": {
+      "rect": [
+        460,
+        338.59,
+        520,
+        222.8
+      ],
+      "focus": [
+        "A",
+        "",
+        "button language-download",
+        "rgb(17, 17, 17) solid 2px"
+      ],
+      "fg": "rgb(17, 17, 17)",
+      "bg": "rgb(245, 245, 245)",
+      "radius": "10px",
+      "border": "2px solid rgb(206, 249, 50)",
+      "padding": "44px",
+      "backdrop": "rgba(17, 17, 17, 0.55)",
+      "buttons": [
+        [
+          "×",
+          [
+            940,
+            354.59,
+            20,
+            30
+          ],
+          "rgba(0, 0, 0, 0)",
+          "0px"
+        ],
+        [
+          "English",
+          [
+            506,
+            451.39,
+            205,
+            64
+          ],
+          "rgba(0, 0, 0, 0)",
+          "10px"
+        ],
+        [
+          "Русский",
+          [
+            729,
+            451.39,
+            205,
+            64
+          ],
+          "rgba(0, 0, 0, 0)",
+          "10px"
+        ]
+      ]
+    }
+  },
+  {
+    "lang": "ru",
+    "label": "help-dialog",
+    "initial": {
+      "rect": [
+        500,
+        200.5,
+        440,
+        499
+      ],
+      "focus": [
+        "H2",
+        "import-help-title",
+        "",
+        "rgb(17, 17, 17) none 0px"
+      ],
+      "fg": "rgb(17, 17, 17)",
+      "bg": "rgb(245, 245, 245)",
+      "radius": "16px",
+      "border": "1px solid rgb(222, 220, 217)",
+      "padding": "24px",
+      "backdrop": "rgba(17, 17, 17, 0.4)",
+      "buttons": [
+        [
+          "Понятно",
+          [
+            525,
+            630.5,
+            390,
+            44
+          ],
+          "rgb(206, 249, 50)",
+          "16px"
+        ]
+      ]
+    },
+    "tab": {
+      "rect": [
+        500,
+        200.5,
+        440,
+        499
+      ],
+      "focus": [
+        "BUTTON",
+        "",
+        "button button-primary",
+        "rgb(17, 17, 17) solid 2px"
+      ],
+      "fg": "rgb(17, 17, 17)",
+      "bg": "rgb(245, 245, 245)",
+      "radius": "16px",
+      "border": "1px solid rgb(222, 220, 217)",
+      "padding": "24px",
+      "backdrop": "rgba(17, 17, 17, 0.4)",
+      "buttons": [
+        [
+          "Понятно",
+          [
+            525,
+            630.5,
+            390,
+            44
+          ],
+          "rgb(206, 249, 50)",
+          "16px"
+        ]
+      ]
+    }
+  },
+  {
+    "lang": "ru",
+    "label": "midi-dialog",
+    "initial": {
+      "rect": [
+        460,
+        211.09,
+        520,
+        477.81
+      ],
+      "focus": [
+        "BUTTON",
+        "",
+        "",
+        "rgb(17, 17, 17) none 0px"
+      ],
+      "fg": "rgb(0, 0, 0)",
+      "bg": "rgb(255, 255, 255)",
+      "radius": "20px",
+      "border": "1px solid rgb(209, 211, 206)",
+      "padding": "16px",
+      "backdrop": "rgba(17, 17, 17, 0.467)",
+      "buttons": [
+        [
+          "Подключить MIDI",
+          [
+            607,
+            611.91,
+            112,
+            26
+          ],
+          "rgba(0, 0, 0, 0)",
+          "999px"
+        ],
+        [
+          "Закрыть",
+          [
+            477,
+            645.91,
+            67,
+            26
+          ],
+          "rgba(0, 0, 0, 0)",
+          "999px"
+        ]
+      ]
+    },
+    "tab": {
+      "rect": [
+        460,
+        211.09,
+        520,
+        477.81
+      ],
+      "focus": [
+        "BUTTON",
+        "",
+        "",
+        "rgb(17, 17, 17) solid 2px"
+      ],
+      "fg": "rgb(0, 0, 0)",
+      "bg": "rgb(255, 255, 255)",
+      "radius": "20px",
+      "border": "1px solid rgb(209, 211, 206)",
+      "padding": "16px",
+      "backdrop": "rgba(17, 17, 17, 0.467)",
+      "buttons": [
+        [
+          "Подключить MIDI",
+          [
+            607,
+            611.91,
+            112,
+            26
+          ],
+          "rgba(0, 0, 0, 0)",
+          "999px"
+        ],
+        [
+          "Закрыть",
+          [
+            477,
+            645.91,
+            67,
+            26
+          ],
+          "rgba(0, 0, 0, 0)",
+          "999px"
+        ]
+      ]
+    }
+  },
+  {
+    "lang": "ru",
+    "label": "main-add",
+    "rest": [
+      "rgb(255, 255, 255)",
+      "rgb(17, 17, 17) none 0px",
+      "none",
+      "rgb(17, 17, 17)"
+    ],
+    "hover": [
+      "rgb(255, 255, 255)",
+      "rgb(17, 17, 17) none 0px",
+      "none",
+      "rgb(17, 17, 17)"
+    ],
+    "pressed": [
+      "rgb(255, 255, 255)",
+      "rgb(17, 17, 17) none 0px",
+      "none",
+      "rgb(17, 17, 17)"
+    ]
+  },
+  {
+    "lang": "en",
+    "label": "download-dialog",
+    "initial": {
+      "rect": [
+        460,
+        338.59,
+        520,
+        222.8
+      ],
+      "focus": [
+        "BUTTON",
+        "",
+        "language-modal-close",
+        "rgb(17, 17, 17) none 0px"
+      ],
+      "fg": "rgb(17, 17, 17)",
+      "bg": "rgb(245, 245, 245)",
+      "radius": "10px",
+      "border": "2px solid rgb(206, 249, 50)",
+      "padding": "44px",
+      "backdrop": "rgba(17, 17, 17, 0.55)",
+      "buttons": [
+        [
+          "×",
+          [
+            940,
+            354.59,
+            20,
+            30
+          ],
+          "rgba(0, 0, 0, 0)",
+          "0px"
+        ],
+        [
+          "English",
+          [
+            506,
+            451.39,
+            205,
+            64
+          ],
+          "rgba(0, 0, 0, 0)",
+          "10px"
+        ],
+        [
+          "Русский",
+          [
+            729,
+            451.39,
+            205,
+            64
+          ],
+          "rgba(0, 0, 0, 0)",
+          "10px"
+        ]
+      ]
+    },
+    "tab": {
+      "rect": [
+        460,
+        338.59,
+        520,
+        222.8
+      ],
+      "focus": [
+        "A",
+        "",
+        "button language-download",
+        "rgb(17, 17, 17) solid 2px"
+      ],
+      "fg": "rgb(17, 17, 17)",
+      "bg": "rgb(245, 245, 245)",
+      "radius": "10px",
+      "border": "2px solid rgb(206, 249, 50)",
+      "padding": "44px",
+      "backdrop": "rgba(17, 17, 17, 0.55)",
+      "buttons": [
+        [
+          "×",
+          [
+            940,
+            354.59,
+            20,
+            30
+          ],
+          "rgba(0, 0, 0, 0)",
+          "0px"
+        ],
+        [
+          "English",
+          [
+            506,
+            451.39,
+            205,
+            64
+          ],
+          "rgba(0, 0, 0, 0)",
+          "10px"
+        ],
+        [
+          "Русский",
+          [
+            729,
+            451.39,
+            205,
+            64
+          ],
+          "rgba(0, 0, 0, 0)",
+          "10px"
+        ]
+      ]
+    }
+  },
+  {
+    "lang": "en",
+    "label": "help-dialog",
+    "initial": {
+      "rect": [
+        500,
+        210.5,
+        440,
+        479
+      ],
+      "focus": [
+        "H2",
+        "import-help-title",
+        "",
+        "rgb(17, 17, 17) none 0px"
+      ],
+      "fg": "rgb(17, 17, 17)",
+      "bg": "rgb(245, 245, 245)",
+      "radius": "16px",
+      "border": "1px solid rgb(222, 220, 217)",
+      "padding": "24px",
+      "backdrop": "rgba(17, 17, 17, 0.4)",
+      "buttons": [
+        [
+          "Got it",
+          [
+            525,
+            620.5,
+            390,
+            44
+          ],
+          "rgb(206, 249, 50)",
+          "16px"
+        ]
+      ]
+    },
+    "tab": {
+      "rect": [
+        500,
+        210.5,
+        440,
+        479
+      ],
+      "focus": [
+        "BUTTON",
+        "",
+        "button button-primary",
+        "rgb(17, 17, 17) solid 2px"
+      ],
+      "fg": "rgb(17, 17, 17)",
+      "bg": "rgb(245, 245, 245)",
+      "radius": "16px",
+      "border": "1px solid rgb(222, 220, 217)",
+      "padding": "24px",
+      "backdrop": "rgba(17, 17, 17, 0.4)",
+      "buttons": [
+        [
+          "Got it",
+          [
+            525,
+            620.5,
+            390,
+            44
+          ],
+          "rgb(206, 249, 50)",
+          "16px"
+        ]
+      ]
+    }
+  },
+  {
+    "lang": "en",
+    "label": "midi-dialog",
+    "initial": {
+      "rect": [
+        460,
+        221.09,
+        520,
+        457.81
+      ],
+      "focus": [
+        "BUTTON",
+        "",
+        "",
+        "rgb(17, 17, 17) none 0px"
+      ],
+      "fg": "rgb(0, 0, 0)",
+      "bg": "rgb(255, 255, 255)",
+      "radius": "20px",
+      "border": "1px solid rgb(209, 211, 206)",
+      "padding": "16px",
+      "backdrop": "rgba(17, 17, 17, 0.467)",
+      "buttons": [
+        [
+          "Connect MIDI",
+          [
+            598,
+            601.91,
+            90,
+            26
+          ],
+          "rgba(0, 0, 0, 0)",
+          "999px"
+        ],
+        [
+          "Close",
+          [
+            477,
+            635.91,
+            52,
+            26
+          ],
+          "rgba(0, 0, 0, 0)",
+          "999px"
+        ]
+      ]
+    },
+    "tab": {
+      "rect": [
+        460,
+        221.09,
+        520,
+        457.81
+      ],
+      "focus": [
+        "BUTTON",
+        "",
+        "",
+        "rgb(17, 17, 17) solid 2px"
+      ],
+      "fg": "rgb(0, 0, 0)",
+      "bg": "rgb(255, 255, 255)",
+      "radius": "20px",
+      "border": "1px solid rgb(209, 211, 206)",
+      "padding": "16px",
+      "backdrop": "rgba(17, 17, 17, 0.467)",
+      "buttons": [
+        [
+          "Connect MIDI",
+          [
+            598,
+            601.91,
+            90,
+            26
+          ],
+          "rgba(0, 0, 0, 0)",
+          "999px"
+        ],
+        [
+          "Close",
+          [
+            477,
+            635.91,
+            52,
+            26
+          ],
+          "rgba(0, 0, 0, 0)",
+          "999px"
+        ]
+      ]
+    }
+  },
+  {
+    "lang": "en",
+    "label": "main-add",
+    "rest": [
+      "rgb(255, 255, 255)",
+      "rgb(17, 17, 17) none 0px",
+      "none",
+      "rgb(17, 17, 17)"
+    ],
+    "hover": [
+      "rgb(255, 255, 255)",
+      "rgb(17, 17, 17) none 0px",
+      "none",
+      "rgb(17, 17, 17)"
+    ],
+    "pressed": [
+      "rgb(255, 255, 255)",
+      "rgb(17, 17, 17) none 0px",
+      "none",
+      "rgb(17, 17, 17)"
+    ]
+  }
+]

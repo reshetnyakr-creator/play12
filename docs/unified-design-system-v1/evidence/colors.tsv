@@ -1,0 +1,246 @@
+Значение	Файл	Строки объявления
+#111	assets/play12-buttons.css	65
+#111111	assets/play12-buttons.css	5
+#cef932	assets/play12-buttons.css	3
+#e96e40	assets/play12-buttons.css	4
+#ffffff	assets/play12-buttons.css	6
+#111	assets/play12-dialog.css	11,29,41
+#1116	assets/play12-dialog.css	13
+#cef932	assets/play12-dialog.css	26,35,40
+#dedcd9	assets/play12-dialog.css	8
+#f5f5f5	assets/play12-dialog.css	10,28
+#0002	MVP/main/main.css	2
+#0003	MVP/main/main.css	2
+#111	MVP/main/main.css	2,39,242,337,447,674,690
+#1114	MVP/main/main.css	375
+#1117	MVP/main/main.css	359
+#151515	MVP/main/main.css	2
+#222124	MVP/main/main.css	412
+#22212435	MVP/main/main.css	413
+#242428	MVP/main/main.css	374
+#268329	MVP/main/main.css	8
+#4a5140	MVP/main/main.css	326
+#4d7ea8	MVP/main/main.css	444
+#62432c	MVP/main/main.css	21
+#6519a2	MVP/main/main.css	2
+#666	MVP/main/main.css	2
+#68504a	MVP/main/main.css	325
+#777	MVP/main/main.css	2
+#929298	MVP/main/main.css	379
+#99999e	MVP/main/main.css	371
+#a7a5a3	MVP/main/main.css	417
+#aaaab0	MVP/main/main.css	384
+#b8d878	MVP/main/main.css	2
+#ccc	MVP/main/main.css	2
+#cef932	MVP/main/main.css	2,252,332,333,589,609,682
+#d1d3ce	MVP/main/main.css	36,276,295,338,355
+#dcfa72	MVP/main/main.css	332
+#ddd	MVP/main/main.css	2
+#dedcd9	MVP/main/main.css	97
+#e1e1e1	MVP/main/main.css	2
+#e2cdf5	MVP/main/main.css	2
+#e4d3f3	MVP/main/main.css	2
+#e4e3e1	MVP/main/main.css	411
+#e5efca	MVP/main/main.css	2
+#e6e1ed	MVP/main/main.css	2,164
+#e96e40	MVP/main/main.css	2,8,253,328,329,448
+#ed865f	MVP/main/main.css	328
+#eefaaf	MVP/main/main.css	2,12
+#eefacb	MVP/main/main.css	2
+#f0f5df	MVP/main/main.css	11
+#f3eafb	MVP/main/main.css	2
+#f3ffd9	MVP/main/main.css	2
+#f5edfc	MVP/main/main.css	2
+#f5f5f2	MVP/main/main.css	278,294
+#f5f5f5	MVP/main/main.css	673
+#f8f5fb	MVP/main/main.css	2
+#faf9fc	MVP/main/main.css	2
+#fcf9ff	MVP/main/main.css	2
+#fdfdfc	MVP/main/main.css	371
+#fdfef8	MVP/main/main.css	2
+#fff	MVP/main/main.css	2,38,97,336
+#111	MVP/mobile-tablet.css	2,8,10
+#d1d3ce	MVP/mobile-tablet.css	2
+#e96e40	MVP/mobile-tablet.css	2
+#087a36	MVP/renderer/play12-playback.css	113
+#111	MVP/renderer/play12-playback.css	1,3,9,15,45,51,55,56,70,72,79,93,106,132,160
+#111111	MVP/renderer/play12-playback.css	237,253
+#1117	MVP/renderer/play12-playback.css	165
+#333	MVP/renderer/play12-playback.css	121,170
+#3a3a3a	MVP/renderer/play12-playback.css	81
+#62666c	MVP/renderer/play12-playback.css	6,7,16,23,28,32,99
+#666b72	MVP/renderer/play12-playback.css	110,112
+#98bf00	MVP/renderer/play12-playback.css	123
+#b9bcb6	MVP/renderer/play12-playback.css	120
+#b9bec5	MVP/renderer/play12-playback.css	9,45,101,106
+#c9cdd1	MVP/renderer/play12-playback.css	24,29,34,36,55,56,70
+#cef932	MVP/renderer/play12-playback.css	37,92,123,240
+#d1d3ce	MVP/renderer/play12-playback.css	159,236
+#d5d8dc	MVP/renderer/play12-playback.css	14,50
+#dedcd9	MVP/renderer/play12-playback.css	164
+#e96e40	MVP/renderer/play12-playback.css	163,243,261
+#f5f5f2	MVP/renderer/play12-playback.css	1,153
+#f7f7f5	MVP/renderer/play12-playback.css	2
+#fc7b00	MVP/renderer/play12-playback.css	58,131
+#fff	MVP/renderer/play12-playback.css	9,14,17,24,29,34,36,45,50,55,56,70,80,94,101,106,120,159,235
+rgba(0,0,0,.48)	MVP/renderer/play12-playback.css	85,89
+rgba(153,70,0,.48)	MVP/renderer/play12-playback.css	58
+rgba(17,17,17,.75)	MVP/renderer/play12-playback.css	94
+rgba(17,24,39,.08)	MVP/renderer/play12-playback.css	17
+rgba(17,24,39,.12)	MVP/renderer/play12-playback.css	21,39,53,67,103,132
+rgba(17,24,39,.14)	MVP/renderer/play12-playback.css	25,97
+rgba(17,24,39,.16)	MVP/renderer/play12-playback.css	58,144
+rgba(17,24,39,.18)	MVP/renderer/play12-playback.css	120
+rgba(17,24,39,.2)	MVP/renderer/play12-playback.css	63,83,87,139
+rgba(17,24,39,.24)	MVP/renderer/play12-playback.css	116,140
+rgba(17,24,39,.28)	MVP/renderer/play12-playback.css	115
+rgba(17,24,39,.3)	MVP/renderer/play12-playback.css	83,87
+rgba(17,24,39,.72)	MVP/renderer/play12-playback.css	73
+rgba(206,249,50,.10)	MVP/renderer/play12-playback.css	92
+rgba(206,249,50,.55)	MVP/renderer/play12-playback.css	92
+rgba(206,249,50,.58)	MVP/renderer/play12-playback.css	95
+rgba(206,249,50,.95)	MVP/renderer/play12-playback.css	95
+rgba(252,123,0,.55)	MVP/renderer/play12-playback.css	131
+rgba(252,123,0,.58)	MVP/renderer/play12-playback.css	116,140
+rgba(252,123,0,.75)	MVP/renderer/play12-playback.css	143
+rgba(252,123,0,.9)	MVP/renderer/play12-playback.css	131,139
+rgba(252,123,0,.95)	MVP/renderer/play12-playback.css	139
+rgba(255,255,255,.5)	MVP/renderer/play12-playback.css	58,144
+rgba(255,255,255,.75)	MVP/renderer/play12-playback.css	143
+rgba(255,255,255,.96)	MVP/renderer/play12-playback.css	21,25
+#000	MVP/renderer/play12-onboarding.css	624,625
+#0002	MVP/renderer/play12-onboarding.css	994
+#087a36	MVP/renderer/play12-onboarding.css	351
+#111	MVP/renderer/play12-onboarding.css	695,744,832,1068,1070,1072
+#111111	MVP/renderer/play12-onboarding.css	4
+#1111110a	MVP/renderer/play12-onboarding.css	1093,1102,1137,1169
+#11111118	MVP/renderer/play12-onboarding.css	1096
+#1111111a	MVP/renderer/play12-onboarding.css	1209
+#202124	MVP/renderer/play12-onboarding.css	984,1008
+#25300024	MVP/renderer/play12-onboarding.css	1213
+#263400	MVP/renderer/play12-onboarding.css	1210,1213
+#285887	MVP/renderer/play12-onboarding.css	1046
+#333	MVP/renderer/play12-onboarding.css	1104,1131,1141,1181
+#39b86b	MVP/renderer/play12-onboarding.css	1148
+#39b86b66	MVP/renderer/play12-onboarding.css	1148
+#3d541b	MVP/renderer/play12-onboarding.css	1093
+#444	MVP/renderer/play12-onboarding.css	1174
+#555	MVP/renderer/play12-onboarding.css	946
+#555555	MVP/renderer/play12-onboarding.css	5
+#666	MVP/renderer/play12-onboarding.css	1125,1202
+#777	MVP/renderer/play12-onboarding.css	1202
+#7f2f16	MVP/renderer/play12-onboarding.css	992
+#86ad00	MVP/renderer/play12-onboarding.css	1199
+#98bf00	MVP/renderer/play12-onboarding.css	1210
+#a5afa7	MVP/renderer/play12-onboarding.css	1146
+#a8cf18	MVP/renderer/play12-onboarding.css	1213
+#a8cf1899	MVP/renderer/play12-onboarding.css	1196
+#b9bcb6	MVP/renderer/play12-onboarding.css	1209
+#bfd681	MVP/renderer/play12-onboarding.css	1092
+#c4cac5	MVP/renderer/play12-onboarding.css	1146,1148,1219
+#cef932	MVP/renderer/play12-onboarding.css	6,1176,1197,1210,1213,1219
+#cef93240	MVP/renderer/play12-onboarding.css	1196
+#cef93266	MVP/renderer/play12-onboarding.css	1199,1219
+#cef93277	MVP/renderer/play12-onboarding.css	1199
+#cef93299	MVP/renderer/play12-onboarding.css	1212
+#d1d3ce	MVP/renderer/play12-onboarding.css	1130,1137,1169
+#d4d7d1	MVP/renderer/play12-onboarding.css	1208
+#e0e1dd	MVP/renderer/play12-onboarding.css	1174
+#e0f1ab	MVP/renderer/play12-onboarding.css	1096
+#e8f5bc	MVP/renderer/play12-onboarding.css	1092
+#e96e40	MVP/renderer/play12-onboarding.css	7,702,797,798,954,959,969,992,1014,1072,1096,1122,1142,1145,1177,1182
+#e96e4026	MVP/renderer/play12-onboarding.css	1072
+#e96e4038	MVP/renderer/play12-onboarding.css	1177,1178
+#e96e4066	MVP/renderer/play12-onboarding.css	1178
+#e96e4099	MVP/renderer/play12-onboarding.css	1178
+#f5f5f5	MVP/renderer/play12-onboarding.css	3
+#fafaf8	MVP/renderer/play12-onboarding.css	1102,1137,1169,1174,1194,1231
+#fff	MVP/renderer/play12-onboarding.css	303,799,953,985,992,994,1009,1105,1122,1142,1202,1209
+#fff2e9	MVP/renderer/play12-onboarding.css	1072
+#fff5f0	MVP/renderer/play12-onboarding.css	993
+#ffffff	MVP/renderer/play12-onboarding.css	202,215
+rgba(0, 0, 0, 0.08)	MVP/renderer/play12-onboarding.css	8
+rgba(17, 17, 17, .08)	MVP/renderer/play12-onboarding.css	600
+rgba(17, 17, 17, .12)	MVP/renderer/play12-onboarding.css	563
+rgba(17, 17, 17, .13)	MVP/renderer/play12-onboarding.css	791
+rgba(17, 17, 17, .18)	MVP/renderer/play12-onboarding.css	676,691
+rgba(17, 17, 17, .22)	MVP/renderer/play12-onboarding.css	660
+rgba(17, 17, 17, .38)	MVP/renderer/play12-onboarding.css	553
+rgba(17, 17, 17, .46)	MVP/renderer/play12-onboarding.css	608
+rgba(17, 17, 17, .55)	MVP/renderer/play12-onboarding.css	644
+rgba(17, 17, 17, .68)	MVP/renderer/play12-onboarding.css	581
+rgba(17, 17, 17, 0.22)	MVP/renderer/play12-onboarding.css	9
+rgba(17, 17, 17, 0.38)	MVP/renderer/play12-onboarding.css	241
+rgba(17, 24, 39, .075)	MVP/renderer/play12-onboarding.css	663
+rgba(17, 24, 39, .08)	MVP/renderer/play12-onboarding.css	603
+rgba(17, 24, 39, .16)	MVP/renderer/play12-onboarding.css	402,819
+rgba(17, 24, 39, .2)	MVP/renderer/play12-onboarding.css	720
+rgba(17,17,17,.14)	MVP/renderer/play12-onboarding.css	1006
+rgba(17,17,17,.16)	MVP/renderer/play12-onboarding.css	982
+rgba(17,17,17,.18)	MVP/renderer/play12-onboarding.css	935
+rgba(17,17,17,.22)	MVP/renderer/play12-onboarding.css	1110
+rgba(17,17,17,.62)	MVP/renderer/play12-onboarding.css	753
+rgba(17,24,39,.08)	MVP/renderer/play12-onboarding.css	304
+rgba(17,24,39,.10)	MVP/renderer/play12-onboarding.css	1111
+rgba(17,24,39,.12)	MVP/renderer/play12-onboarding.css	955
+rgba(17,24,39,.17)	MVP/renderer/play12-onboarding.css	679,694,703,938
+rgba(17,24,39,.22)	MVP/renderer/play12-onboarding.css	1010
+rgba(17,24,39,.24)	MVP/renderer/play12-onboarding.css	986
+rgba(206, 249, 50, .34)	MVP/renderer/play12-onboarding.css	577
+rgba(206, 249, 50, .48)	MVP/renderer/play12-onboarding.css	586
+rgba(206, 249, 50, .8)	MVP/renderer/play12-onboarding.css	585
+rgba(233,110,64,.13)	MVP/renderer/play12-onboarding.css	703
+rgba(238,238,233,.96)	MVP/renderer/play12-onboarding.css	678,693,937
+rgba(241,241,237,.8)	MVP/renderer/play12-onboarding.css	602
+rgba(250, 250, 247, .82)	MVP/renderer/play12-onboarding.css	818
+rgba(250, 250, 247, .88)	MVP/renderer/play12-onboarding.css	719
+rgba(255, 255, 255, .55)	MVP/renderer/play12-onboarding.css	565
+rgba(255, 255, 255, .72)	MVP/renderer/play12-onboarding.css	816
+rgba(255, 255, 255, .76)	MVP/renderer/play12-onboarding.css	717
+rgba(255, 255, 255, .78)	MVP/renderer/play12-onboarding.css	662
+rgba(255, 255, 255, .82)	MVP/renderer/play12-onboarding.css	793
+rgba(255,255,255,.35)	MVP/renderer/play12-onboarding.css	955
+rgba(255,255,255,.78)	MVP/renderer/play12-onboarding.css	1111
+rgba(255,255,255,.88)	MVP/renderer/play12-onboarding.css	602
+rgba(255,255,255,.95)	MVP/renderer/play12-onboarding.css	603,679,694,703,938,986
+rgba(255,255,255,.96)	MVP/renderer/play12-onboarding.css	1010
+rgba(255,255,255,.97)	MVP/renderer/play12-onboarding.css	678,693,937
+#d1d3ce	MVP/renderer/training-corrections.css	25
+#e96e40	MVP/renderer/training-corrections.css	24
+#fff	MVP/renderer/training-corrections.css	25
+#d1d3ce	MVP/renderer/training-viewport.css	12
+#e96e40	MVP/renderer/training-viewport.css	16
+#fafaf8	MVP/renderer/training-viewport.css	12
+#704d24	MVP/renderer/training-zones.css	25
+#cef932	MVP/renderer/training-zones.css	23
+#ddd	MVP/renderer/training-zones.css	22
+#e6e1ed	MVP/renderer/training-zones.css	18
+#faf9fc	MVP/renderer/training-zones.css	18
+#cef932	MVP/renderer/music-workspace.css	25
+#e96e40	MVP/renderer/music-workspace.css	24
+#000000	MVP/renderer/play12-renderer.js	746
+#009640	MVP/renderer/play12-renderer.js	23
+#0381ed	MVP/renderer/play12-renderer.js	23
+#111111	MVP/renderer/play12-renderer.js	725
+#4d7ea8	MVP/renderer/play12-renderer.js	646
+#666	MVP/renderer/play12-renderer.js	510
+#6b7280	MVP/renderer/play12-renderer.js	622,623
+#ae78d2	MVP/renderer/play12-renderer.js	23
+#cef932	MVP/renderer/play12-renderer.js	468,502,578,590
+#fbd12c	MVP/renderer/play12-renderer.js	23
+#fc7b00	MVP/renderer/play12-renderer.js	23
+#ff0c31	MVP/renderer/play12-renderer.js	23
+#ff9ff3	MVP/renderer/play12-renderer.js	23
+#ffffff	MVP/renderer/play12-renderer.js	468,578,590,735,746
+#1110	MVP/renderer/piano-view.js	111
+#1113	MVP/renderer/piano-view.js	111
+#1119	MVP/renderer/piano-view.js	111
+#202023	MVP/renderer/piano-view.js	110
+#303035	MVP/renderer/piano-view.js	110
+#36363a	MVP/renderer/piano-view.js	110
+#fc7b00	MVP/renderer/piano-view.js	264
+#cef932	MVP/renderer/play12-round-navigator.js	193
+#6e8b62	MVP/main/main.js	58
+#8fae7d	MVP/main/main.js	58
+#b8a0cc	MVP/main/main.js	58
+#cab7d9	MVP/main/main.js	58
