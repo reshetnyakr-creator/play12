@@ -457,22 +457,16 @@ const connect=button(t('Подключить MIDI'),async()=>{if(midi.currentSta
 midi.addCalibrationListener(e=>{if(midi.currentStatus?.status!=='connected')return;calibrationHint=({'capture-left':t('Нажмите крайнюю левую клавишу'),'capture-right':t('Нажмите крайнюю правую клавишу'),unusual:t('Проверьте определённый диапазон'),confirm:t('Подтвердите диапазон клавиатуры'),'verify-function':t('Ещё раз нажмите крайнюю правую клавишу'),'verify-retry':t('Нажата другая клавиша'),invalid:t('Повторите калибровку'),complete:''})[e.type]||'';render();});midi.addStatusListener(()=>{render();calibrateIfNeeded();});render();controller.playback.addNoteListener(e=>{if(e.type==='note-on'&&e.velocity>0)activeInput();});if(typeof pianoHost!=='undefined')installMainMidiPanel(midi,panel,render);if(navigator.permissions?.query)navigator.permissions.query({name:'midi',sysex:false}).then(p=>{if(p.state==='granted')midi.enable();}).catch(()=>{});}
 
 function installMainMidiPanel(midi,controls,renderControls){
-  const label=element('strong');
   const rangeAction=button('MIDI',()=>rangeAdaptation?.open());
   rangeAction.className='main-midi-range-action';
   rangeAction.setAttribute('aria-label',Play12Routes.locale()==='ru'?'MIDI: диапазон клавиатуры':'MIDI: keyboard range');
   rangeAction.title=rangeAction.getAttribute('aria-label');
   rangeAction.disabled=true;
-  label.append(rangeAction);
-  const off=element('span','OFF',{class:'main-midi-led midi-led-off'});
-  const on=element('span','ON',{class:'main-midi-led midi-led-on'});
   const action=button('',()=>{
     if(midi.currentStatus?.status==='connected')midi.disconnect();
     else dialog.showModal();
   });
-  const panel=element('section',null,{class:'main-midi-panel','aria-label':'MIDI'});
-  panel.append(label,off,on,action);
-  pianoHost.append(panel);
+  const {panel,dispose:disposeMidiPanel}=Play12TrainingShell.mountMidiPanel(pianoHost,{rangeAction,action});
   const ru=Play12Routes.locale()==='ru';
   const heading=element('h2',ru?'Подключение MIDI':'MIDI connection');
   const guide=element('img',null,{src:'/MVP/renderer/assets/midi-connection-guide.png',alt:ru?'Схема подключения MIDI':'MIDI connection diagram'});
@@ -490,13 +484,9 @@ function installMainMidiPanel(midi,controls,renderControls){
     action.disabled=midi.currentStatus?.status==='requesting';
     renderControls();
   }
-  const midiSize = new ResizeObserver(() => {
-    pianoHost.style.setProperty('--midi-unit', pianoHost.clientHeight / 181 + 'px');
-  });
-  midiSize.observe(pianoHost);
   const observer=new MutationObserver(update);
   observer.observe(layout,{attributes:true,attributeFilter:['class']});
-  window.addEventListener('pagehide',()=>{observer.disconnect();midiSize.disconnect();},{once:true});
+  window.addEventListener('pagehide',()=>{observer.disconnect();disposeMidiPanel();},{once:true});
   midi.addStatusListener(update);
   midi.addCalibrationListener(({type})=>{
     if (document.documentElement.dataset.deviceMode !== 'desktop') return;

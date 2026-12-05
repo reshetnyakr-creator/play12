@@ -326,12 +326,13 @@
     const width = cfg.cellWidth * cfg.zoom;
     const compactHeight=width*(8.67/8);
     const grab=options.grabLayout??makeGrabLayout(document,cfg,measureCount,compactHeight,Math.round(1/stepQ));
-    const height=cfg.emptyGrid||grab?.rounds?compactHeight:Math.max(cfg.cellHeight,cfg.grabMetricDetail?44:0)*cfg.zoom;
+    const compactGeometry=cfg.emptyGrid||grab?.rounds||cfg.tutorialWorkspaceGeometry;
+    const height=compactGeometry?compactHeight:Math.max(cfg.cellHeight,cfg.grabMetricDetail?44:0)*cfg.zoom;
     const project = grab?.project ?? (time=>time/stepQ*height);
     const gridOrigin = project(steps*stepQ);
     const yAt = time=>gridOrigin-project(time);
     const handWidth = 5 * width;
-    const countWidth = width * (cfg.emptyGrid||grab?.rounds ? 26/8 : cfg.countColumnWidthRatio);
+    const countWidth = width * (compactGeometry ? 26/8 : cfg.countColumnWidthRatio);
     const rightStart = handWidth + countWidth;
     const totalWidth = handWidth * 2 + countWidth;
     const svgNS = "http://www.w3.org/2000/svg";
@@ -367,7 +368,7 @@
     svg.dataset.totalQuarters = String(endQ);
     svg.dataset.stepQuarters = String(stepQ);
     svg.dataset.cellHeight = String(height);
-    if(grab?.project)svg.dataset.playlineHeight=String(Math.max(cfg.cellHeight,44)*cfg.zoom);
+    if(grab?.project || cfg.tutorialWorkspaceGeometry)svg.dataset.playlineHeight=String(Math.max(cfg.cellHeight,44)*cfg.zoom);
     svg.dataset.fingerColumnWidth = String(width);
     svg.dataset.rightHandStart = String(rightStart);
     svg.dataset.timelineOriginY = String(gridOrigin + edgePadding);

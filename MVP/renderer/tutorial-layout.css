@@ -36,12 +36,13 @@ body.tutorial-main-aligned{background:#faf9fc}
 .tutorial-main-aligned .music-workspace .playback-progress-head{top:auto;bottom:1px;transform:translateX(-50%)}
 body.tutorial-main-aligned{font-family:Inter,sans-serif}
 body.tutorial-main-aligned>main.playback-page{display:none}
+.tutorial-main-aligned .tutorial-training-layout>.playback-page{visibility:visible}
 .tutorial-main-aligned .tutorial-portal[hidden],.tutorial-main-aligned .tutorial-portal [hidden]{display:none!important}
 body.tutorial-main-aligned{grid-template-columns:minmax(0,1fr)}
 .tutorial-main-aligned #play12-onboarding.tutorial-aligned-root{min-width:0;max-width:100%}
 .tutorial-main-aligned .mvp-player-layout{display:none}
 
-.tutorial-main-aligned .tutorial-midi-status{min-height:29px}
+.tutorial-main-aligned .is-proportional + .main-footer .tutorial-midi-status{display:none}
 
 /* The Main ID rule is lower than the Tutorial mask unless explicitly overridden. */
 body.tutorial-main-aligned > #zero-chooser{z-index:10004}
@@ -71,4 +72,16 @@ html[data-device-mode="phone-landscape"] .tutorial-main-aligned .mvp-listen-coac
 .tutorial-main-aligned .mvp-listen-coach[data-range-focus]:not([data-range-focus=""]) p {
   font-size: 16px;
   line-height: 1.35;
+}
+
+/* Keep the zero control in its shared grid column while the lesson hides it. */
+.tutorial-main-aligned .music-workspace .playback-zone:has(> #onboarding-choose-zero) {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+.tutorial-main-aligned .music-workspace .playback-zone > #onboarding-choose-zero[hidden] {
+  display:grid!important;
+  visibility:hidden;
+}
+.tutorial-main-aligned .is-proportional .tutorial-identity {
+  min-height:0;
 }

@@ -12,9 +12,35 @@ function trackSuccess(playback){const success=new Set(),invalid=new Set();let pr
 function anchorX(stage,scoreRect,rail){if(stage.parentElement?.classList.contains('music-workspace')){const r=stage.getBoundingClientRect();return r.left+r.width/2;}const globalX=(scoreRect.left+scoreRect.right+rail)/2;const shell=stage.closest('.training-shell-main');const row=shell?.querySelector('.mvp-control-row');return row?(row.classList?.contains('is-reflow')?0:globalX-row.getBoundingClientRect().left):globalX;}
 function layoutControlSlots(stage,controlRow,footer,roundBoard){const field=stage.getBoundingClientRect(),bounds=footer.getBoundingClientRect(),gap=Number.parseFloat(getComputedStyle(controlRow).columnGap)||10;const inset=Math.max(0,field.left-bounds.left),available=Math.max(0,bounds.width-inset),roundWidth=roundBoard.getBoundingClientRect().width;controlRow.style.marginInlineStart=`${inset}px`;controlRow.style.width=`${available}px`;controlRow.style.setProperty('--training-field-width',`${field.width}px`);controlRow.classList.toggle('is-stacked',available<field.width+roundWidth+gap);return{inset,available,fieldWidth:field.width};}
 function mountWorkspace(stage,host,transport){let workspace=host.querySelector?.('.music-workspace');if(!workspace){workspace=document.createElement('div');workspace.className='music-workspace';host.appendChild(workspace);}workspace.appendChild(stage);if(transport)workspace.appendChild(transport);return workspace;}
+function mountMidiPanel(host, {rangeAction, action}) {
+  const doc = host.ownerDocument;
+  const panel = doc.createElement('section');
+  panel.className = 'main-midi-panel';
+  panel.setAttribute('aria-label', 'MIDI');
+  const label = doc.createElement('strong');
+  label.append(rangeAction);
+  panel.append(label);
+  for (const state of ['off', 'on']) {
+    const led = doc.createElement('span');
+    led.className = 'main-midi-led midi-led-' + state;
+    led.textContent = state.toUpperCase();
+    panel.append(led);
+  }
+  panel.append(action);
+  host.append(panel);
+  const resize = new ResizeObserver(() => {
+    host.style.setProperty('--midi-unit', host.clientHeight / 181 + 'px');
+  });
+  resize.observe(host);
+  return {panel, dispose() {
+    resize.disconnect();
+    panel.remove();
+    host.style.removeProperty('--midi-unit');
+  }};
+}
 function create({runtime,root,playbackHost,controlRow,pianoHost,footer,controls=[],zones}){if(zones){controlRow.hidden=true;return G.Play12TrainingZones.create({runtime,root,playbackHost,pianoHost,footer,zones,helpers:G.Play12TrainingShell});}let mounted=false,frame=0,observer;const homes=[],disposers=[];const keep=node=>{if(node)homes.push({node,parent:node.parentElement,next:node.nextSibling});};
 const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{if(!mounted)return;runtime.pianoView.syncContainer();layoutControlSlots(runtime.stage,controlRow,footer,document.getElementById('practice-loop-board')||document.getElementById('round-loop-board'));const rowRect=controlRow.getBoundingClientRect(),items=[...controlRow.children].filter(n=>!n.hidden),gap=Number.parseFloat(getComputedStyle(controlRow).columnGap)||10;const required=items.reduce((s,n)=>s+n.getBoundingClientRect().width,0)+Math.max(0,items.length-1)*gap;controlRow.classList.toggle('is-reflow',required>rowRect.width);controlRow.style.minHeight=`${Math.max(42,...items.map(n=>n.getBoundingClientRect().height))}px`;const free=G.innerHeight-playbackHost.getBoundingClientRect().top-footer.getBoundingClientRect().height-16;const height=Math.max(260,free);if(runtime.stage.style.height!==`${height}px`)runtime.stage.style.height=`${height}px`;runtime.playback.layoutCoreGeometry();});};
 return{mount(){if(mounted)return;for(const id of ['playline','round-loop-board','practice-board','practice-board-mode','practice-left-hand','practice-right-hand','metronome-board'])if(!document.getElementById(id))throw Error('Отсутствует обязательный элемент TrainingShell: '+id);document.getElementById('metronome-board').hidden=false;mounted=true;root.classList.add('training-shell-main');document.body.classList.add('play12-training-shell');const stage=runtime.stage,transport=document.getElementById('playline'),loopControls=document.getElementById('round-loop-board'),roundBoard=document.getElementById('practice-loop-board')||loopControls,piano=runtime.pianoView.mount;[stage,transport,roundBoard,piano,...controls].forEach(keep);place({stage,playbackHost,transport,controlRow,roundBoard,piano,pianoHost});for(const n of controls){n.hidden=false;controlRow.appendChild(n);}roundBoard.hidden=loopControls.hidden=false;runtime.pianoView.syncContainer();disposers.push(bindPractice({playback:runtime.playback}));disposers.push(trackSuccess(runtime.playback));observer=new ResizeObserver(resize);[playbackHost,footer].forEach(n=>observer.observe(n));G.addEventListener('resize',resize);resize();},resize,dispose(){if(!mounted)return;mounted=false;cancelAnimationFrame(frame);observer?.disconnect();G.removeEventListener('resize',resize);disposers.splice(0).forEach(f=>f());for(const h of homes.reverse()){if(h.next?.parentElement===h.parent)h.parent.insertBefore(h.node,h.next);else h.parent.appendChild(h.node);}document.body.classList.remove('play12-training-shell');}};
 }
-G.Play12TrainingShell={mountWorkspace,place,placePiano,restore,syncFixedPiano,keepFixed,bindPractice,isSuccessfulRound,trackSuccess,anchorX,layoutControlSlots,create};if(typeof module!=='undefined')module.exports=G.Play12TrainingShell;
+G.Play12TrainingShell={mountMidiPanel,mountWorkspace,place,placePiano,restore,syncFixedPiano,keepFixed,bindPractice,isSuccessfulRound,trackSuccess,anchorX,layoutControlSlots,create};if(typeof module!=='undefined')module.exports=G.Play12TrainingShell;
 })(typeof window!=='undefined'?window:globalThis);
