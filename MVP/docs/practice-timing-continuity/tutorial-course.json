@@ -1,0 +1,78 @@
+{
+  "checks": [
+    "native P -> actual musical start -> OK12",
+    "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+    "real saved progress resumed after reload",
+    "real on-screen piano -> metronome-info",
+    "real on-screen piano -> round-info",
+    "metronome completed after five accepted actions, before whole-song end",
+    "real on-screen piano -> final-instruction",
+    "one completed pass of rounds 3–6",
+    "real on-screen piano -> completed"
+  ],
+  "errors": [],
+  "completed": {
+    "onboardingStarted": true,
+    "onboardingStep": "ONBOARDING_COMPLETE",
+    "onboardingCompleted": true,
+    "lastSessionExists": true,
+    "highestUnlockedStep": 6,
+    "midiVerified": false,
+    "midiReturnStep": null,
+    "inputMode": "demo",
+    "midiUsbGuideSeen": false,
+    "metronomeSuccessFeedback": false,
+    "playLearned": true,
+    "pauseLearned": true,
+    "listenFragmentCompleted": true,
+    "chooseZeroCompleted": true,
+    "preparedZero": false,
+    "cardsSetupCompleted": true,
+    "zeroSetupStage": null,
+    "metronomeUnlocked": true,
+    "roundUnlocked": true,
+    "practiceModeEnabled": true,
+    "practiceLeftHandEnabled": false,
+    "practiceRightHandEnabled": true,
+    "oneSkillMode": false,
+    "activeSkillId": null,
+    "listenGuideStage": "listening",
+    "successes": {
+      "listen-play": true,
+      "listen-complete": true,
+      "zero-confirmed": true,
+      "practice-enable": true,
+      "practice-hand": true,
+      "practice-start": true,
+      "practice-song": true,
+      "metronome-on": true,
+      "metronome-song": true,
+      "round-song": true,
+      "final-song": true
+    },
+    "introducedPanels": {
+      "practice": true,
+      "metronome": true,
+      "rounds": true
+    },
+    "roundPasses": 1,
+    "practiceGuideStage": "completed",
+    "metronomeStreak": 5
+  },
+  "geometry": {
+    "piano": {
+      "x": 180.46875,
+      "y": 730,
+      "width": 994.9375,
+      "height": 161.8125,
+      "top": 730,
+      "right": 1175.40625,
+      "bottom": 891.8125,
+      "left": 180.46875
+    },
+    "w": 1440,
+    "h": 900,
+    "scroll": 1440
+  },
+  "input": "native browser mouse, keyboard and emulated touch on screen piano; no hardware"
+}

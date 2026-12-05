@@ -1,0 +1,1956 @@
+{
+  "before": [
+    {
+      "bpm": 40,
+      "delay": 0,
+      "due": 1.5,
+      "midiNoteOn": 1.5,
+      "expectedPosition": 1,
+      "acceptedAt": 1.5,
+      "anchor": 1.5,
+      "frozen": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 1.6875,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 1.875,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 1.5,
+          "endsAt": 3
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 1.6875,
+          "endsAt": 3.1875
+        }
+      ]
+    },
+    {
+      "bpm": 40,
+      "delay": 0.1,
+      "due": 1.5,
+      "midiNoteOn": 1.6,
+      "expectedPosition": 1,
+      "acceptedAt": 1.6,
+      "anchor": 1.5,
+      "frozen": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 1.6,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 1.6,
+        "position": 1.0666666666666667,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 1.6,
+        "position": 1.0666666666666667,
+        "score": "translateY(44.8px)",
+        "progress": "58.666666666666664px",
+        "roundPosition": 1.0666666666666667
+      },
+      "middle": {
+        "audioTime": 1.7875,
+        "position": 1.1916666666666667,
+        "score": "translateY(50.05px)",
+        "progress": "63.666666666666664px",
+        "roundPosition": 1.1916666666666667
+      },
+      "next": {
+        "audioTime": 1.975,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 1.5,
+          "endsAt": 3
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 1.7875,
+          "endsAt": 3.2875
+        }
+      ]
+    },
+    {
+      "bpm": 40,
+      "delay": 0.5,
+      "due": 1.5,
+      "midiNoteOn": 2,
+      "expectedPosition": 1,
+      "acceptedAt": 2,
+      "anchor": 1.5,
+      "frozen": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 2,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 2,
+        "position": 1.25,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 2,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "middle": {
+        "audioTime": 2.1875,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "next": {
+        "audioTime": 2.375,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 1.5,
+          "endsAt": 3
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 2,
+          "endsAt": 3.5
+        }
+      ]
+    },
+    {
+      "bpm": 40,
+      "delay": 1,
+      "due": 1.5,
+      "midiNoteOn": 2.5,
+      "expectedPosition": 1,
+      "acceptedAt": 2.5,
+      "anchor": 1.5,
+      "frozen": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 2.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 2.5,
+        "position": 1.25,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 2.5,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "middle": {
+        "audioTime": 2.6875,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "next": {
+        "audioTime": 2.875,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 1.5,
+          "endsAt": 3
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 2.5,
+          "endsAt": 4
+        }
+      ]
+    },
+    {
+      "bpm": 40,
+      "delay": 3,
+      "due": 1.5,
+      "midiNoteOn": 4.5,
+      "expectedPosition": 1,
+      "acceptedAt": 4.5,
+      "anchor": 1.5,
+      "frozen": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 4.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 4.5,
+        "position": 1.25,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 4.5,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "middle": {
+        "audioTime": 4.6875,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "next": {
+        "audioTime": 4.875,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 1.5,
+          "endsAt": 3
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 4.5,
+          "endsAt": 6
+        }
+      ]
+    },
+    {
+      "bpm": 96,
+      "delay": 0,
+      "due": 0.625,
+      "midiNoteOn": 0.625,
+      "expectedPosition": 1,
+      "acceptedAt": 0.625,
+      "anchor": 0.625,
+      "frozen": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 0.703125,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 0.78125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.625,
+          "endsAt": 1.25
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 0.703125,
+          "endsAt": 1.328125
+        }
+      ]
+    },
+    {
+      "bpm": 96,
+      "delay": 0.1,
+      "due": 0.625,
+      "midiNoteOn": 0.725,
+      "expectedPosition": 1,
+      "acceptedAt": 0.725,
+      "anchor": 0.625,
+      "frozen": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 0.725,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 0.725,
+        "position": 1.16,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 0.725,
+        "position": 1.16,
+        "score": "translateY(48.72px)",
+        "progress": "62.4px",
+        "roundPosition": 1.16
+      },
+      "middle": {
+        "audioTime": 0.803125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "next": {
+        "audioTime": 0.88125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.625,
+          "endsAt": 1.25
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 0.725,
+          "endsAt": 1.35
+        }
+      ]
+    },
+    {
+      "bpm": 96,
+      "delay": 0.5,
+      "due": 0.625,
+      "midiNoteOn": 1.125,
+      "expectedPosition": 1,
+      "acceptedAt": 1.125,
+      "anchor": 0.625,
+      "frozen": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 1.125,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 1.125,
+        "position": 1.25,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 1.125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "middle": {
+        "audioTime": 1.203125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "next": {
+        "audioTime": 1.28125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.625,
+          "endsAt": 1.25
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 1.125,
+          "endsAt": 1.75
+        }
+      ]
+    },
+    {
+      "bpm": 96,
+      "delay": 1,
+      "due": 0.625,
+      "midiNoteOn": 1.625,
+      "expectedPosition": 1,
+      "acceptedAt": 1.625,
+      "anchor": 0.625,
+      "frozen": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 1.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 1.625,
+        "position": 1.25,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 1.625,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "middle": {
+        "audioTime": 1.703125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "next": {
+        "audioTime": 1.78125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.625,
+          "endsAt": 1.25
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 1.625,
+          "endsAt": 2.25
+        }
+      ]
+    },
+    {
+      "bpm": 96,
+      "delay": 3,
+      "due": 0.625,
+      "midiNoteOn": 3.625,
+      "expectedPosition": 1,
+      "acceptedAt": 3.625,
+      "anchor": 0.625,
+      "frozen": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 3.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 3.625,
+        "position": 1.25,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 3.625,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "middle": {
+        "audioTime": 3.703125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "next": {
+        "audioTime": 3.78125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.625,
+          "endsAt": 1.25
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 3.625,
+          "endsAt": 4.25
+        }
+      ]
+    },
+    {
+      "bpm": 180,
+      "delay": 0,
+      "due": 0.3333333333333333,
+      "midiNoteOn": 0.3333333333333333,
+      "expectedPosition": 1,
+      "acceptedAt": 0.3333333333333333,
+      "anchor": 0.3333333333333333,
+      "frozen": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 0.375,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 0.41666666666666663,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.3333333333333333,
+          "endsAt": 0.6666666666666666
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 0.375,
+          "endsAt": 0.7083333333333333
+        }
+      ]
+    },
+    {
+      "bpm": 180,
+      "delay": 0.1,
+      "due": 0.3333333333333333,
+      "midiNoteOn": 0.43333333333333335,
+      "expectedPosition": 1,
+      "acceptedAt": 0.43333333333333335,
+      "anchor": 0.3333333333333333,
+      "frozen": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 0.43333333333333335,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 0.43333333333333335,
+        "position": 1.25,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 0.43333333333333335,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "middle": {
+        "audioTime": 0.47500000000000003,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "next": {
+        "audioTime": 0.5166666666666667,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.3333333333333333,
+          "endsAt": 0.6666666666666666
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 0.43333333333333335,
+          "endsAt": 0.7666666666666666
+        }
+      ]
+    },
+    {
+      "bpm": 180,
+      "delay": 0.5,
+      "due": 0.3333333333333333,
+      "midiNoteOn": 0.8333333333333333,
+      "expectedPosition": 1,
+      "acceptedAt": 0.8333333333333333,
+      "anchor": 0.3333333333333333,
+      "frozen": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 0.8333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 0.8333333333333333,
+        "position": 1.25,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 0.8333333333333333,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "middle": {
+        "audioTime": 0.8749999999999999,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "next": {
+        "audioTime": 0.9166666666666666,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.3333333333333333,
+          "endsAt": 0.6666666666666666
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 0.8333333333333333,
+          "endsAt": 1.1666666666666665
+        }
+      ]
+    },
+    {
+      "bpm": 180,
+      "delay": 1,
+      "due": 0.3333333333333333,
+      "midiNoteOn": 1.3333333333333333,
+      "expectedPosition": 1,
+      "acceptedAt": 1.3333333333333333,
+      "anchor": 0.3333333333333333,
+      "frozen": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 1.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 1.3333333333333333,
+        "position": 1.25,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 1.3333333333333333,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "middle": {
+        "audioTime": 1.375,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "next": {
+        "audioTime": 1.4166666666666665,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.3333333333333333,
+          "endsAt": 0.6666666666666666
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 1.3333333333333333,
+          "endsAt": 1.6666666666666665
+        }
+      ]
+    },
+    {
+      "bpm": 180,
+      "delay": 3,
+      "due": 0.3333333333333333,
+      "midiNoteOn": 3.3333333333333335,
+      "expectedPosition": 1,
+      "acceptedAt": 3.3333333333333335,
+      "anchor": 0.3333333333333333,
+      "frozen": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 3.3333333333333335,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 3.3333333333333335,
+        "position": 1.25,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 3.3333333333333335,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "middle": {
+        "audioTime": 3.375,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "next": {
+        "audioTime": 3.416666666666667,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.3333333333333333,
+          "endsAt": 0.6666666666666666
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 3.3333333333333335,
+          "endsAt": 3.666666666666667
+        }
+      ]
+    }
+  ],
+  "after": [
+    {
+      "bpm": 40,
+      "delay": 0,
+      "due": 1.5,
+      "midiNoteOn": 1.5,
+      "expectedPosition": 1,
+      "acceptedAt": 1.5,
+      "anchor": 1.5,
+      "frozen": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 1.6875,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 1.875,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 1.5,
+          "endsAt": 3
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 1.6875,
+          "endsAt": 3.1875
+        }
+      ]
+    },
+    {
+      "bpm": 40,
+      "delay": 0.1,
+      "due": 1.5,
+      "midiNoteOn": 1.6,
+      "expectedPosition": 1,
+      "acceptedAt": 1.6,
+      "anchor": 1.6,
+      "frozen": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 1.6,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 1.6,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 1.6,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 1.7875,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 1.975,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 1.5,
+          "endsAt": 3
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 1.7875,
+          "endsAt": 3.2875
+        }
+      ]
+    },
+    {
+      "bpm": 40,
+      "delay": 0.5,
+      "due": 1.5,
+      "midiNoteOn": 2,
+      "expectedPosition": 1,
+      "acceptedAt": 2,
+      "anchor": 2,
+      "frozen": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 2,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 2,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 2,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 2.1875,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 2.375,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 1.5,
+          "endsAt": 3
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 2.1875,
+          "endsAt": 3.6875
+        }
+      ]
+    },
+    {
+      "bpm": 40,
+      "delay": 1,
+      "due": 1.5,
+      "midiNoteOn": 2.5,
+      "expectedPosition": 1,
+      "acceptedAt": 2.5,
+      "anchor": 2.5,
+      "frozen": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 2.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 2.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 2.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 2.6875,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 2.875,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 1.5,
+          "endsAt": 3
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 2.6875,
+          "endsAt": 4.1875
+        }
+      ]
+    },
+    {
+      "bpm": 40,
+      "delay": 3,
+      "due": 1.5,
+      "midiNoteOn": 4.5,
+      "expectedPosition": 1,
+      "acceptedAt": 4.5,
+      "anchor": 4.5,
+      "frozen": {
+        "audioTime": 1.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 4.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 4.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 4.5,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 4.6875,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 4.875,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 1.5,
+          "endsAt": 3
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 4.6875,
+          "endsAt": 6.1875
+        }
+      ]
+    },
+    {
+      "bpm": 96,
+      "delay": 0,
+      "due": 0.625,
+      "midiNoteOn": 0.625,
+      "expectedPosition": 1,
+      "acceptedAt": 0.625,
+      "anchor": 0.625,
+      "frozen": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 0.703125,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 0.78125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.625,
+          "endsAt": 1.25
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 0.703125,
+          "endsAt": 1.328125
+        }
+      ]
+    },
+    {
+      "bpm": 96,
+      "delay": 0.1,
+      "due": 0.625,
+      "midiNoteOn": 0.725,
+      "expectedPosition": 1,
+      "acceptedAt": 0.725,
+      "anchor": 0.725,
+      "frozen": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 0.725,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 0.725,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 0.725,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 0.803125,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 0.88125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.625,
+          "endsAt": 1.25
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 0.803125,
+          "endsAt": 1.428125
+        }
+      ]
+    },
+    {
+      "bpm": 96,
+      "delay": 0.5,
+      "due": 0.625,
+      "midiNoteOn": 1.125,
+      "expectedPosition": 1,
+      "acceptedAt": 1.125,
+      "anchor": 1.125,
+      "frozen": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 1.125,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 1.125,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 1.125,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 1.203125,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 1.28125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.625,
+          "endsAt": 1.25
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 1.203125,
+          "endsAt": 1.828125
+        }
+      ]
+    },
+    {
+      "bpm": 96,
+      "delay": 1,
+      "due": 0.625,
+      "midiNoteOn": 1.625,
+      "expectedPosition": 1,
+      "acceptedAt": 1.625,
+      "anchor": 1.625,
+      "frozen": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 1.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 1.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 1.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 1.703125,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 1.78125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.625,
+          "endsAt": 1.25
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 1.703125,
+          "endsAt": 2.328125
+        }
+      ]
+    },
+    {
+      "bpm": 96,
+      "delay": 3,
+      "due": 0.625,
+      "midiNoteOn": 3.625,
+      "expectedPosition": 1,
+      "acceptedAt": 3.625,
+      "anchor": 3.625,
+      "frozen": {
+        "audioTime": 0.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 3.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 3.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 3.625,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 3.703125,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 3.78125,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.625,
+          "endsAt": 1.25
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 3.703125,
+          "endsAt": 4.328125
+        }
+      ]
+    },
+    {
+      "bpm": 180,
+      "delay": 0,
+      "due": 0.3333333333333333,
+      "midiNoteOn": 0.3333333333333333,
+      "expectedPosition": 1,
+      "acceptedAt": 0.3333333333333333,
+      "anchor": 0.3333333333333333,
+      "frozen": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 0.375,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 0.41666666666666663,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.3333333333333333,
+          "endsAt": 0.6666666666666666
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 0.375,
+          "endsAt": 0.7083333333333333
+        }
+      ]
+    },
+    {
+      "bpm": 180,
+      "delay": 0.1,
+      "due": 0.3333333333333333,
+      "midiNoteOn": 0.43333333333333335,
+      "expectedPosition": 1,
+      "acceptedAt": 0.43333333333333335,
+      "anchor": 0.43333333333333335,
+      "frozen": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 0.43333333333333335,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 0.43333333333333335,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 0.43333333333333335,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 0.47500000000000003,
+        "position": 1.125,
+        "score": "translateY(47.25px)",
+        "progress": "61px",
+        "roundPosition": 1.125
+      },
+      "next": {
+        "audioTime": 0.5166666666666667,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.3333333333333333,
+          "endsAt": 0.6666666666666666
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 0.47500000000000003,
+          "endsAt": 0.8083333333333333
+        }
+      ]
+    },
+    {
+      "bpm": 180,
+      "delay": 0.5,
+      "due": 0.3333333333333333,
+      "midiNoteOn": 0.8333333333333333,
+      "expectedPosition": 1,
+      "acceptedAt": 0.8333333333333333,
+      "anchor": 0.8333333333333333,
+      "frozen": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 0.8333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 0.8333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 0.8333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 0.8749999999999999,
+        "position": 1.1249999999999998,
+        "score": "translateY(47.24999999999999px)",
+        "progress": "60.99999999999999px",
+        "roundPosition": 1.1249999999999998
+      },
+      "next": {
+        "audioTime": 0.9166666666666666,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.3333333333333333,
+          "endsAt": 0.6666666666666666
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 0.8749999999999999,
+          "endsAt": 1.2083333333333333
+        }
+      ]
+    },
+    {
+      "bpm": 180,
+      "delay": 1,
+      "due": 0.3333333333333333,
+      "midiNoteOn": 1.3333333333333333,
+      "expectedPosition": 1,
+      "acceptedAt": 1.3333333333333333,
+      "anchor": 1.3333333333333333,
+      "frozen": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 1.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 1.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 1.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 1.375,
+        "position": 1.1250000000000002,
+        "score": "translateY(47.25000000000001px)",
+        "progress": "61.00000000000001px",
+        "roundPosition": 1.1250000000000002
+      },
+      "next": {
+        "audioTime": 1.4166666666666665,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.3333333333333333,
+          "endsAt": 0.6666666666666666
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 1.375,
+          "endsAt": 1.7083333333333333
+        }
+      ]
+    },
+    {
+      "bpm": 180,
+      "delay": 3,
+      "due": 0.3333333333333333,
+      "midiNoteOn": 3.3333333333333335,
+      "expectedPosition": 1,
+      "acceptedAt": 3.3333333333333335,
+      "anchor": 3.3333333333333335,
+      "frozen": {
+        "audioTime": 0.3333333333333333,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "before": {
+        "audioTime": 3.3333333333333335,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "immediatelyAfter": {
+        "audioTime": 3.3333333333333335,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "first": {
+        "audioTime": 3.3333333333333335,
+        "position": 1,
+        "score": "translateY(42px)",
+        "progress": "56px",
+        "roundPosition": 1
+      },
+      "middle": {
+        "audioTime": 3.375,
+        "position": 1.1249999999999996,
+        "score": "translateY(47.24999999999998px)",
+        "progress": "60.999999999999986px",
+        "roundPosition": 1.1249999999999996
+      },
+      "next": {
+        "audioTime": 3.416666666666667,
+        "position": 1.25,
+        "score": "translateY(52.5px)",
+        "progress": "66px",
+        "roundPosition": 1.25
+      },
+      "robot": [
+        {
+          "key": "robot:1",
+          "midi": 48,
+          "when": 0.3333333333333333,
+          "endsAt": 0.6666666666666666
+        },
+        {
+          "key": "robot:2",
+          "midi": 50,
+          "when": 3.375,
+          "endsAt": 3.7083333333333335
+        }
+      ]
+    }
+  ]
+}
