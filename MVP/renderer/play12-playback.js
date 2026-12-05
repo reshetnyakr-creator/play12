@@ -715,7 +715,7 @@
       return event.hand === "L" ? this.practiceSettings.practiceLeftHandEnabled : this.practiceSettings.practiceRightHandEnabled;
     }
     getPracticeSettings() {
-      return { practiceModeEnabled: this.practiceEnabled(), ...this.practiceSettings };
+      return { practiceModeEnabled: !!this.practiceModeInput?.checked, ...this.practiceSettings };
     }
     setPracticeSettings(settings) {
       if (settings.practiceModeEnabled === true && this.practiceRangeBlocked) return false;
@@ -742,7 +742,7 @@
       this.practiceEvents = [...slices.values()].sort((a, b) => a.start - b.start);
     }
     practiceEnabled() {
-      return !!this.practiceModeInput?.checked;
+      return !this.tutorialListen && !!this.practiceModeInput?.checked;
     }
     preparePractice(position) {
       this.completedEmptyPracticeRounds.clear();
@@ -972,6 +972,7 @@
       if (this.clock.running || this.countIn || this.waitingForInput) return;
       if (this.audioContext.state !== "running" && !await this.unlockAudio()) return;
       if (this.clock.running || this.countIn || this.waitingForInput) return;
+      this.beforeTutorialPlay?.();
       if (this.clock.position >= this.totalQuarters - EPSILON) {
         this.clock.pause(0);
         if (this.practiceEnabled()) this.preparePractice(0);
@@ -1025,7 +1026,7 @@
       }
     }
     preCountEnabled() {
-      return this.countInInput.checked && (!this.metricEnabled||Boolean(this.signatureAt(this.clock.position).pulseQ)) &&
+      return !this.tutorialListen && this.countInInput.checked && (!this.metricEnabled||Boolean(this.signatureAt(this.clock.position).pulseQ)) &&
         (!this.roundBoard || (!this.roundBoard.root.hidden && !this.roundBoard.root.inert));
     }
     beginPreCount(selected, cycleAt = null) {
@@ -1112,6 +1113,7 @@
       }
     }
     requestPause() {
+      if(this.clock.running) this.onTutorialPause?.();
       if (this.practiceEnabled()) global.dispatchEvent(new CustomEvent('play12:practice-interruption', {detail:{action:'pause'}}));
       this.clearPracticeCandidate();
       if (this.practiceEnabled() && (this.clock.running || this.waitingForInput) && !this.countIn && !this.loopGap) {
@@ -1185,6 +1187,7 @@
       this.paint(this.displayPosition);
     }
     restart() {
+      this.onTutorialSeek?.();
       if (this.practiceEnabled()) global.dispatchEvent(new CustomEvent('play12:practice-interruption', {detail:{action:'restart'}}));
       this.resetRobotNotes();
       this.audio.stopAll();
@@ -1215,9 +1218,11 @@
       if (this.preCountEnabled()) this.play();
     }
     seek(position) {
+      this.onTutorialSeek?.();
       this.pauseImmediate(clamp(Number(position) || 0, 0, this.totalQuarters));
     }
     moveRound(direction) {
+      this.onTutorialSeek?.();
       const q = this.clock.position;
       let index = this.rounds.findIndex(round => q >= round.start - EPSILON && q < round.end - EPSILON);
       if (index < 0) index = this.rounds.length - 1;
@@ -1535,7 +1540,7 @@
       this.pulseAt(loop.start);
     }
     currentLoop() {
-      if (!this.rounds.length || !this.loopInput.checked || this.roundBoard?.root.hidden || this.roundBoard?.root.inert) return null;
+      if (this.tutorialListen || this.tutorialWholePiece || !this.rounds.length || !this.loopInput.checked || this.roundBoard?.root.hidden || this.roundBoard?.root.inert) return null;
       const startIndex = Number(this.loopStartInput.value);
       const endIndex = Math.max(startIndex, Number(this.loopEndInput.value));
       return { start: this.rounds[startIndex].start, end: this.rounds[endIndex].end };

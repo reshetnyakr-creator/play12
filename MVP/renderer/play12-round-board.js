@@ -154,25 +154,16 @@
       if (!tutorial || (first == null && !lessonRange) || (lessonRange?.from === first - 1 && lessonRange?.to === last - 1)) return;
       lessonRange = first == null ? null : {from:first - 1,to:last - 1};
       root.toggleAttribute('data-lesson-range', Boolean(lessonRange));
-      root.inert = Boolean(lessonRange);
+
       for (const block of blocks()) {
         const number = Number(block.dataset.round);
         block.toggleAttribute('data-lesson-boundary', Boolean(lessonRange) && (number === first || number === last));
       }
       update(c.clock.position);
     };
-    const startLessonRange = () => {
-      if (!tutorial) return;
-      showLessonRange();
-      policy.clear();
-      policy.manual();
-      c.loopInput.checked = true;
-      c.loopInput.dispatchEvent(new Event('change'));
-      c.pauseImmediate(c.rounds[0].start);
-      update(c.clock.position);
-      publish('lesson-setup');
-    };
-
+    root.addEventListener('click', event => {
+      if (lessonRange && event.target.closest('button')) showLessonRange();
+    }, true);
     let taskRounds=[],successfulRounds=new Set(),showingTrack=false,trainingActive=false;
     const usesNumberMarkers=()=>global.__PLAY12_MAIN__===true&&
       document.documentElement.dataset.deviceMode==='desktop'&&
@@ -208,7 +199,7 @@
     const setPasses=passes=>{root.dataset.trainingPasses=String(passes);};
     const syncSuccess=()=>{for(const number of successfulRounds)applySuccess(number,true,false);};
     update(c.clock.position);
-    return {root,showLessonRange,startLessonRange,suggestRepeatAtPause(position){update(position);},notifyNavigation(){publish('navigate');},update(position){update(position);syncSuccess();},navigate,pulse,reset,syncGeometry,setTraining,syncProgressPresentation,setPasses,setRoundSuccess,clearTrainingSuccess,pulseCompleteChain,controlState,taskRounds:()=>[...taskRounds],successfulRounds:()=>[...successfulRounds]};
+    return {root,showLessonRange,suggestRepeatAtPause(position){update(position);},notifyNavigation(){publish('navigate');},update(position){update(position);syncSuccess();},navigate,pulse,reset,syncGeometry,setTraining,syncProgressPresentation,setPasses,setRoundSuccess,clearTrainingSuccess,pulseCompleteChain,controlState,taskRounds:()=>[...taskRounds],successfulRounds:()=>[...successfulRounds]};
   }
   global.Play12RoundBoard={create,roundIndex,stripOffset,ribbonFor,normalizeRange,editRange,createRepeatPolicy,mainRange};
 })(window);

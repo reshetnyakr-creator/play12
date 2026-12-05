@@ -185,8 +185,10 @@ test('Saved tutorial state cannot expose Skip on the initial Continue screen',()
 });
 test('A/B: natural Listen → Zero → Step 3; no autoplay, delayed guide, actual controls advance',async()=>{
  const h=onboarding();h.controller.startNew();h.node('#onboarding-demo').handlers.click();
+ h.c.beforeTutorialPlay();
  const notifyPlayback = snapshot => { for (const listener of h.c.stateListeners) listener(snapshot); };
  notifyPlayback({state:'playing',position:1,running:true});
+ h.c.onTutorialPause();
  notifyPlayback({state:'paused',position:2,running:false});
  assert.equal(h.controller.getState().successes['listen-complete'],undefined);
  assert.equal(h.node('#round-ok12').hidden,true);
@@ -245,7 +247,7 @@ test('Unlocked steps navigate without progress loss; Continue chooses 3 after re
   h.values.set('play12.zero_note.midi','26');h.values.set('play12.zero_note.pitch_class','2');
   h.controller.continueSession();assert.equal(h.root.dataset.onboardingStep,'TRY_IT_YOURSELF');
   assert.equal(h.node('progress4')['aria-disabled'],'true');h.node('progress4').handlers.click();assert.equal(h.root.dataset.onboardingStep,'TRY_IT_YOURSELF');
-  h.node('progress1').handlers.click();assert.equal(h.root.dataset.onboardingStep,'LISTEN_AND_CONTROL');assert.equal(h.c.practiceEnabled(),false);assert(h.controller.getState().chooseZeroCompleted);
+  h.node('progress1').handlers.click();assert.equal(h.root.dataset.onboardingStep,'LISTEN_AND_CONTROL');assert.equal(h.c.getPracticeSettings().practiceModeEnabled,true);assert(h.controller.getState().chooseZeroCompleted);
   h.controller.continueSession();assert.equal(h.root.dataset.onboardingStep,'TRY_IT_YOURSELF');assert(h.c.practiceEnabled());assert.equal(h.c.practiceSettings.practiceLeftHandEnabled,false);
   h.node('progress2').handlers.click();assert.equal(h.root.dataset.onboardingStep,'CHOOSE_ZERO');h.node('progress3').handlers.click();assert.equal(h.root.dataset.onboardingStep,'TRY_IT_YOURSELF');
   assert.equal(h.values.get('play12.zero_note.midi'),'26');assert.equal(h.values.get('play12.zero_note.pitch_class'),'2');
@@ -450,11 +452,11 @@ test('Ordinary playback keeps sounding note and rescales its remaining duration 
   const voice=c.audio.voices.get('sustain@0');c.audioContext.currentTime=1;c.bpmInput.value='120';c.changeBpm();
   assert.equal(c.audio.voices.get('sustain@0'),voice);assert.equal(voice.endsAt,2.5);assert.equal(voice.oscillators[0].stopAt,2.525);
 });
-test('Stage board mapping hides introduced BPM on earlier steps and restores settings',()=>{
+test('All workspace boards remain available when revisiting earlier steps',()=>{
   const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'free',metronomeUnlocked:true,chooseZeroCompleted:true,highestUnlockedStep:3,inputMode:'demo'});
   h.controller.continueSession();assert.equal(h.node('#metronome-board').hidden,false);
-  h.node('progress1').handlers.click();assert.equal(h.node('#metronome-board').hidden,true);assert.equal(h.node('#practice-board').hidden,true);
-  h.node('progress2').handlers.click();assert.equal(h.node('#metronome-board').hidden,true);assert.equal(h.node('#practice-board').hidden,true);assert.equal(h.node('#onboarding-choose-zero').hidden,false);
+  h.node('progress1').handlers.click();assert.equal(h.node('#metronome-board').hidden,false);assert.equal(h.node('#practice-board').hidden,false);
+  h.node('progress2').handlers.click();assert.equal(h.node('#metronome-board').hidden,false);assert.equal(h.node('#practice-board').hidden,false);assert.equal(h.node('#onboarding-choose-zero').hidden,false);
   h.node('progress3').handlers.click();assert.equal(h.node('#metronome-board').hidden,false);assert.equal(h.controller.getState().metronomeUnlocked,true);
 });
 test('Metronome timing accepts exact -150/+200 boundaries and rejects outside; later beat retries',async()=>{
@@ -607,11 +609,12 @@ test('A single Round & Loop preview leaves the real range unchanged and requires
   expire(h,6000);
   assert.equal(h.controller.getState().practiceGuideStage,'round-setup');
   assert.equal(h.c.roundBoard.lessonRange,null);
-  assert.equal(h.c.roundBoard.controlState().from,1);
-  assert.equal(h.c.roundBoard.controlState().to,2);
+  assert.equal(h.c.roundBoard.controlState().from,2);
+  assert.equal(h.c.roundBoard.controlState().to,4);
+  assert.equal(h.c.roundBoard.controlState().loop,false);
   action({action:'range',loop:true,from:3,to:5});
   assert.equal(h.controller.getState().practiceGuideStage,'round-setup');
-  h.c.loopStartInput.value='2';h.c.loopEndInput.value='5';
+  h.c.loopInput.checked=true;h.c.loopStartInput.value='2';h.c.loopEndInput.value='5';
   action({action:'range',loop:true,from:3,to:6});
   assert.equal(h.controller.getState().practiceGuideStage,'round-practice');
   assert.equal(h.c.countInInput.checked,false);
@@ -838,7 +841,7 @@ test('early zero OK12 occurs once after confirmation without delaying the cards 
 });
 
 test('metronome early success is transient and is not replayed on repeated events',()=>{
- const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'metronome-on',introducedPanels:{metronome:true},highestUnlockedStep:4,inputMode:'demo',metronomeUnlocked:true,practiceModeEnabled:true,practiceLeftHandEnabled:false});h.c.metronomeInput.checked=true;h.controller.continueSession();assert.equal(h.node('#round-ok12').hidden,true);h.window.dispatchEvent({type:'play12:metronome-change',detail:{enabled:true}});assert.equal(h.node('#round-ok12').hidden,false);expire(h,950);assert.equal(h.controller.getState().practiceGuideStage,'metronome-play');h.window.dispatchEvent({type:'play12:metronome-change',detail:{enabled:true}});assert.equal(h.node('#round-ok12').hidden,true);assert(h.controller.getState().successes['metronome-on']);
+ const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'metronome-on',introducedPanels:{metronome:true},highestUnlockedStep:4,inputMode:'demo',metronomeUnlocked:true,practiceModeEnabled:true,practiceLeftHandEnabled:false});h.c.metronomeInput.checked=true;h.controller.continueSession();assert.equal(h.node('#round-ok12').hidden,false);h.window.dispatchEvent({type:'play12:metronome-change',detail:{enabled:true}});assert.equal(h.node('#round-ok12').hidden,false);expire(h,950);assert.equal(h.controller.getState().practiceGuideStage,'metronome-play');h.window.dispatchEvent({type:'play12:metronome-change',detail:{enabled:true}});assert.equal(h.node('#round-ok12').hidden,true);assert(h.controller.getState().successes['metronome-on']);
 });
 
 test('legacy saved metronome success suppresses early OK12 on a lesson revisit',()=>{
@@ -853,14 +856,15 @@ test('saved lesson does not mount TrainingZones until the visible Start/Continue
  h.controller.continueSession();assert.equal(h.root.dataset.visibleStep,'TRY_IT_YOURSELF');assert.equal(mounts,1);
 });
 
-test('Restored Practice settings alone do not credit an unfinished task',()=>{
+test('Restored Practice and right hand satisfy setup after the explanation, without musical credit',()=>{
  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'practice-info',inputMode:'demo',practiceModeEnabled:true,practiceLeftHandEnabled:false});
- h.controller.continueSession();expire(h,6000);
- assert.equal(h.controller.getState().practiceGuideStage,'enable');
+ h.controller.continueSession();
  assert(!h.controller.getState().successes['practice-enable']);
- h.node('#practice-board-mode').handlers.click();h.node('#practice-board-mode').handlers.click();expire(h,950);
- assert.equal(h.controller.getState().practiceGuideStage,'hand');
- assert(!h.controller.getState().successes['practice-hand']);
+ expire(h,6000);expire(h,950);expire(h,950);
+ assert.equal(h.controller.getState().practiceGuideStage,'ready');
+ assert(h.controller.getState().successes['practice-enable']);
+ assert(h.controller.getState().successes['practice-hand']);
+ assert(!h.controller.getState().successes['practice-song']);
 });
 test('credited actual states advance after reload without another OK12 or toggle',()=>{
  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'enable',introducedPanels:{practice:true},successes:{'practice-enable':true,'practice-hand':true},highestUnlockedStep:3,inputMode:'demo',practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true});h.controller.continueSession();assert.equal(h.controller.getState().practiceGuideStage,'ready');assert.equal(h.node('#round-ok12').hidden,true);assert.equal(h.timers.size,0);

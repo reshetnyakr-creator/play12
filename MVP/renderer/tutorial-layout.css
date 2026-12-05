@@ -105,7 +105,7 @@ html[data-device-mode="phone-landscape"] .tutorial-main-aligned #onboarding-skip
 }
 
 /* Skip stays clickable under the pointer-transparent Spotlight. */
-.tutorial-main-aligned:has(#onboarding-listen-coach[data-target="choose-zero"].has-dismiss-timer:not([hidden])) > #onboarding-skip {
+.tutorial-main-aligned:has(.mvp-coach-spotlight.is-active[style*="display: block"]) > #onboarding-skip {
   z-index: 10001;
 }
 

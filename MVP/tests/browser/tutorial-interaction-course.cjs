@@ -4,6 +4,7 @@ const base=process.env.PLAY12_TEST_BASE_URL||'http://127.0.0.1:8768',out=process
 (async()=>{const b=await chromium.launch({headless:true,executablePath:process.env.PLAY12_TEST_CHROMIUM,args:['--disable-gpu']}),p=await b.newPage({hasTouch:process.env.PLAY12_TEST_TOUCH==='1',isMobile:process.env.PLAY12_TEST_TOUCH==='1',viewport:{width:Number(process.env.PLAY12_TEST_WIDTH)||1440,height:Number(process.env.PLAY12_TEST_HEIGHT)||900},screen:{width:Number(process.env.PLAY12_TEST_WIDTH)||1440,height:Number(process.env.PLAY12_TEST_HEIGHT)||900}}),errors=[],checks=[];p.on('pageerror',e=>{errors.push(e.stack);console.error(e.stack);});await p.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());await p.addInitScript(()=>{window.courseLoadErrors=[];window.addEventListener('play12:load-error',e=>courseLoadErrors.push(e.detail));});const cdp=await p.context().newCDPSession(p);const state=()=>p.evaluate(()=>play12Onboarding.getState()),guide=g=>p.waitForFunction(g=>play12Onboarding.getState().practiceGuideStage===g,g,{timeout:60000}),shot=async n=>{await p.waitForTimeout(220);await p.screenshot({path:`${out}/${n}.png`});};
 const key=async midi=>{const l=p.locator(`.piano-key[data-midi="${midi}"]`),r=await l.boundingBox();await l.click({position:{x:r.width/2,y:r.height*.9}});};
 const geometry=async()=>{const a=await p.evaluate(()=>({piano:document.getElementById('piano-view').getBoundingClientRect().toJSON(),w:innerWidth,h:innerHeight,scroll:document.documentElement.scrollWidth}));assert(a.piano.x>=-1&&a.piano.right<=a.w+1&&a.piano.bottom<=a.h+1&&a.scroll<=a.w,JSON.stringify(a));return a;};
+const explore = process.env.PLAY12_TEST_EXPLORE === '1';
 const targetOnly = process.env.PLAY12_TEST_TARGET_ONLY === '1';
 const skipMusic = process.env.PLAY12_TEST_SKIP_MUSIC === '1';
 const isEnglish = process.env.PLAY12_TEST_LOCALE === 'en';
@@ -72,6 +73,49 @@ if(process.env.PLAY12_TEST_RESIZE==='1'){
   assert.equal(await p.evaluate(()=>play12Playback.clock.position),0);
   checks.push('live resize Desktop -> narrow desktop -> Desktop preserved the lesson and start');
 }
+const zone = async index=>{
+  const button=p.locator(`[data-zone-tab="${index}"]`);
+  if(await button.isVisible())await button.click();
+};
+const selectRange = async (from,to)=>{
+  for (const [control,target] of [['to',to],['from',from]]) {
+    for(let attempts=0;attempts<12;attempts++){
+      const value=Number(await p.locator('#round-'+control).innerText());
+      if(value===target)break;
+      await p.locator('#round-'+control+(value>target?'-minus':'-plus')).click();
+    }
+  }
+};
+const earlySettings = () => p.evaluate(()=>({
+  tempo:play12Playback.clock.bpm, metronome:play12Playback.metronomeInput.checked,
+  practice:play12Playback.getPracticeSettings(), loop:play12Playback.roundBoard.controlState(),
+  zero:play12Playback.runtimeZeroNote, grid:document.getElementById('playback-grid').textContent
+}));
+let explored;
+if(explore){
+  await p.waitForFunction(()=>!document.getElementById('practice-loop-board').hidden &&
+    !document.getElementById('tempo-navigator').hidden && !document.getElementById('onboarding-choose-zero').hidden);
+  await p.locator('#tempo-navigator button').first().click();
+  await p.locator('#tempo-metronome').click();
+  await shot('01-early-metronome');
+  await zone(2);
+  await p.locator('#practice-board-mode').click();
+  await p.locator('#practice-left-hand').click();
+  await p.locator('#round-loop-toggle').click();
+  await selectRange(3,6);
+  await shot('01-early-practice');
+  await zone(1);
+  await p.locator('#playback-grid').click();
+  await p.locator('#round-navigator button').first().click();
+  await p.locator('#onboarding-choose-zero').click();
+  await key(62);
+  await p.locator('#use-zero').click();
+  explored=await earlySettings();
+  assert.equal((await state()).onboardingStep,'LISTEN_AND_CONTROL');
+  assert(!(await state()).successes['zero-confirmed']);
+  assert(explored.practice.practiceModeEnabled && !explored.practice.practiceLeftHandEnabled && explored.metronome);
+  assert.deepEqual([explored.loop.from,explored.loop.to,explored.loop.loop],[3,6,true]);
+}
 await p.keyboard.press('p');await p.waitForFunction(()=>play12Onboarding.getState().successes?.['listen-play']);assert(await p.locator('#round-ok12').isVisible());checks.push('native P -> actual musical start -> OK12');await p.waitForFunction(()=>play12Playback.clock.position>5);await p.locator('#pause').click();await p.waitForFunction(()=>play12Onboarding.getState().pauseLearned);await p.locator('#play').click();await p.waitForFunction(()=>play12Onboarding.getState().onboardingStep==='CHOOSE_ZERO',null,{timeout:45000});await noMarks();
 assert.equal((await state()).zeroSetupStage,'intro');assert(!await p.locator('#zero-chooser').isVisible());await p.waitForFunction(()=>{
   const coach=document.getElementById('onboarding-listen-coach');
@@ -85,8 +129,19 @@ assert.equal((await state()).zeroSetupStage,'intro');assert(!await p.locator('#z
   return coach.dataset.target==='choose-zero' && coach.classList.contains('has-dismiss-timer') &&
     includesCenter('onboarding-choose-zero') && !includesCenter('onboarding-skip');
 },null,{timeout:5000});
-await skipButton.click({trial:true});await shot('02-zero-intro');await p.waitForFunction(()=>play12Onboarding.getState().zeroSetupStage==='button');await shot('02-zero-button');await p.locator('#onboarding-choose-zero').click();await shot('02-zero-keyboard');await key(60);await shot('02-zero-confirm');assert(await p.evaluate(()=>{const r=document.getElementById('use-zero').getBoundingClientRect();return !!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).closest('#use-zero');}));await p.locator('#use-zero').click();assert((await state()).successes['zero-confirmed']);await p.waitForTimeout(1000);await p.locator('#cards-ready').click();await key(await p.evaluate(()=>play12Playback.pianoView.midiForCard('1',2)));await key(await p.evaluate(()=>play12Playback.pianoView.midiForCard('2',3)));await guide('practice-info');await geometry();
+await skipButton.click({trial:true});await shot('02-zero-intro');await p.waitForFunction(()=>play12Onboarding.getState().zeroSetupStage==='button');await shot('02-zero-button');await p.locator('#onboarding-choose-zero').click();await shot('02-zero-keyboard');await key(explore?62:60);await shot('02-zero-confirm');assert(await p.evaluate(()=>{const r=document.getElementById('use-zero').getBoundingClientRect();return !!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).closest('#use-zero');}));await p.locator('#use-zero').click();assert((await state()).successes['zero-confirmed']);await p.waitForTimeout(1000);await p.locator('#cards-ready').click();await key(await p.evaluate(()=>play12Playback.pianoView.midiForCard('1',2)));await key(await p.evaluate(()=>play12Playback.pianoView.midiForCard('2',3)));await guide('practice-info');await geometry();
 const practice=async()=>p.evaluate(()=>play12Playback.getPracticeSettings());
+if(explore){
+  const retained=await earlySettings();
+  assert.equal(retained.tempo,explored.tempo);
+  assert.equal(retained.zero,explored.zero);
+  assert.equal(retained.grid,explored.grid);
+  assert.deepEqual(retained.practice,explored.practice);
+  assert.deepEqual([retained.loop.from,retained.loop.to,retained.loop.loop],[3,6,true]);
+  await shot('03-preconfigured-spotlight');
+  await guide('ready');
+  assert(!(await state()).successes['practice-song']);
+} else {
 assert.equal((await practice()).practiceModeEnabled,false);
 assert.equal((await practice()).practiceLeftHandEnabled,true);
 assert.equal((await practice()).practiceRightHandEnabled,true);
@@ -114,6 +169,7 @@ assert.equal((await state()).practiceGuideStage,'hand');
 await p.locator('#practice-right-hand').click();
 await shot('03-hand-choice');
 await p.locator('#practice-left-hand').click();await guide('ready');await shot('03-practice-play');
+}
 if (targetOnly) {
   await skipTask('practice','metronome-info');
 } else if (skipMusic) {
@@ -124,7 +180,14 @@ if (targetOnly) {
   await perform('metronome-info');
   assert((await state()).successes['practice-start']);
 }
-await shot('04-metronome-whole');await guide('metronome-tempo');await shot('04-bpm-information');await p.locator('#tempo-navigator button').first().click();await guide('metronome-on');await p.locator('#tempo-metronome').click();await guide('metronome-play');if (skipMusic || targetOnly) await skipTask('metronome','round-info');
+await shot('04-metronome-whole');
+if(!explore){
+  await guide('metronome-tempo');await shot('04-bpm-information');
+  await p.locator('#tempo-navigator button').first().click();await guide('metronome-on');
+  await p.locator('#tempo-metronome').click();
+}
+await guide('metronome-play');
+if(explore){assert.equal((await earlySettings()).tempo,explored.tempo);assert(!(await state()).successes['metronome-song']);}if (skipMusic || targetOnly) await skipTask('metronome','round-info');
 else { await perform('round-info');assert.equal((await state()).metronomeStreak,5);checks.push('metronome completed after five accepted actions, before whole-song end'); }
 const rangeSetup=()=>p.evaluate(()=>play12Playback.roundBoard.controlState());
 const demoCopy=isEnglish
@@ -150,19 +213,19 @@ await p.waitForFunction(()=>{
 assert.equal(await p.locator('#round-from').innerText(),'3');
 assert.equal(await p.locator('#round-to').innerText(),'6');
 assert.deepEqual(await p.locator('[data-lesson-boundary]').evaluateAll(nodes=>nodes.map(n=>n.dataset.round)),['3','6']);
-assert.notDeepEqual([ (await rangeSetup()).from, (await rangeSetup()).to ],[3,6]);
+const displayedSetup=await rangeSetup();
 await shot('05-range-demo');
-await guide('round-setup');
-await p.getByText(taskCopy,{exact:true}).waitFor();
-assert.deepEqual([ (await rangeSetup()).from, (await rangeSetup()).to ],[1,2]);
-await shot('05-range-task');
-for (const [control,target] of [['from',3],['to',6]]){
-  const display=p.locator('#round-'+control);
-  for(let attempts=0;attempts<8;attempts++){
-    const value=Number(await display.innerText());
-    if(value===target)break;
-    await p.locator('#round-'+control+(value>target?'-minus':'-plus')).click();
-  }
+if(explore){
+  await guide('round-practice');
+  assert.deepEqual([(await rangeSetup()).from,(await rangeSetup()).to,(await rangeSetup()).loop],[3,6,true]);
+  assert(!(await state()).successes['round-song']);
+} else {
+  await guide('round-setup');
+  await p.getByText(taskCopy,{exact:true}).waitFor();
+  assert.deepEqual(await rangeSetup(),displayedSetup);
+  await shot('05-range-task');
+  if(!(await rangeSetup()).loop)await p.locator('#round-loop-toggle').click();
+  await selectRange(3,6);
 }
 assert.equal((await rangeSetup()).precount,false);await guide('round-practice');await shot('05-round-practice');if (skipMusic) await skipTask('rounds','final-instruction');
 else { await perform('final-instruction');assert.equal((await state()).roundPasses,1);checks.push('one completed pass of rounds 3–6'); }await shot('06-final-instruction');if(targetOnly){assert.deepEqual(errors,[]);console.log(checks);await b.close();return;}await guide('final-practice');if (skipMusic) await skipTask('final','completed');

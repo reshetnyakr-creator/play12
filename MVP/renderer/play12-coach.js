@@ -50,8 +50,9 @@
         const targetRects=[], measured=[];
         for (const element of currentTargets.filter(Boolean)) {
           let r = element.getBoundingClientRect();
-          if (element.matches?.('[data-round-field],[data-round-marker]')) {
-            for (const selector of ['.playback-score','.playback-stage','.training-zone']) {
+          if (element.closest?.('.training-zone')) {
+            const clips=element.matches?.('[data-round-field],[data-round-marker]') ? ['.playback-score','.playback-stage','.training-zone'] : ['.training-zone'];
+            for (const selector of clips) {
               const clip = element.closest(selector)?.getBoundingClientRect();
               if (!clip) continue;
               const left = Math.max(r.left,clip.left), right = Math.min(r.right,clip.right);

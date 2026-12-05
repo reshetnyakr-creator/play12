@@ -744,7 +744,7 @@
         window.dispatchEvent(new Event('play12:main-ready'));
       }
       if (!emptyMain && playbackParams.has('at')) window.play12Playback.seek(Number(playbackParams.get('at')));
-      localStorage.removeItem('play12.ui-module-position.play-mode');
+      if (!tutorialMode) localStorage.removeItem('play12.ui-module-position.play-mode');
       window.play12DraggableModules = Play12DraggableModules.init({
         boundary: document.getElementById('playback-stage'),
         modules: [

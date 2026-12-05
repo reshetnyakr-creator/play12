@@ -6,7 +6,7 @@ function create({runtime,root}){
  const make=(tag,cls)=>{const n=doc.createElement(tag);n.className=cls;return n;};
  const homes=[],keep=n=>homes.push({n,parent:n.parentElement,next:n.nextSibling});
  const originalGeometricKeys=runtime.pianoView.useGeometricKeys;
- let shell=null,layout=null,footer=null,removeStatus=null;let progressHome=null,stepObserver=null,stepResize=null,revealGeometry=null,coachInline=null;
+ let shell=null,layout=null,footer=null,removeStatus=null;let progressHome=null,stepObserver=null,stepResize=null,revealGeometry=null,coachInline=null,skipObserver=null,stopSkip=null,revealedTarget=null;
  const overlays=['onboarding-listen-coach','zero-chooser','onboarding-completion','round-ok12','onboarding-confetti','returning-midi','onboarding-skip'];
  function mount(){if(shell){shell.layoutNow();return;}
   runtime.playback.tutorialProgress=true;
@@ -21,6 +21,20 @@ function create({runtime,root}){
   runtime.pianoView.mount.classList.remove('is-fixed-piano-view');body.classList.remove('play12-fixed-piano-visible');
   const clearFixedPosition=()=>{for(const name of ['left','right','top','bottom','transform'])runtime.pianoView.mount.style.removeProperty(name);};clearFixedPosition();requestAnimationFrame(()=>{if(shell)clearFixedPosition();});
   shell=G.Play12TrainingZones.create({runtime,root:layout,playbackHost:host,pianoHost,footer,zones:{left,center,right},helpers:{...G.Play12TrainingShell,bindPractice:()=>()=>{},trackSuccess:()=>()=>{}}});shell.mount();
+  const skip=doc.getElementById('onboarding-skip');
+  const skill=right.querySelector('.training-skill-card');
+  const positionSkip=()=>{
+   if(!skip || !skill)return;
+   const field=center.getBoundingClientRect(), panel=skill.getBoundingClientRect();
+   const wide=layout.classList.contains('is-three-wide');
+   skip.style.top=`${field.top + (wide ? 0 : 2)}px`;
+   skip.style.right=`${G.innerWidth - (wide ? panel.right : layout.getBoundingClientRect().right)}px`;
+  };
+  skipObserver=new ResizeObserver(positionSkip);
+  for(const node of [header,layout,right,skill].filter(Boolean))skipObserver.observe(node);
+  G.addEventListener('resize',positionSkip);
+  stopSkip=()=>{G.removeEventListener('resize',positionSkip);skipObserver.disconnect();skip.style.removeProperty('top');skip.style.removeProperty('right');};
+  positionSkip();
   const navigationButtons=footer.querySelector('.training-zone-navigation')?.querySelectorAll('[data-zone-tab]');if(navigationButtons){const labels=G.Play12I18n?.isRu?.()?['Обучение','Музыка','Раунды']:['Tutorial','Music','Rounds'];[...navigationButtons].forEach((button,i)=>{button.textContent=labels[i];});}
   const midiStatus=make('div','main-midi tutorial-midi-status');
   const label=make('span','main-midi-status');
@@ -39,9 +53,13 @@ function create({runtime,root}){
   const midiPanel=G.Play12TrainingShell.mountMidiPanel(pianoHost,{rangeAction,action});
   const ru=G.Play12I18n?.isRu?.();
   const midi=runtime.midiDiagnostic;
+  const toggleMidi=()=>midi?.currentStatus?.status==='connected' ? midi.disconnect() : midi?.enable({reacquire:true});
+  action.addEventListener('click',toggleMidi);
+  narrowAction.addEventListener('click',toggleMidi);
   function updateStatus() {
    const status=midi?.currentStatus?.status||'no-input';
    const connected=status==='connected';
+   action.disabled=narrowAction.disabled=!midi || status==='requesting' || status==='unavailable';
    midiPanel.panel.dataset.connected=String(connected);
    label.dataset.midiStatus=status;
    label.textContent=connected?(ru?'MIDI: подключено':'MIDI: connected'):(ru?'MIDI: не подключено':'MIDI: not connected');
@@ -70,8 +88,8 @@ function create({runtime,root}){
  }
  function dockCoach(card,target,centered){if(!layout||!shell||card===coachInline)return false;const center=layout.querySelector('.training-zone-center');if(coachInline){coachInline.classList.remove('tutorial-coach-inline','tutorial-coach-side');center.classList.remove('has-inline-coach');body.append(coachInline);coachInline=null;}if(card){const landscape=G.Play12Responsive?.state==='phone-landscape',field=landscape&&target?target:runtime.stage.getBoundingClientRect(),left=Math.max(0,field.left-32),right=Math.max(0,G.innerWidth-field.right-32),available=Math.max(left,right);if((!centered&&layout.classList.contains('is-three-wide')&&available>=280)||(landscape&&available>=150)){const width=Math.min(card.offsetWidth||430,available),x=left>=right?12+width/2:G.innerWidth-12-width/2;body.append(card);card.style.setProperty('--tutorial-coach-x',x+'px');card.style.setProperty('--tutorial-coach-width',width+'px');card.classList.add('tutorial-coach-side');}else{return false;}coachInline=card;}revealGeometry=null;shell.layoutNow();return !!card;}
 
- function dispose(){if(!shell)return;dockCoach(null);stepObserver?.disconnect();stepObserver=null;stepResize?.disconnect();stepResize=null;delete runtime.playback.tutorialProgress;if(progressHome){const h=progressHome;if(h.next?.parentElement===h.parent)h.parent.insertBefore(h.n,h.next);else h.parent.append(h.n);progressHome=null;}removeStatus?.();removeStatus=null;shell.dispose();shell=null;runtime.pianoView.useGeometricKeys=originalGeometricKeys;for(const h of homes.reverse()){if(h.next?.parentElement===h.parent)h.parent.insertBefore(h.n,h.next);else h.parent.append(h.n);}homes.length=0;layout.remove();footer.remove();body.classList.remove('tutorial-main-aligned','play12-main');root.classList.remove('tutorial-aligned-root');page.classList.remove('tutorial-aligned-page');view.classList.remove('tutorial-aligned-view');}
- return{mount,dispose,dockCoach,resize:()=>shell?.layoutNow(),reveal(target, companion){if(!layout?.dataset.activeZone)return false;const zone=target?.closest?.('.training-zone');if(zone&&layout?.classList.contains('is-three-narrow')){const index=[...layout.children].filter(n=>n.classList.contains('training-zone')).indexOf(zone);const rect=target.getBoundingClientRect();if(shell.transitioning)return false;if(index>=0&&(shell.activeZone!==index||rect.left<0||rect.right>G.innerWidth)){shell.go(index,{tutorial:true});return false;}const bounds=zone.getBoundingClientRect();
+ function dispose(){if(!shell)return;stopSkip?.();stopSkip=null;dockCoach(null);stepObserver?.disconnect();stepObserver=null;stepResize?.disconnect();stepResize=null;delete runtime.playback.tutorialProgress;if(progressHome){const h=progressHome;if(h.next?.parentElement===h.parent)h.parent.insertBefore(h.n,h.next);else h.parent.append(h.n);progressHome=null;}removeStatus?.();removeStatus=null;shell.dispose();shell=null;runtime.pianoView.useGeometricKeys=originalGeometricKeys;for(const h of homes.reverse()){if(h.next?.parentElement===h.parent)h.parent.insertBefore(h.n,h.next);else h.parent.append(h.n);}homes.length=0;layout.remove();footer.remove();body.classList.remove('tutorial-main-aligned','play12-main');root.classList.remove('tutorial-aligned-root');page.classList.remove('tutorial-aligned-page');view.classList.remove('tutorial-aligned-view');}
+ return{mount,dispose,dockCoach,resize:()=>shell?.layoutNow(),resetReveal(){revealedTarget=null;revealGeometry=null;},reveal(target, companion){if(!layout?.dataset.activeZone)return false;if(target && target===revealedTarget)return true;const zone=target?.closest?.('.training-zone');if(zone&&layout?.classList.contains('is-three-narrow')){const index=[...layout.children].filter(n=>n.classList.contains('training-zone')).indexOf(zone);const rect=target.getBoundingClientRect();if(shell.transitioning)return false;if(index>=0&&(shell.activeZone!==index||rect.left<0||rect.right>G.innerWidth)){shell.go(index,{tutorial:true});return false;}const bounds=zone.getBoundingClientRect();
  const other=companion?.getBoundingClientRect();
  const top=other?Math.min(rect.top,other.top):rect.top;
  const bottom=other?Math.max(rect.bottom,other.bottom):rect.bottom;
@@ -79,7 +97,7 @@ function create({runtime,root}){
  else if(bottom>bounds.bottom&&bottom-top<=bounds.height)zone.scrollTop+=bottom-bounds.bottom;}
  const anchor=target?.closest?.('#piano-view')||target;
  if(anchor){const r=anchor.getBoundingClientRect(),bounds=layout.getBoundingClientRect(),key=[r.left,r.top,r.width,r.height,bounds.width,bounds.height].map(n=>Math.round(n*2)/2).join(','),now=G.performance?.now?.()??Date.now();if(!revealGeometry||revealGeometry.target!==anchor||revealGeometry.key!==key){revealGeometry={target:anchor,key,at:now};return false;}if(now-revealGeometry.at<48)return false;}
- return true;}};
+ revealedTarget=target;return true;}};
 }
 G.Play12TutorialLayout={create};
 })(window);

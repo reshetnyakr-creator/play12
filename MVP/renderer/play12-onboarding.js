@@ -153,7 +153,7 @@
     let removeCalibrationListener = null;
     let removePlaybackStateListener = null;
     let midiConnectState = 'choice';
-    let listenPosition = 0;
+    let listenPosition = 0, listenAttempt = false, listenPauseRequested = false, practiceSongAttempt = false;
     let listenPlaybackState = 'paused';
     const revealCoachTarget = target => alignedLayout?.reveal(target, target?.id === 'round-loop-frame'
       ? document.getElementById('round-range-controls') : null);
@@ -178,6 +178,7 @@
       return instruction ? [element(instruction)] : [];
     };
     const spotlightHint = (element, instruction, pulse = false, onReveal = null, duration) => {
+      alignedLayout?.resetReveal?.();
       revealCoachTarget(targetsFor(instruction).find(Boolean));
       if (!element.hidden) spotlight.show(element, () => targetsFor(instruction), pulse ? runtime?.pianoView?.mount : null,
         document.getElementById('play12-score'), onReveal, duration);
@@ -188,12 +189,13 @@
     const hintTimers = new Map();
     const hintKeys = new Map();
     const dismissedHints = new Set();
+    const informationalHints = new Set();
     const hideHint = element => {
       if(element===listenCoach)alignedLayout?.dockCoach?.(null);
       spotlight.stop(element);
       clearTimeout(hintTimers.get(element));
       hintTimers.delete(element);
-      if (hintKeys.has(element)) dismissedHints.add(hintKeys.get(element));
+      if (informationalHints.delete(hintKeys.get(element))) dismissedHints.add(hintKeys.get(element));
       hintKeys.delete(element);
       element.hidden = true;
       element.classList.remove('has-dismiss-timer', 'is-entering', 'is-visible');
@@ -207,6 +209,7 @@
       hideHint(element);
       if (dismissedHints.has(key)) { afterDismiss?.(); return; }
       hintKeys.set(element, key);
+      if(afterDismiss) informationalHints.add(key);
       element.hidden = false;
       if (!deferTimer) armHintTimer(element, afterDismiss);
     };
@@ -217,9 +220,9 @@
     };
     const showCoach = (text, control = null, pulse = false, afterDismiss = null) => {
       if (!text) { hideHint(listenCoach); return; }
-      const key = `${state.onboardingStep}:${text}${text === t(roundTaskCopy) ? ':' + control : ''}`;
+      const key = `${state.onboardingStep}:${text}:${control || ''}`;
       if (hintKeys.get(listenCoach) === key) return;
-      if (dismissedHints.has(key)) { hideHint(listenCoach); return; }
+      if (dismissedHints.has(key) && afterDismiss) { hideHint(listenCoach); return; }
       listenCoach.classList.toggle('tutorial-coach-centered', control === 'final-explain');
       listenCoach.dataset.copy = text;
       listenCoach.dataset.target = control || '';
@@ -413,12 +416,6 @@
       state.onboardingStep === 'TRY_IT_YOURSELF' ? guideStageNumber()
         : state.chooseZeroCompleted ? 3 : state.listenFragmentCompleted ? 2 : 1);
 
-    const visibleBoardsForStep = step => ({
-      zero: ['CHOOSE_ZERO', 'TRY_IT_YOURSELF'].includes(step),
-      practice: ['TRY_IT_YOURSELF', 'ONBOARDING_COMPLETE'].includes(step),
-      metronome: ['TRY_IT_YOURSELF', 'ONBOARDING_COMPLETE'].includes(step) && state.metronomeUnlocked === true,
-      rounds: ['TRY_IT_YOURSELF', 'ONBOARDING_COMPLETE'].includes(step) && state.roundUnlocked === true
-    });
     const syncProgress = () => {
       state.highestUnlockedStep = highestUnlocked();
       const activeStep = activeProgressStep();
@@ -433,24 +430,12 @@
         if (number === activeStep && !state.onboardingCompleted) element.setAttribute('aria-current', 'step');
         else element.removeAttribute('aria-current');
       }
-      const boards = visibleBoardsForStep(state.onboardingStep);
-      if (onboardingChooseZero) onboardingChooseZero.hidden = !boards.zero;
-      if (practiceBoard) practiceBoard.hidden = !boards.practice;
-      const metronomeBoard = document.getElementById('metronome-board');
-      if (metronomeBoard) metronomeBoard.hidden = !boards.metronome;
-      const tempoNavigator=runtime?.playback?.tempoNavigator;
-      if(tempoNavigator){
-        tempoNavigator.root.hidden=!boards.metronome;
-        if(boards.metronome)tempoNavigator.layout();
-      }
-      root.classList.toggle('has-metronome-board', boards.metronome);
-      const roundBoard = document.getElementById('round-loop-board');
-      if (roundBoard) {
-        roundBoard.hidden = !boards.practice;
-        roundBoard.inert = !boards.rounds;
-      }
-      const combinedBoard=document.getElementById('practice-loop-board');
-      if(combinedBoard)combinedBoard.hidden=!boards.practice&&!boards.rounds;
+      const workspace = ['LISTEN_AND_CONTROL','CHOOSE_ZERO','TRY_IT_YOURSELF','ONBOARDING_COMPLETE'].includes(state.onboardingStep);
+      for (const element of [onboardingChooseZero, practiceBoard, document.getElementById('metronome-board'),
+        runtime?.playback?.tempoNavigator?.root, document.getElementById('round-loop-board'),
+        document.getElementById('practice-loop-board')]) if (element) element.hidden = !workspace;
+      if (workspace) runtime?.playback?.tempoNavigator?.layout();
+      root.classList.toggle('has-metronome-board', workspace);
       if (songStep) songStep.textContent = t('Step {current} of 6', { current: activeStep });
       if (skipButton) {
         skipButton.hidden = !['LISTEN_AND_CONTROL', 'CHOOSE_ZERO', 'TRY_IT_YOURSELF'].includes(visibleStep);
@@ -526,6 +511,8 @@
 
     const showStep = step => {
       visibleStep = step;
+      if(runtime) { runtime.playback.tutorialListen = false; runtime.playback.tutorialWholePiece = false; }
+      if(step !== 'LISTEN_AND_CONTROL') listenAttempt = false;
       clearHints();
       cardsReady.hidden = true;
       dismissedHints.clear();
@@ -641,9 +628,6 @@
         if (number >= 4) state.metronomeUnlocked = true;
         if (number >= 5) state.roundUnlocked = true;
         restorePracticeSettings();
-      } else if (runtime) {
-        // Listen revisits use normal playback without overwriting saved Practice preferences.
-        runtime.playback.setPracticeSettings({ practiceModeEnabled: false });
       }
       syncProgress();
       if (number === 1) runtime?.playback?.restart();
@@ -711,7 +695,7 @@
       if (state.onboardingCompleted) { state.onboardingStep = 'ONBOARDING_COMPLETE'; showStep('ONBOARDING_COMPLETE'); }
       else if (highestUnlocked() > activeProgressStep() && !(state.onboardingStep==='CHOOSE_ZERO'&&state.zeroSetupStage)) navigateStep(highestUnlocked());
       else if (['LISTEN_AND_CONTROL', 'CHOOSE_ZERO', 'TRY_IT_YOURSELF'].includes(state.onboardingStep)) {
-        if (state.onboardingStep === 'TRY_IT_YOURSELF') restorePracticeSettings();
+        restorePracticeSettings();
         runtime?.restoreLearningSetup?.();
         showStep(state.onboardingStep);
         if (state.onboardingStep === 'CHOOSE_ZERO' && ['select','confirm'].includes(state.zeroSetupStage)) global.dispatchEvent(new CustomEvent('play12:choose-zero-open'));
@@ -868,7 +852,7 @@
     };
     const handleZeroConfirmed = () => {
       if(returnAfterZero?.destination==='ordinary'){
-        returnAfterZero=null;global.dispatchEvent(new CustomEvent('play12:choose-zero-close'));exposeState();syncPracticeGuide();return;
+        global.dispatchEvent(new CustomEvent('play12:choose-zero-close'));return;
       }
       finishZero(true);rewardSuccess('zero-confirmed',null,true);
     };
@@ -880,7 +864,7 @@
     const finalPracticeSettingsReady = () => {
       const settings = runtime?.playback?.getPracticeSettings?.();
       return settings?.practiceModeEnabled === true && settings.practiceLeftHandEnabled === false &&
-        settings.practiceRightHandEnabled === true && runtime?.playback?.loopInput?.checked !== true;
+        settings.practiceRightHandEnabled === true && !runtime?.playback?.currentLoop?.();
     };
 
     const playRoundFeedback = (kind, progressRatio = 0, fullSong = false) => {
@@ -956,7 +940,7 @@
       showOk12(after);
     };
     const setGuideStage = next => {state.practiceGuideStage=next;syncProgress();saveState(storage,state);syncPracticeGuide();};
-    const panelInfo = (panel,text,target,next) => showCoach(t(text),target,false,()=>{state.introducedPanels ||= {};state.introducedPanels[panel]=true;setGuideStage(next);});
+    const panelInfo = (panel,text,target,next) => showCoach(t(text),target,false,()=>{state.introducedPanels ||= {};state.introducedPanels[panel]=true;setGuideStage(typeof next==='function'?next():next);});
     const setRoundGuideStage = next => {
       state.practiceGuideStage = next;
       state.metronomeUnlocked = true; state.roundUnlocked = true;
@@ -973,7 +957,7 @@
       state.introducedPanels ||= {};
       state.introducedPanels.rounds = true;
       state.practiceGuideStage = 'round-setup';
-      runtime.playback.roundBoard.startLessonRange();
+      runtime.playback.roundBoard.showLessonRange();
       setRoundGuideStage('round-setup');
     };
     const prepareRoundPractice = () => {
@@ -981,8 +965,6 @@
       state.practiceGuideStage = 'round-practice';
       state.roundPasses=0;
       roundTraining = { active: true, started: false, valid: false, passes: 0, attemptInFlight: false, failures: 0, successfulRounds: new Set(), feedbackPending: false };
-      state.practiceModeEnabled = true; state.practiceLeftHandEnabled = false; state.practiceRightHandEnabled = true;
-      runtime.playback.setPracticeSettings({practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true});
       runtime.playback.setPracticeTimingStrict?.(false);
       runtime.playback.pauseImmediate(runtime.playback.rounds?.[trainingFrom - 1]?.start ?? 0);
       runtime.playback.roundBoard?.setTraining?.(true, roundTraining.passes, {rounds:trainingRounds,totalPasses:1});
@@ -994,17 +976,7 @@
       clearRoundTraining();
       clearHints();
       state.practiceGuideStage = 'final-practice';
-      state.practiceModeEnabled = true;
-      state.practiceLeftHandEnabled = false;
-      state.practiceRightHandEnabled = true;
       finalAttempt = { active: false, valid: false, successfulRounds: new Set() };
-      runtime.playback.loopInput.checked = false;
-      runtime.playback.loopInput.dispatchEvent?.(new Event('change'));
-      runtime.playback.setPracticeSettings({
-        practiceModeEnabled: true,
-        practiceLeftHandEnabled: false,
-        practiceRightHandEnabled: true
-      });
       runtime.playback.setPracticeTimingStrict?.(false);
       runtime.playback.pauseImmediate(0);
       runtime.playback.roundBoard?.setTraining?.(true, 0, {label:t('Whole song'),rounds:runtime.playback.rounds.map((_,index)=>index+1),totalPasses:null});
@@ -1035,7 +1007,7 @@
       clearHints();
       if(state.practiceGuideStage==='practice-info'){state.introducedPanels ||= {};state.introducedPanels.practice=true;}
       if(state.practiceGuideStage==='metronome-info'){state.introducedPanels ||= {};state.introducedPanels.metronome=true;}
-      const next = {'practice-info':'enable','metronome-info':'metronome-tempo',enable: 'hand', hand: 'ready', explain: 'ready', ready: 'playing', playing: state.introducedPanels?.metronome?'metronome-on':'metronome-info', 'metronome-playing': 'round-info', 'metronome-on': 'metronome-play', 'metronome-tempo': 'metronome-on', 'metronome-play': 'round-info', 'round-setup':'final-instruction'};
+      const next = {'practice-info':'enable','metronome-info':metronomeSetupStage(),enable: 'hand', hand: 'ready', explain: 'ready', ready: 'playing', playing: state.introducedPanels?.metronome?'metronome-on':'metronome-info', 'metronome-playing': 'round-info', 'metronome-on': 'metronome-play', 'metronome-tempo': 'metronome-on', 'metronome-play': 'round-info', 'round-setup':'final-instruction'};
       const freeNext = state.metronomeUnlocked ? (state.roundUnlocked ? 'free' : 'round-info') : 'metronome-on';
       if (skipped && state.practiceGuideStage === 'ready') state.practiceGuideStage = 'playing';
       state.practiceGuideStage = skipped && state.practiceGuideStage === 'round-practice' ? 'final-instruction'
@@ -1054,6 +1026,22 @@
         practiceLeftHandEnabled: state.practiceLeftHandEnabled !== false,
         practiceRightHandEnabled: state.practiceRightHandEnabled !== false
       });
+    };
+
+    const metronomeSetupStage = () => runtime.playback.clock.tempoOffset?.() || runtime.playback.metronomeInput.checked
+      ? 'metronome-on' : 'metronome-tempo';
+    const guideAttemptConditions = (stage, settings) => {
+      if (!settings.practiceModeEnabled) return ['Now turn on Practice.', 'practice-board-mode'];
+      if (!settings.practiceRightHandEnabled) return ['Turn on Right Hand.', 'practice-right-hand'];
+      if (settings.practiceLeftHandEnabled) return ['Let’s play with your right hand. Turn off Left Hand.', 'practice-left-hand'];
+      if (stage === 'round-practice') {
+        const {from,to,loop} = runtime.playback.roundBoard.controlState();
+        if (!loop) return [roundTaskCopy,'round-loop-toggle'];
+        if (from!==trainingFrom || to!==trainingTo) return [roundTaskCopy,'round-range'];
+      }
+      if (stage.startsWith('metronome-') && !runtime.playback.metronomeInput.checked)
+        return ['Try turning on the metronome.', 'tempo-metronome'];
+      return null;
     };
 
     const syncPracticeGuide = () => {
@@ -1076,7 +1064,7 @@
         hand:['practice-hand','ready',settings.practiceModeEnabled && !settings.practiceLeftHandEnabled && settings.practiceRightHandEnabled],
         'metronome-on':['metronome-on','metronome-play',runtime.playback.metronomeInput.checked],
       }[stage];
-      if(proven && proven[2] && state.successes?.[proven[0]]){setGuideStage(proven[1]);return;}
+      if(proven && proven[2]){rewardSuccess(proven[0],()=>setGuideStage(proven[1]));return;}
       practiceBoard.dataset.guideStage = stage;
       practiceBoard.hidden = false;
       const combinedBoard=document.getElementById('practice-loop-board');
@@ -1087,16 +1075,25 @@
       else if (stage === 'enable') showActionCoach(t('Now turn on Practice.'), 'practice-board-mode');
       else if (stage === 'hand') showActionCoach(t('Let’s play with your right hand. Turn off Left Hand.'), 'practice-left-hand');
       else if (stage === 'explain') showCoach(`${t('Watch the Note Field and play the keys it shows you')}<br><small>${t('The music will wait until you press the right key')}</small>`, 'explain', false, advancePracticeInstruction);
-      else if (stage === 'ready') showActionCoach(t('Now press Play and try to play the melody with your right hand.'), 'play');
-      else if(stage==='metronome-info')panelInfo('metronome','Here you can change the tempo to learn at a comfortable speed. The metronome helps you keep the rhythm.','tempo-navigator','metronome-tempo');
+      else if (['ready','playing','metronome-play','metronome-playing','round-practice','final-practice'].includes(stage) &&
+          guideAttemptConditions(stage, settings)) {
+        const [copy, target] = guideAttemptConditions(stage, settings);
+        showActionCoach(t(copy), target);
+      }
+      else if (stage === 'ready' || (stage === 'playing' && !practiceSongAttempt)) showActionCoach(t('Now press Play and try to play the melody with your right hand.'), 'play');
+      else if(stage==='metronome-info')panelInfo('metronome','Here you can change the tempo to learn at a comfortable speed. The metronome helps you keep the rhythm.','tempo-navigator',metronomeSetupStage);
       else if (stage === 'metronome-on') showActionCoach(t('Try turning on the metronome.'), 'tempo-metronome');
       else if (stage === 'metronome-tempo') showActionCoach(t('Change the tempo using the arrow buttons or drag the panel up and down. Up to play faster, down to play slower.'),'tempo-navigator');
-      else if (stage === 'metronome-play') showActionCoach(`${t('Try playing five notes in a row with the metronome.')}<br>${t('Press Play')}`, 'play');
+      else if (stage === 'metronome-play' || (stage === 'metronome-playing' && !metronomeAttempt.active)) showActionCoach(`${t('Try playing five notes in a row with the metronome.')}<br>${t('Press Play')}`, 'play');
       else if (stage === 'round-info') {
-        runtime.playback.roundBoard.showLessonRange(trainingFrom, trainingTo);
+        if (!hintKeys.has(listenCoach) || listenCoach.dataset.target !== 'round-demo') runtime.playback.roundBoard.showLessonRange(trainingFrom, trainingTo);
         showCoach(t(roundDemoCopy), 'round-demo', false, beginRoundSetup);
       }
-      else if (stage === 'round-setup') showActionCoach(t(roundTaskCopy), 'round-range');
+      else if (stage === 'round-setup') {
+        const {from,to,loop} = runtime.playback.roundBoard.controlState();
+        if (from===trainingFrom && to===trainingTo && loop) { prepareRoundPractice(); return; }
+        showActionCoach(t(roundTaskCopy), loop ? 'round-range' : 'round-loop-toggle');
+      }
       else if (stage === 'round-practice') {
         if (roundTraining.showTempoHelp) {
           showCoach(`${t('Try slowing down.')}<br><br>${t('It will be easier to play correctly at a slower tempo.')}`,
@@ -1104,15 +1101,19 @@
         } else if (roundTraining.started || roundTraining.feedbackPending) showCoach('');
         else showActionCoach(t(roundTaskCopy), 'play');
       }
+      else if (stage === 'final-practice' && !finalAttempt.active) showActionCoach(t('Press Play'), 'play');
       else if (stage === 'final-instruction') showCoach(`${t('Now try to play the whole melody with your right hand from beginning to end.')}<br><br>${t('Take your time. If you lose your place, try again.')}`, 'final-explain', false, beginFinalPractice);
       else showCoach('');
     };
     const isRu = () => i18n.isRu();
     global.addEventListener('play12:metronome-change', event => {
-      if(!runtime?.playback?.metronomeInput.checked){resetMetronomeSeries();metronomeAttempt.active=false;}
+      if(!runtime?.playback?.metronomeInput.checked){
+        const wasAttempt=metronomeAttempt.active;
+        resetMetronomeSeries();metronomeAttempt.active=false;
+        if(wasAttempt && state.onboardingStep==='TRY_IT_YOURSELF') runtime.playback.pauseImmediate();
+      }
       if (state.onboardingStep !== 'TRY_IT_YOURSELF') return;
-      if (state.practiceGuideStage==='metronome-on' && event.detail?.enabled && runtime.playback.metronomeInput.checked)
-        rewardSuccess('metronome-on',()=>setGuideStage('metronome-play'));
+      syncPracticeGuide();
     });
     global.addEventListener('play12:tempo-change', event => {
       if(state.onboardingStep==='TRY_IT_YOURSELF'&&state.practiceGuideStage==='metronome-tempo'&&event.detail?.changed)
@@ -1142,11 +1143,15 @@
     global.addEventListener('play12:musical-attempt-start', event => {
       const requested=userPlayIntent;userPlayIntent=false;
       if(runtime?.playback?.practiceEnabled()){visualAttempt={active:true,start:Number(event.detail?.position)||0,signature:JSON.stringify(runtime.playback.getPracticeSettings()),seen:new Map(),invalid:new Set()};runtime.playback.roundBoard?.clearTrainingSuccess?.();}
-      if(['metronome-play','metronome-playing'].includes(state.practiceGuideStage)){resetMetronomeSeries();metronomeAttempt.active=runtime.playback.metronomeInput.checked===true;}
+      if(['metronome-play','metronome-playing'].includes(state.practiceGuideStage)){resetMetronomeSeries();metronomeAttempt.active=!guideAttemptConditions(state.practiceGuideStage,runtime.playback.getPracticeSettings());}
       if(state.onboardingStep==='LISTEN_AND_CONTROL'&&visibleStep==='LISTEN_AND_CONTROL'&&requested&&runtime?.playback?.clock.running)rewardSuccess('listen-play',null,true);
       if (state.onboardingStep !== 'TRY_IT_YOURSELF' || returnAfterZero) return;
-      if(requested&&['ready','playing'].includes(state.practiceGuideStage)&&runtime.playback.practiceEnabled())rewardSuccess('practice-start',null,true);
+
       const position = Number(event.detail?.position);
+      if (['ready','playing'].includes(state.practiceGuideStage)) {
+        practiceSongAttempt = position <= 1e-4 && finalPracticeSettingsReady();
+        if (requested && practiceSongAttempt) rewardSuccess('practice-start',null,true);
+      }
       if (state.practiceGuideStage === 'round-practice') {
         const loop = runtime?.playback?.currentLoop?.();
         const settings = runtime?.playback?.getPracticeSettings?.();
@@ -1166,11 +1171,12 @@
     });
 
     global.addEventListener('play12:round-control', event => {
-      if (state.onboardingStep !== 'TRY_IT_YOURSELF' || returnAfterZero) return;
       const detail = event.detail || {};
+      if (state.onboardingStep === 'LISTEN_AND_CONTROL' && detail.action === 'navigate') listenAttempt = false;
+      if (state.onboardingStep !== 'TRY_IT_YOURSELF' || returnAfterZero) return;
       const stage=state.practiceGuideStage;
-      if (stage === 'round-setup' && detail.action === 'range' && detail.loop &&
-          detail.from === trainingFrom && detail.to === trainingTo) { prepareRoundPractice(); return; }
+      if (stage === 'round-setup') { syncPracticeGuide(); return; }
+      if (['navigate','range','loop-on','loop-off'].includes(detail.action)) practiceSongAttempt = false;
       if(['metronome-play','metronome-playing'].includes(state.practiceGuideStage)){resetMetronomeSeries();metronomeAttempt.active=false;}
       if (state.practiceGuideStage === 'round-practice' && ['navigate', 'range', 'loop-off'].includes(event.detail.action)) {
         roundTraining.attemptInFlight = false;
@@ -1179,12 +1185,11 @@
           clearRoundTraining();
           dismissedHints.delete(`${state.onboardingStep}:${t(roundTaskCopy)}:round-range`);
           dismissedHints.delete(`${state.onboardingStep}:${t(roundTaskCopy)}:play`);
-          if (!detail.loop) beginRoundSetup();
-          else setRoundGuideStage('round-setup');
+          setRoundGuideStage('round-setup');
         }
         return;
       }
-      if (state.practiceGuideStage === 'final-practice' && event.detail.action === 'navigate') {
+      if (state.practiceGuideStage === 'final-practice' && ['navigate','loop-on','range'].includes(detail.action)) {
         finalAttempt = { active: false, valid: false, successfulRounds: new Set() };
         runtime?.playback?.roundBoard?.clearTrainingSuccess?.();
         return;
@@ -1240,7 +1245,7 @@
       else if (state.practiceGuideStage === 'final-practice' && finalAttempt.active) { visualAttempt.active=false;finalAttempt.valid=false;finalAttempt.successfulRounds.clear();runtime?.playback?.roundBoard?.clearTrainingSuccess?.(); }
     });
     global.addEventListener('play12:practice-interruption', () => {
-      resetMetronomeSeries();metronomeAttempt.active=false;visualAttempt.active=false;
+      resetMetronomeSeries();metronomeAttempt.active=false;visualAttempt.active=false;practiceSongAttempt=false;
       if (state.practiceGuideStage === 'round-practice') {
         roundTraining.attemptInFlight = false;
         invalidateRoundTraining();
@@ -1269,22 +1274,48 @@
         button.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(0)' }], { duration: 220 });
         return;
       }
+      const wasAttempt=practiceSongAttempt || metronomeAttempt.active || roundTraining.started || finalAttempt.active;
       visualAttempt.active=false;runtime.playback.roundBoard?.clearTrainingSuccess?.();resetMetronomeSeries();metronomeAttempt.active=false;
       const settings=runtime.playback.getPracticeSettings();
       Object.assign(state, settings);
       saveState(storage, state);
-      if(state.practiceGuideStage==='enable'&&key==='practiceModeEnabled'&&settings.practiceModeEnabled)
-        rewardSuccess('practice-enable',()=>setGuideStage('hand'));
-      if(state.practiceGuideStage==='hand'&&key==='practiceLeftHandEnabled'&&settings.practiceModeEnabled&&settings.practiceRightHandEnabled&&!settings.practiceLeftHandEnabled)
-        rewardSuccess('practice-hand',()=>setGuideStage('ready'));
+      if (state.onboardingStep==='TRY_IT_YOURSELF') {
+        practiceSongAttempt=false;
+        invalidateRoundTraining();
+        finalAttempt={active:false,valid:false,successfulRounds:new Set()};
+        if(wasAttempt) runtime.playback.pauseImmediate();
+      }
       syncPracticeGuide();
     };
 
 
 
 
+    const prepareTutorialPlay = () => {
+      const playback = runtime.playback;
+      playback.tutorialWholePiece = false;
+      playback.tutorialListen = visibleStep === 'LISTEN_AND_CONTROL' && !state.listenFragmentCompleted && !returnAfterZero;
+      if (playback.tutorialListen) {
+        if (!listenAttempt) playback.pauseImmediate(0);
+        listenAttempt = true;
+        return;
+      }
+      if (visibleStep !== 'TRY_IT_YOURSELF' || returnAfterZero || roundTraining.feedbackPending) return;
+      const stage = state.practiceGuideStage;
+      if (!['ready','playing','metronome-play','metronome-playing','round-practice','final-practice'].includes(stage) ||
+          guideAttemptConditions(stage, playback.getPracticeSettings())) return;
+      playback.tutorialWholePiece = ['ready','playing','final-practice'].includes(stage);
+      const start = stage === 'round-practice' ? playback.rounds[trainingFrom - 1]?.start : stage.startsWith('metronome-') ? playback.currentLoop()?.start ?? 0 : 0;
+      if (Number.isFinite(start) && playback.clock.position !== start) playback.pauseImmediate(start);
+    };
+
     const connectRuntime = nextRuntime => {
       runtime = nextRuntime;
+      runtime.playback.beforeTutorialPlay = prepareTutorialPlay;
+      runtime.playback.onTutorialSeek = () => { listenAttempt=false; listenPauseRequested=false; practiceSongAttempt=false; };
+      runtime.playback.onTutorialPause = () => {
+        if (visibleStep==='LISTEN_AND_CONTROL' && listenAttempt) listenPauseRequested=true;
+      };
       if(resetRuntimeOnConnect){runtime.resetLearningSetup?.();resetRuntimeOnConnect=false;}
       practiceBindingDispose?.();
       practiceBindingDispose=global.Play12TrainingShell.bindPractice({playback:runtime.playback,root:practiceBoard,onChange:(_state,key)=>changePracticeSetting(key,({practiceModeEnabled:practiceModeButton,practiceLeftHandEnabled:leftHandButton,practiceRightHandEnabled:rightHandButton})[key],true),onReject:button=>button.animate([{transform:'translateX(0)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:220})});
@@ -1371,7 +1402,7 @@
             state.practiceGuideStage = 'playing';
             saveState(storage, state);
           }
-          if (state.practiceGuideStage === 'playing' && snapshot.ended && runtime.playback.practiceEnabled()) {
+          if (state.practiceGuideStage === 'playing' && snapshot.ended && practiceSongAttempt && finalPracticeSettingsReady()) {
             rewardSuccess('practice-song',() => {
               state.practiceGuideStage = state.metronomeUnlocked ? (state.roundUnlocked ? 'free' : 'round-info') : (state.introducedPanels?.metronome?'metronome-on':'metronome-info');
               if (state.practiceGuideStage === 'round-info') state.roundUnlocked = true;
@@ -1394,11 +1425,12 @@
           state = { ...state, playLearned: true };
           saveState(storage, state);
         }
-        if (state.playLearned && !state.pauseLearned && snapshot.state === 'paused' && snapshot.position > 0 && !snapshot.ended) {
+        if (listenPauseRequested && state.playLearned && !state.pauseLearned && snapshot.state === 'paused' && snapshot.position > 0 && !snapshot.ended) {
+          listenPauseRequested=false;
           state = { ...state, pauseLearned: true, listenGuideStage: 'continue' };
           saveState(storage, state);
         }
-        if (state.playLearned && snapshot.ended && !state.listenFragmentCompleted) {
+        if (state.playLearned && snapshot.ended && listenAttempt && !state.listenFragmentCompleted) {
           state = { ...state, listenFragmentCompleted: true };
           saveState(storage, state);
           rewardSuccess('listen-complete', () => {
@@ -1411,7 +1443,7 @@
         if (!roundTraining.feedbackPending) syncListenCopy();
       }) || null;
       if (resumeRequested) {
-        if (state.onboardingStep === 'TRY_IT_YOURSELF') restorePracticeSettings();
+        restorePracticeSettings();
         runtime.restoreLearningSetup?.();
         if (state.onboardingStep === 'CHOOSE_ZERO' && ['select','confirm'].includes(state.zeroSetupStage)) global.dispatchEvent(new CustomEvent('play12:choose-zero-open'));
         recoverMidi();
@@ -1466,7 +1498,7 @@
     listenContinue.addEventListener('click', advanceToChooseZero);
     global.addEventListener('play12:zero-confirmed', handleZeroConfirmed);
     global.addEventListener('play12:zero-ui-open', () => {
-      const ordinary=['TRY_IT_YOURSELF','ONBOARDING_COMPLETE'].includes(state.onboardingStep);
+      const ordinary=['LISTEN_AND_CONTROL','TRY_IT_YOURSELF','ONBOARDING_COMPLETE'].includes(state.onboardingStep);
       returnAfterZero ||= {destination:ordinary?'ordinary':state.onboardingStep==='TRY_IT_YOURSELF'?'practice':'onboarding',practiceGuideStage:state.practiceGuideStage};
       // Ordinary zero changes suspend the visible coach, not its information
       // timer; cancelling that timer would strand the current lesson.
@@ -1486,7 +1518,16 @@
       hideHint(chooser);showHint(chooser,`zero-confirmation:${++zeroHintSequence}`);clearTimeout(hintTimers.get(chooser));hintTimers.delete(chooser);chooser.classList.remove('has-dismiss-timer');spotlightHint(chooser,'use-zero');
     });
     global.addEventListener('play12:choose-zero-close', () => {
+      const ordinary=returnAfterZero?.destination==='ordinary';
       returnAfterZero=null;exposeState();const chooser=document.getElementById('zero-chooser');if(chooser)hideHint(chooser);
+      if (ordinary) {
+        if (hintKeys.has(listenCoach)) {
+          listenCoach.hidden=false;
+          spotlightHint(listenCoach,listenCoach.dataset.target);
+        }
+        if (visibleStep==='LISTEN_AND_CONTROL') syncListenCopy();
+        else syncPracticeGuide();
+      }
     });
     global.addEventListener('pagehide',()=>{
       if(cardGeometryFrame)global.cancelAnimationFrame(cardGeometryFrame);
