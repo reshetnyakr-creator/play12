@@ -153,18 +153,7 @@ nav a:hover::after {
   width: 100%;
 }
 
-.hero {
-  min-height: calc(100dvh - var(--play12-content-header-height, 96px));
-  display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
-  align-items: center;
-  gap: 44px;
-  padding: 70px 58px 80px;
-}
 
-.hero-content {
-  max-width: 650px;
-}
 
 h1 {
   font-size: clamp(62px, 6vw, 96px);
@@ -195,14 +184,7 @@ h1 {
   margin-bottom: 42px;
 }
 
-.buttons {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
-}
 
-.buttons .button { min-width: 0; padding-inline: 8px; }
-.buttons .button-primary { grid-column: 1 / -1; }
 
 .button {
   min-width: 220px;
@@ -279,23 +261,11 @@ h1 {
   outline-offset: 4px;
 }
 
-.hero-visual {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
 
-.keyboard-img {
-  width: min(100%, 720px);
-  height: auto;
-  display: block;
-}
 .social-footer {
     display: none !important;
 }
 @media (max-width: 1100px) {
-  .buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .buttons .button-primary { grid-column: auto; }
   header {
     padding: 0 28px;
   }
@@ -308,26 +278,12 @@ h1 {
     font-size: 16px;
   }
 
-  .hero {
-    grid-template-columns: 1fr;
-    padding: 56px 28px 70px;
-  }
 
-  .hero-content {
-    max-width: 760px;
-  }
 
-  .hero-visual {
-    justify-content: flex-start;
-  }
 
-  .keyboard-img {
-    width: min(100%, 720px);
-  }
 }
 
 @media (max-width: 920px) {
-  .buttons { grid-template-columns: 1fr; }
   header {
     height: auto;
     padding: 22px 22px;
@@ -338,9 +294,6 @@ h1 {
   .logo-img {
     width: 120px;
   }
-.hero-visual {
-  display: none;
-}
 .social-footer {
   display: block !important;
 } 
@@ -354,10 +307,6 @@ h1 {
     font-size: 15px;
   }
 
-  .hero {
-    min-height: auto;
-    padding: 46px 22px 60px;
-  }
 
   h1 {
     font-size: 52px;
@@ -401,9 +350,6 @@ h1 {
     gap: 28px;
   }
 
-  .hero {
-    padding-top: 56px;
-  }
 }
 .social-footer {
  display: block !important;
@@ -462,7 +408,7 @@ h1 {
 }
 
 </style>
-<link rel="stylesheet" href="/MVP/mobile-tablet.css?v=mobile-2"><script src="/MVP/mobile-tablet.js?v=mobile-1"></script><link rel="stylesheet" href="/assets/play12-buttons.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-header.css?v=design-v1"><script defer src="/assets/play12-header.js?v=design-v1"></script><link rel="stylesheet" href="/assets/play12-content.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-dialog.css?v=design-v1"><script defer src="/assets/play12-dialog.js?v=import-workflow-1"></script></head>
+<link rel="stylesheet" href="/MVP/mobile-tablet.css?v=mobile-2"><script src="/MVP/mobile-tablet.js?v=mobile-1"></script><link rel="stylesheet" href="/assets/play12-buttons.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-header.css?v=design-v1"><script defer src="/assets/play12-header.js?v=design-v1"></script><link rel="stylesheet" href="/assets/play12-content.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-dialog.css?v=design-v1"><script defer src="/assets/play12-dialog.js?v=import-workflow-1"></script><link rel="stylesheet" href="/assets/landing-hero.css?v=1"><script defer src="/assets/landing-hero.js?v=1"></script></head>
 
 <body>
 <!-- Yandex.Metrika counter -->
@@ -489,9 +435,11 @@ h1 {
 
 <main class="hero" id="hero">
   <section class="hero-content">
+    <div class="hero-copy">
     <h1>В музыке<br><span class="accent">всего 12 нот.</span></h1>
     <div class="tagline">Музыка. Просто. Играй.</div>
     <p class="description">Play12 — простой способ научиться играть любимые мелодии на пианино.<br><br>Play12 использует навыки, которыми ты уже пользуешься каждый день, чтобы сделать музыку понятнее и быстрее путь к игре.</p>
+    </div>
     <div class="buttons">
       <a class="button play12-action button-primary" href="/ru/MVP/menu/" data-metrika-goal="try_play12_ru">Попробовать Play12</a>
       <a class="button play12-action" href="manual.html">Читать инструкцию</a>

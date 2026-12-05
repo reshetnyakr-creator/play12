@@ -1,0 +1,88 @@
+/* Shared by the two home pages. Rows are sized by the longer localized copy. */
+.hero {
+  --side: clamp(22px, 2.5vw, 36px);
+  --column-gap: 24px;
+  --primary-height: 61px;
+  /* Playing surface in flowers-pino.png: y=711 through y=873 of 1024. */
+  --keyboard-axis: .7734375;
+  position: relative;
+  display: grid;
+  align-content: start;
+  padding: clamp(10px, 1.4vh, 15px) var(--side) 38px;
+}
+
+.hero > .hero-content {
+  display: grid;
+  grid-template-areas: "copy" "actions";
+  min-width: 0;
+  max-width: 760px;
+  container-type: inline-size;
+}
+
+.hero-copy {
+  grid-area: copy;
+  align-self: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hero-copy[aria-hidden="true"] { visibility: hidden; }
+
+.hero-heading-line { display: block; }
+@media (min-width: 721px) { .hero-heading-nowrap { white-space: nowrap; } }
+
+.hero-copy h1 { margin-bottom: 12px; }
+.hero-copy .tagline { margin-bottom: 12px; }
+.hero-copy .description { margin-bottom: 18px; }
+
+.hero > .hero-content > .buttons {
+  grid-area: actions;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-content: stretch;
+  gap: 22px;
+}
+
+.hero .buttons > .button {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: var(--primary-height);
+  padding-inline: 8px;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.hero .buttons > .button-primary { grid-column: 1 / -1; }
+
+@container (max-width: 430px) {
+  .hero .buttons > .button:not(.button-primary) { min-height: 84px; }
+}
+
+.hero > .hero-visual { display: none; }
+
+/* Two columns need 420px of copy, 456px of illustration, a 24px gap and gutters. */
+@media (min-width: 950px) and (min-height: 680px) {
+  .hero {
+    grid-template-columns: minmax(420px, 42fr) minmax(456px, 58fr);
+    column-gap: var(--column-gap);
+  }
+  .hero > .hero-content {
+    grid-column: 1;
+  }
+  .hero > .hero-visual {
+    display: block;
+    position: absolute;
+    grid-column: 2 / 3;
+    inset: var(--hero-art-top, 0) 0 auto;
+    visibility: hidden;
+  }
+  .hero > .hero-visual[data-aligned] { visibility: visible; }
+  .hero-visual > .keyboard-img {
+    display: block;
+    width: min(100%, 792px);
+    height: auto;
+    margin-inline: auto;
+  }
+}
