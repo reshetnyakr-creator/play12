@@ -963,7 +963,7 @@
     const trainingRounds = [3, 4, 5, 6];
     const trainingFrom = trainingRounds[0];
     const trainingTo = trainingRounds.at(-1);
-    let rangeDemoPhase = -1, rangeDemoRound = trainingFrom;
+    let rangeDemoPhase = -1, rangeDemoRound = trainingFrom, rangeDemoSlides = [];
     const completeRoundControlTask = next => rewardSuccess(({'round-loop-info':'round-go4','round-range':'round-loop','round-precount-info':'round-range'})[next]||next,() => setRoundGuideStage(next));
     const prepareRoundPractice = () => {
       clearRoundTraining();
@@ -1045,17 +1045,22 @@
     };
 
     const explainRange = () => {
-      const moments = [
-        [trainingFrom, 'range-field', 'Rounds 3–6 form one consecutive passage. The passage starts at Round 3.'],
-        [trainingTo, 'range-field', 'Rounds 3–6 form one consecutive passage. The passage ends at Round 6.'],
-        [trainingFrom, 'range-boundary', 'The circle marked 3 is the From boundary.'],
-        [trainingTo, 'range-boundary', 'The circle marked 6 is the To boundary.']
-      ];
       if (alignedLayout && rangeDemoPhase < 0) {
+        const shortLandscape = global.matchMedia?.('(max-height: 440px) and (orientation: landscape)').matches;
+        rangeDemoSlides = [
+          [trainingFrom, 'range-field', 'Rounds 3–6 form one consecutive passage. The passage starts at Round 3.'],
+          ...(shortLandscape ? [
+            [4, 'range-field', 'Round 4 is inside the passage.'],
+            [5, 'range-field', 'Round 5 is inside the passage.']
+          ] : []),
+          [trainingTo, 'range-field', 'Rounds 3–6 form one consecutive passage. The passage ends at Round 6.'],
+          [trainingFrom, 'range-boundary', 'The circle marked 3 is the From boundary.'],
+          [trainingTo, 'range-boundary', 'The circle marked 6 is the To boundary.']
+        ];
         rangeDemoPhase = 0;
         runtime.playback.seek(runtime.playback.rounds[trainingFrom - 1].start);
       }
-      const moment = alignedLayout && moments[rangeDemoPhase];
+      const moment = alignedLayout && rangeDemoSlides[rangeDemoPhase];
       if (!moment) {
         const fromSet = runtime.playback.roundBoard?.controlState().from === trainingFrom;
         showActionCoach(t(fromSet ? 'Set To to Round 6' : 'Set From to Round 3'), 'round-range');
@@ -1065,7 +1070,7 @@
       rangeDemoRound = round;
       showCoach(t(copy), target, false, () => {
         if (state.practiceGuideStage !== 'round-range') return;
-        const next = moments[++rangeDemoPhase];
+        const next = rangeDemoSlides[++rangeDemoPhase];
         if (next) runtime.playback.seek(runtime.playback.rounds[next[0] - 1].start);
         syncPracticeGuide();
       });

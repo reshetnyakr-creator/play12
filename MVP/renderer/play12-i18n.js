@@ -90,6 +90,8 @@
     'Go to Round 4':'Перейди к раунду 4','Loop':'Повтор',"Round Navigation": "Навигация по произведению",
     'Rounds 3–6 form one consecutive passage. The passage starts at Round 3.':'Раунды 3–6 образуют один фрагмент. Начало фрагмента — раунд 3.',
     'Rounds 3–6 form one consecutive passage. The passage ends at Round 6.':'Раунды 3–6 образуют один фрагмент. Конец фрагмента — раунд 6.',
+    'Round 4 is inside the passage.':'Раунд 4 входит в этот фрагмент.',
+    'Round 5 is inside the passage.':'Раунд 5 входит в этот фрагмент.',
     'The circle marked 3 is the From boundary.':'Круг с номером 3 обозначает границу «От».',
     'The circle marked 6 is the To boundary.':'Круг с номером 6 обозначает границу «До».',
     'Set From to Round 3':'Установи «От» на раунд 3',

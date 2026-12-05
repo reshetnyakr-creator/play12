@@ -114,6 +114,10 @@ else { await perform('round-info');assert.equal((await state()).metronomeStreak,
 const rangeCoach=p.locator('#onboarding-listen-coach');
 const rangeShots=[
   ['range-field',isEnglish?'starts at Round 3':'Начало фрагмента'],
+  ...(await p.evaluate(()=>matchMedia('(max-height: 440px) and (orientation: landscape)').matches) ? [
+    ['range-field',isEnglish?'Round 4 is inside':'Раунд 4 входит'],
+    ['range-field',isEnglish?'Round 5 is inside':'Раунд 5 входит']
+  ] : []),
   ['range-field',isEnglish?'ends at Round 6':'Конец фрагмента'],
   ['range-boundary',isEnglish?'marked 3':'номером 3'],
   ['range-boundary',isEnglish?'marked 6':'номером 6'],
