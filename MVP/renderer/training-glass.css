@@ -49,10 +49,14 @@ body.play12-main, body.tutorial-main-aligned {
 }
 .training-zone-hint.points-left, .training-zone-hint.points-right { padding-right: 12px; }
 .training-zone-hint:is(:hover,:active,:focus-visible)::before { background: #e96e40; }
-.training-music-slot, .training-zone-controls { touch-action: pan-y; }
+.training-three-zones.is-three-narrow { touch-action: pan-y; }
 .play12-main .training-three-zones :is(.play12-render-root,.play12-score) {
   background: transparent;
 }
 .play12-main .training-three-zones :is(.play12-cell,.play12-count-space)[fill="#FFFFFF"] {
   fill: transparent;
+}
+.play12-main .training-three-zones .training-skill-card {
+  border-color: #d6ddbf;
+  color: #151515;
 }

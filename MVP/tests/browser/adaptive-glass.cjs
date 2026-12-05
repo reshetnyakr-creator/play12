@@ -30,6 +30,7 @@ async function run(){
    for(const kind of ['landing','menu','main','tutorial']){
     await p.goto(base+(kind==='landing'?landing:prefix+'/MVP/'+kind+'/'));
     if(kind==='tutorial'){
+      await p.waitForFunction(()=>window.play12Onboarding&&window.play12Playback);
       await p.locator('#onboarding-start').click();
       await p.locator('#onboarding-demo').click();
     }
@@ -55,8 +56,10 @@ async function run(){
         return {ratio:Math.abs(matrix.a-matrix.d),square:!e.querySelector('.piano-key-face')?.getAttribute('d').includes('Q')};
       });
       assert(art.square&&art.ratio<.001,JSON.stringify(art));
-      assert(await p.evaluate(()=>getComputedStyle(document.querySelector('.training-skill-card')).backgroundColor===
-        getComputedStyle(document.querySelector('#practice-loop-board')).backgroundColor));
+      assert.deepEqual(await p.evaluate(()=>['.main-profile','#playback-stage','.training-skill-card','#practice-loop-board']
+        .map(selector=>getComputedStyle(document.querySelector(selector)).backgroundColor)),[
+        'rgba(233, 110, 64, 0.1)','rgba(245, 211, 74, 0.12)','rgba(206, 249, 50, 0.12)','rgba(206, 249, 50, 0.12)'
+      ]);
       if(width===820&&kind==='main'){
        const zone=()=>p.locator('.training-three-zones').getAttribute('data-active-zone');
        const use=to=>p.locator(`[data-zone-target="${to}"]:visible`).click();

@@ -164,7 +164,23 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
   for(const type of ['pointerleave','lostpointercapture'])listen(runtime.pianoView.mount,type,resize);
   listen(root,'scroll',()=>{cancelAnimationFrame(scrollFrame);scrollFrame=requestAnimationFrame(()=>{if(!wide&&!transitioning){active=Math.round(root.scrollLeft/Math.max(1,root.clientWidth));active=Math.max(0,Math.min(2,active));hidePopup();mark();}});},{passive:true});
   listen(root,'keydown',e=>{if(e.target!==root&&![left,center,right].includes(e.target))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(active+(e.key==='ArrowLeft'?-1:1));}});
-  listen(root,'touchstart',e=>{if(popupOpen())return;const interactive=e.target.closest('button,input,select,a,[role="dialog"],.mvp-round-loop-board,.mvp-practice-board,.mvp-metronome-board');if(interactive)e.stopPropagation();},{passive:true});
+  let swipe=null;
+  listen(root,'touchstart',e=>{
+    swipe=null;
+    const excluded='button,input,select,a,[role="dialog"],.training-panel-slot,.training-music-slot,.mvp-piano-host';
+    if(wide||popupOpen()||e.touches.length!==1||e.target.closest(excluded))return;
+    const {identifier,clientX,clientY}=e.touches[0];
+    swipe={identifier,clientX,clientY};
+  },{passive:true});
+  listen(root,'touchcancel',()=>{swipe=null;},{passive:true});
+  listen(root,'touchend',e=>{
+    const start=swipe;swipe=null;
+    if(!start||wide||popupOpen()||e.touches.length)return;
+    const touch=[...e.changedTouches].find(item=>item.identifier===start.identifier);
+    if(!touch)return;
+    const dx=touch.clientX-start.clientX,dy=touch.clientY-start.clientY;
+    if(Math.abs(dx)>=42&&Math.abs(dx)>Math.abs(dy)*1.5)go(active+(dx<0?1:-1));
+  },{passive:true});
   observer=new ResizeObserver(resize);[root,footer,leftControls,rightControls,widthProbe].forEach(n=>observer.observe(n));
   // A status row can disappear without changing the fixed-height training shell.
   // Observe the inputs to the score height budget, excluding the score itself.
