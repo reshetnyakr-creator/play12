@@ -161,6 +161,7 @@
       if (instruction === 'zero-keyboard') return [piano];
       if (instruction === 'verify-cards') return [piano?.querySelector('.piano-visible-card-region'), piano];
       if (instruction === 'cards') return [piano?.querySelector('.piano-visible-card-region')];
+      if (instruction === 'tempo-decrease') return [element('tempo-navigator')?.querySelector('button:last-child')];
       if (instruction === 'round-range') return [element('round-range-controls'), element('round-timeline')];
       if (instruction === 'explain' || instruction === 'final-explain') return [element('play12-score'), piano];
       return instruction ? [element(instruction)] : [];
@@ -910,7 +911,7 @@
     };
     const invalidateRoundTraining = () => {
       if (state.practiceGuideStage !== 'round-practice' || !roundTraining.active) return;
-      roundTraining.started = false; roundTraining.valid = false; roundTraining.successfulRounds.clear();roundTraining.preparingNext=roundTraining.passes>0;updatePassCaption();
+      roundTraining.started = false; roundTraining.valid = false; roundTraining.successfulRounds.clear();updatePassCaption();
       runtime?.playback?.roundBoard?.clearTrainingSuccess?.();
     };
     const showOk12 = after => {
@@ -947,19 +948,20 @@
       state.highestUnlockedStep = Math.max(state.highestUnlockedStep || 1, 5);
       syncProgress(); saveState(storage, state); syncPracticeGuide();
     };
+    const trainingRounds = [3, 4, 5, 6];
+    const trainingFrom = trainingRounds[0];
+    const trainingTo = trainingRounds.at(-1);
     const completeRoundControlTask = next => rewardSuccess(({'round-loop-info':'round-go4','round-range':'round-loop','round-precount-info':'round-range'})[next]||next,() => setRoundGuideStage(next));
     const prepareRoundPractice = () => {
       clearRoundTraining();
       state.practiceGuideStage = 'round-practice';
-      state.roundPasses=state.roundPasses===1?1:0;
-      roundTraining = { active: true, started: false, valid: false, passes: state.roundPasses===1?1:0, preparingNext:state.roundPasses===1, successfulRounds: new Set(), feedbackPending: false };
+      state.roundPasses=0;
+      roundTraining = { active: true, started: false, valid: false, passes: 0, attemptInFlight: false, failures: 0, successfulRounds: new Set(), feedbackPending: false };
       state.practiceModeEnabled = true; state.practiceLeftHandEnabled = false; state.practiceRightHandEnabled = true;
       runtime.playback.setPracticeSettings({practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true});
       runtime.playback.setPracticeTimingStrict?.(false);
-      runtime.playback.loopInput.checked = true;
-      runtime.playback.loopStartInput.value = '1'; runtime.playback.loopEndInput.value = '3';
-      runtime.playback.pauseImmediate(runtime.playback.rounds?.[1]?.start ?? 0);
-      runtime.playback.roundBoard?.setTraining?.(true, roundTraining.passes, {rounds:[2,3,4],totalPasses:2});
+      runtime.playback.pauseImmediate(runtime.playback.rounds?.[trainingFrom - 1]?.start ?? 0);
+      runtime.playback.roundBoard?.setTraining?.(true, roundTraining.passes, {rounds:trainingRounds,totalPasses:1});
       updatePassCaption();
       setRoundGuideStage('round-practice');
     };
@@ -1069,14 +1071,20 @@
       else if (stage === 'metronome-play') showActionCoach(`${t('Try playing five notes in a row with the metronome.')}<br>${t('Press Play')}`, 'play');
       else if (stage === 'round-info') showCoach(`<strong>${t('Round Navigation')}</strong><br>${t('Use the arrows to move between rounds. Drag the panel up or down to quickly navigate through the piece. Tap the round number to jump directly to a specific section.')}`, 'round-navigator', false, () => {state.introducedPanels ||= {};state.introducedPanels.rounds=true;setGuideStage('round-go4');});
       else if (stage === 'round-go4') showActionCoach(`${t('Choose the section you want to practise.')}<br>${t('Go to Round 4')}`, 'round-navigator');
-      else if (stage === 'round-loop-info') showCoach(`<strong>${t('Practice Range')}</strong><br>${t('Select the From and To rounds to repeat a section of the piece. Until you set a range, these values follow the current round.')}`, 'round-loop-board', false, () => setRoundGuideStage('round-loop'));
-      else if (stage === 'round-loop') showActionCoach(t('Turn on Loop'), 'round-loop-toggle');
-      else if (stage === 'round-range') showActionCoach(t('Set the Loop from Round 2 to Round 4'), 'round-range');
+      else if (stage === 'round-loop-info' || stage === 'round-loop') {
+        if (runtime.playback.roundBoard?.controlState().loop)
+          completeRoundControlTask('round-range');
+        else showCoach(`${t('Loop lets you practise the selected rounds several times in a row.')}<br><br>${t('Try turning Loop on.')}`, 'round-loop-toggle');
+      }
+      else if (stage === 'round-range') showActionCoach(t('Set the Loop from Round 3 to Round 6'), 'round-range');
       else if (stage === 'round-precount-info') showCoach(t('Pre-count gives you a moment to get ready before each attempt.'), 'round-precount-toggle', false, () => setRoundGuideStage('round-precount'));
       else if (stage === 'round-precount') showActionCoach(t('Turn on Pre-count'), 'round-precount-toggle');
       else if (stage === 'round-practice') {
-        if (roundTraining.started || roundTraining.feedbackPending) showCoach('');
-        else showActionCoach(`${t('Play Rounds 2–4 correctly twice')}<br><small>${t("Press Play when you're ready.")}</small>`, 'play');
+        if (roundTraining.showTempoHelp) {
+          showCoach(`${t('Try slowing down.')}<br><br>${t('It will be easier to play correctly at a slower tempo.')}`,
+            'tempo-decrease', false, () => { roundTraining.showTempoHelp = false; syncPracticeGuide(); });
+        } else if (roundTraining.started || roundTraining.feedbackPending) showCoach('');
+        else showActionCoach(`${t('Play Rounds 3–6 correctly once')}<br><small>${t("Press Play when you're ready.")}</small>`, 'play');
       }
       else if (stage === 'final-instruction') showCoach(`${t('Now try to play the whole melody with your right hand from beginning to end.')}<br><br>${t('Take your time. If you lose your place, try again.')}`, 'final-explain', false, beginFinalPractice);
       else showCoach('');
@@ -1097,7 +1105,7 @@
       let caption=document.getElementById('tutorial-pass-caption');
       const board=document.getElementById('round-loop-board');
       if(!caption&&board?.ownerDocument){caption=document.createElement('span');caption.id='tutorial-pass-caption';caption.setAttribute('role','status');board.appendChild(caption);}
-      if(caption){caption.hidden=state.practiceGuideStage!=='round-practice';caption.textContent=t('Pass {current} of 2',{current:roundTraining.passes===1&&!roundTraining.started&&!roundTraining.preparingNext?1:Math.min(2,(state.roundPasses||0)+1)});}
+      if (caption) caption.hidden = true;
     };
     const resetMetronomeSeries = () => {metronomeAttempt.count=0;metronomeAttempt.seen.clear();state.metronomeStreak=0;};
     const verifyVisualRound = detail => {
@@ -1130,12 +1138,14 @@
       if (state.practiceGuideStage === 'round-practice') {
         const loop = runtime?.playback?.currentLoop?.();
         const settings = runtime?.playback?.getPracticeSettings?.();
-        const exactSetup = loop && Number(runtime.playback.loopStartInput?.value) === 1 && Number(runtime.playback.loopEndInput?.value) === 3 &&
+        const exactSetup = loop && Number(runtime.playback.loopStartInput?.value) === trainingFrom - 1 && Number(runtime.playback.loopEndInput?.value) === trainingTo - 1 &&
           runtime.playback.loopInput?.checked === true && settings?.practiceModeEnabled === true &&
           settings.practiceLeftHandEnabled === false && settings.practiceRightHandEnabled === true;
         if (!roundTraining.feedbackPending && exactSetup && Math.abs(position - loop.start) <= 1e-4) {
-          roundTraining.started = true; roundTraining.preparingNext=false;roundTraining.valid = true; roundTraining.successfulRounds.clear();updatePassCaption();
-          runtime.playback.roundBoard?.clearTrainingSuccess?.(); clearHints(); syncPracticeGuide();
+          roundTraining.started = true; roundTraining.attemptInFlight = true;roundTraining.valid = true; roundTraining.successfulRounds.clear();updatePassCaption();
+          runtime.playback.roundBoard?.clearTrainingSuccess?.();
+          if (!roundTraining.showTempoHelp) clearHints();
+          syncPracticeGuide();
         }
       } else if (state.practiceGuideStage === 'final-practice' && position <= 1e-4 && finalPracticeSettingsReady()) {
         finalAttempt = { active: true, valid: true, successfulRounds: new Set() };
@@ -1148,8 +1158,8 @@
       const detail = event.detail || {};
       const stage=state.practiceGuideStage;
       if(stage==='round-go4'&&detail.action==='navigate'&&detail.currentRound===4)completeRoundControlTask('round-loop-info');
-      if(stage==='round-loop'&&detail.action==='loop-on'&&detail.loop)completeRoundControlTask('round-range');
-      if(stage==='round-range'&&detail.action==='range'&&detail.loop&&detail.from===2&&detail.to===4)completeRoundControlTask('round-precount-info');
+      if((stage==='round-loop-info'||stage==='round-loop')&&detail.action==='loop-on'&&detail.loop)completeRoundControlTask('round-range');
+      if(stage==='round-range'&&detail.action==='range'&&detail.loop&&detail.from===trainingFrom&&detail.to===trainingTo)completeRoundControlTask('round-precount-info');
       if(stage==='round-precount'&&detail.action==='precount'&&detail.precount)rewardSuccess('round-precount',prepareRoundPractice);
       if(['metronome-play','metronome-playing'].includes(state.practiceGuideStage)){resetMetronomeSeries();metronomeAttempt.active=false;}
       if (state.practiceGuideStage === 'round-practice' && ['navigate', 'range', 'loop-off'].includes(event.detail.action)) {
@@ -1172,16 +1182,16 @@
       const visualComplete=verifyVisualRound(detail);
       if (!global.Play12TrainingShell.isSuccessfulRound(detail) && !(detail.emptyRound===true&&detail.roundComplete===true)) return;
       if (state.practiceGuideStage === 'round-practice' && roundTraining.started && roundTraining.valid && (visualComplete||detail.emptyRound===true)) {
-        if (detail.round < 2 || detail.round > 4 || roundTraining.successfulRounds.has(detail.round)) return;
+        if (!trainingRounds.includes(detail.round) || roundTraining.successfulRounds.has(detail.round)) return;
         roundTraining.successfulRounds.add(detail.round);
         if(visualComplete)runtime?.playback?.roundBoard?.setRoundSuccess?.(detail.round, true);
-        playRoundFeedback('round', roundTraining.successfulRounds.size / 3, false);
-        if ([2,3,4].every(number => roundTraining.successfulRounds.has(number))) {
+        playRoundFeedback('round', roundTraining.successfulRounds.size / trainingRounds.length, false);
+        if (trainingRounds.every(number => roundTraining.successfulRounds.has(number))) {
           roundTraining.started=false;
           roundTraining.passes++;state.roundPasses=roundTraining.passes;saveState(storage,state);
           runtime.playback.roundBoard?.setPasses?.(roundTraining.passes);updatePassCaption();
           runtime?.playback?.roundBoard?.pulseCompleteChain?.();
-          if(roundTraining.passes<2)return;
+          roundTraining.attemptInFlight=false;
           roundTraining.valid=false;
           rewardSuccess('round-song',() => {
             // Publish the destination before pauseImmediate emits a synchronous
@@ -1213,16 +1223,23 @@
     });
     global.addEventListener('play12:practice-interruption', () => {
       resetMetronomeSeries();metronomeAttempt.active=false;visualAttempt.active=false;
-      if (state.practiceGuideStage === 'round-practice') invalidateRoundTraining();
-      else if (state.practiceGuideStage === 'final-practice') { finalAttempt={active:false,valid:false,successfulRounds:new Set()};runtime?.playback?.roundBoard?.clearTrainingSuccess?.(); }
+      if (state.practiceGuideStage === 'round-practice') {
+        roundTraining.attemptInFlight = false;
+        invalidateRoundTraining();
+      } else if (state.practiceGuideStage === 'final-practice') { finalAttempt={active:false,valid:false,successfulRounds:new Set()};runtime?.playback?.roundBoard?.clearTrainingSuccess?.(); }
     });
     global.addEventListener('play12:practice-loop-complete', event => {
       if (state.onboardingStep !== 'TRY_IT_YOURSELF' || state.practiceGuideStage !== 'round-practice') return;
       if (roundTraining.feedbackPending) return;
       const detail = event.detail || {};
-      if (detail.practice !== true || detail.from !== 1 || detail.to !== 3) { invalidateRoundTraining(); return; }
-      if (!roundTraining.valid) invalidateRoundTraining();
-      if(state.roundPasses===1&&!roundTraining.started){roundTraining.preparingNext=true;runtime.playback.roundBoard?.clearTrainingSuccess?.();updatePassCaption();}
+      const failedAttempt = roundTraining.attemptInFlight && detail.practice === true &&
+        detail.from === trainingFrom - 1 && detail.to === trainingTo - 1;
+      roundTraining.attemptInFlight = false;
+      invalidateRoundTraining();
+      if (failedAttempt && ++roundTraining.failures === 5) {
+        roundTraining.showTempoHelp = true;
+        syncPracticeGuide();
+      }
     });
 
     global.addEventListener('play12:practice-input-rejected',()=>{if(metronomeAttempt.active)resetMetronomeSeries();});
@@ -1325,6 +1342,7 @@
               return;
             }
             if (roundTraining.started && !musicalActive) {
+              roundTraining.attemptInFlight = false;
               invalidateRoundTraining();
             }
             syncPracticeGuide();

@@ -574,17 +574,17 @@ test('Restart returns to From and begins clean pre-count while retaining tempo/s
   const {c}=make([['R',72,4]],24,true);twoRounds(c);c.loopStartInput.value='1';c.loopEndInput.value='1';configure(c);c.setMetronome(true);c.countInInput.checked=true;c.restart();await new Promise(r=>setImmediate(r));
   assert.equal(c.countIn.selected,4);assert.equal(c.countIn.plan.measures,2);assert.equal(c.clock.bpm,60);assert(c.metronomeInput.checked);assert.equal(c.expectedPracticeEvent.start,4);
 });
-test('Round tutorial requires exact Round 4, Loop, range 2–4 and Pre-count actions',()=>{
+test('Round tutorial requires exact Round 4, Loop, range 3–6 and Pre-count actions',()=>{
   const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-go4',roundUnlocked:true,metronomeUnlocked:true,highestUnlockedStep:5,inputMode:'demo'});h.controller.continueSession();
+  h.c.rounds=Array.from({length:8},(_,i)=>({start:i,end:i+1}));
   const finishOk=()=>{expire(h,950);};
   h.window.dispatchEvent({type:'play12:round-control',detail:{action:'navigate',currentRound:3,from:1,to:2,loop:false,precount:false}});assert.equal(h.controller.getState().practiceGuideStage,'round-go4');
   h.c.clock.pause(3);h.window.dispatchEvent({type:'play12:round-control',detail:{action:'navigate',currentRound:4,from:1,to:2,loop:false,precount:false}});finishOk();assert.equal(h.controller.getState().practiceGuideStage,'round-loop-info');
-  h.node('#onboarding-skip').handlers.click();assert.equal(h.controller.getState().practiceGuideStage,'round-loop');
   h.c.loopInput.checked=true;h.window.dispatchEvent({type:'play12:round-control',detail:{action:'loop-on',currentRound:4,from:1,to:2,loop:true,precount:false}});finishOk();assert.equal(h.controller.getState().practiceGuideStage,'round-range');
-  h.window.dispatchEvent({type:'play12:round-control',detail:{action:'range',currentRound:2,from:2,to:3,loop:true,precount:false}});assert.equal(h.controller.getState().practiceGuideStage,'round-range');
-  h.c.loopStartInput.value='1';h.c.loopEndInput.value='3';h.window.dispatchEvent({type:'play12:round-control',detail:{action:'range',currentRound:2,from:2,to:4,loop:true,precount:false}});finishOk();assert.equal(h.controller.getState().practiceGuideStage,'round-precount-info');
-  h.node('#onboarding-skip').handlers.click();h.c.countInInput.checked=true;h.window.dispatchEvent({type:'play12:round-control',detail:{action:'precount',currentRound:2,from:2,to:4,loop:true,precount:true}});finishOk();
-  assert.equal(h.controller.getState().practiceGuideStage,'round-practice');assert(h.c.practiceEnabled());assert.equal(h.c.practiceSettings.practiceLeftHandEnabled,false);assert.equal(h.c.loopInput.checked,true);assert.equal(h.c.loopStartInput.value,'1');assert.equal(h.c.loopEndInput.value,'3');assert.equal(h.c.countInInput.checked,true,'practice preserves the user pre-count setting instead of forcing it');
+  h.window.dispatchEvent({type:'play12:round-control',detail:{action:'range',currentRound:2,from:3,to:5,loop:true,precount:false}});assert.equal(h.controller.getState().practiceGuideStage,'round-range');
+  h.c.loopStartInput.value='2';h.c.loopEndInput.value='5';h.window.dispatchEvent({type:'play12:round-control',detail:{action:'range',currentRound:2,from:3,to:6,loop:true,precount:false}});finishOk();assert.equal(h.controller.getState().practiceGuideStage,'round-precount-info');
+  h.node('#onboarding-skip').handlers.click();h.c.countInInput.checked=true;h.window.dispatchEvent({type:'play12:round-control',detail:{action:'precount',currentRound:2,from:3,to:6,loop:true,precount:true}});finishOk();
+  assert.equal(h.controller.getState().practiceGuideStage,'round-practice');assert(h.c.practiceEnabled());assert.equal(h.c.practiceSettings.practiceLeftHandEnabled,false);assert.equal(h.c.loopInput.checked,true);assert.equal(h.c.loopStartInput.value,'2');assert.equal(h.c.loopEndInput.value,'5');assert.equal(h.c.countInInput.checked,true,'practice preserves the user pre-count setting instead of forcing it');
 });
 test('Function Round commands reach Round 4 through the same semantic tutorial event',()=>{
   const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-go4',roundUnlocked:true,metronomeUnlocked:true,highestUnlockedStep:5,inputMode:'midi'});h.controller.continueSession();
@@ -605,16 +605,16 @@ test('Function transport commands follow button availability through Pre-count, 
   assert.equal(h.c.runCommand('play'),false);assert.equal(h.c.runCommand('pause'),true);assert.equal(h.c.countIn,null);
   assert.equal(h.c.runCommand('restart'),true);await new Promise(resolve=>setImmediate(resolve));assert(h.c.countIn,'Restart uses the same UI path and starts configured Pre-count');
 });
-test('Round controls require a matching action even when the initial configuration matches',()=>{
+test('An already enabled Loop is accepted, and range training waits for the correct boundaries',()=>{
  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-loop',roundUnlocked:true,metronomeUnlocked:true,highestUnlockedStep:5,inputMode:'demo'});
  h.c.loopInput.checked=true;h.c.loopStartInput.value='1';h.c.loopEndInput.value='3';h.c.countInInput.checked=true;
  h.controller.continueSession();
  const action=detail=>h.window.dispatchEvent({type:'play12:round-control',detail});
- assert.equal(h.controller.getState().practiceGuideStage,'round-loop');
- action({action:'loop-on',loop:true});expire(h,950);
+ assert.equal(h.node('#round-ok12').hidden,false);
+ expire(h,950);
  assert.equal(h.controller.getState().practiceGuideStage,'round-range');
  action({action:'range',loop:true,from:1,to:4});assert.equal(h.controller.getState().practiceGuideStage,'round-range');
- action({action:'range',loop:true,from:2,to:4});expire(h,950);
+ action({action:'range',loop:true,from:3,to:6});expire(h,950);
  assert.equal(h.controller.getState().practiceGuideStage,'round-precount-info');
  h.node('#onboarding-skip').handlers.click();
  action({action:'precount',precount:true});expire(h,950);
@@ -625,37 +625,38 @@ function creditRound(h,round){const r=h.c.rounds[round-1],notes=h.c.practiceEven
 test('Round training ignores Count-in, starts at music, and invalidates wrong input',()=>{
   const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-practice',roundUnlocked:true,metronomeUnlocked:true,practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true,highestUnlockedStep:5,inputMode:'demo'});
   h.c.rounds=Array.from({length:9},(_,i)=>({start:i,end:i+1,beatQuarters:1,beats:4,measureQuarters:4}));h.controller.continueSession();roundFixture(h);
+  h.c.loopInput.checked=true;h.c.loopStartInput.value='2';h.c.loopEndInput.value='5';
   const emit=snapshot=>[...h.c.stateListeners].forEach(listener=>listener(snapshot));
   const event=round=>creditRound(h,round);
   const finishOk=()=>{expire(h,950);};
   assert.equal(h.node('#onboarding-listen-coach').hidden,false);
-  emit({state:'count-in',position:1,running:false,ended:false});assert.equal(h.node('#onboarding-listen-coach').hidden,false);
+  emit({state:'count-in',position:2,running:false,ended:false});assert.equal(h.node('#onboarding-listen-coach').hidden,false);
   h.window.dispatchEvent({type:'play12:practice-event-complete',detail:{round:2,roundComplete:true,source:'robot'}});assert.deepEqual([...h.c.roundBoard.successes],[]);
-  event(2);assert.deepEqual([...h.c.roundBoard.successes],[],'Count-in is not Round progress');
-  h.window.dispatchEvent({type:'play12:musical-attempt-start',detail:{position:1,afterPreCount:true}});emit({state:'waiting_for_input',position:1,running:false,ended:false});event(2);assert.deepEqual([...h.c.roundBoard.successes],[2]);
-  emit({state:'waiting_for_input',position:2,running:false,ended:false});assert.deepEqual([...h.c.roundBoard.successes],[2],'hesitation does not reset success');
-  event(3);h.window.dispatchEvent({type:'play12:practice-wrong-input',detail:{source:'user'}});assert.deepEqual([...h.c.roundBoard.successes],[]);
-  event(3);event(4);assert.deepEqual([...h.c.roundBoard.successes],[],'a broken pass cannot rebuild mid-loop');
-  h.window.dispatchEvent({type:'play12:practice-loop-complete',detail:{practice:true,from:1,to:3}});assert.equal(h.controller.getState().practiceGuideStage,'round-practice');
-  emit({state:'count-in',position:1,running:false,ended:false});event(2);assert.deepEqual([...h.c.roundBoard.successes],[]);
-  h.window.dispatchEvent({type:'play12:musical-attempt-start',detail:{position:1,afterPreCount:true}});emit({state:'playing',position:1,running:true,ended:false});event(2);event(3);event(4);assert.deepEqual([...h.c.roundBoard.successes],[2,3,4]);
-  assert.equal(h.controller.getState().roundPasses,1);assert.equal(h.node('#round-ok12').hidden,true);
-  h.window.dispatchEvent({type:'play12:musical-attempt-start',detail:{position:1,afterPreCount:true}});event(2);event(3);event(4);
+  event(3);assert.deepEqual([...h.c.roundBoard.successes],[],'Count-in is not Round progress');
+  h.window.dispatchEvent({type:'play12:musical-attempt-start',detail:{position:2,afterPreCount:true}});emit({state:'waiting_for_input',position:2,running:false,ended:false});event(3);assert.deepEqual([...h.c.roundBoard.successes],[3]);
+  emit({state:'waiting_for_input',position:3,running:false,ended:false});assert.deepEqual([...h.c.roundBoard.successes],[3],'hesitation does not reset success');
+  event(4);h.window.dispatchEvent({type:'play12:practice-wrong-input',detail:{source:'user'}});assert.deepEqual([...h.c.roundBoard.successes],[]);
+  event(4);event(5);event(6);assert.deepEqual([...h.c.roundBoard.successes],[],'a broken pass cannot rebuild mid-loop');
+  h.window.dispatchEvent({type:'play12:practice-loop-complete',detail:{practice:true,from:2,to:5}});assert.equal(h.controller.getState().practiceGuideStage,'round-practice');
+  emit({state:'count-in',position:2,running:false,ended:false});event(3);assert.deepEqual([...h.c.roundBoard.successes],[]);
+  h.window.dispatchEvent({type:'play12:musical-attempt-start',detail:{position:2,afterPreCount:true}});emit({state:'playing',position:2,running:true,ended:false});event(3);event(4);event(5);event(6);assert.deepEqual([...h.c.roundBoard.successes],[3,4,5,6]);
+  assert.equal(h.controller.getState().roundPasses,1);assert.equal(h.node('#round-ok12').hidden,false);
   const okTimers=[...h.timers.values()].filter(value=>value.delay===950);assert.equal(okTimers.length,1,'the visible full chain creates OK12 without waiting for a hidden loop event');
-  h.window.dispatchEvent({type:'play12:practice-loop-complete',detail:{practice:true,from:1,to:3}});assert.equal([...h.timers.values()].filter(value=>value.delay===950).length,1,'loop boundary cannot duplicate OK12');
+  h.window.dispatchEvent({type:'play12:practice-loop-complete',detail:{practice:true,from:2,to:5}});assert.equal([...h.timers.values()].filter(value=>value.delay===950).length,1,'loop boundary cannot duplicate OK12');
   finishOk();
   assert.equal(h.controller.getState().practiceGuideStage,'final-instruction');assert(h.node('progress6').classList.contains('is-active'));
 });
-test('Clean Round 2–4 acceptance is identical for Pre-count and Metronome ON/OFF',()=>{
+test('Clean Round 3–6 acceptance is identical for Pre-count and Metronome ON/OFF',()=>{
   for(const metronome of [false,true])for(const precount of [false,true]){
     const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-practice',roundUnlocked:true,metronomeUnlocked:true,practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true,highestUnlockedStep:5,inputMode:'demo'});
     h.c.rounds=Array.from({length:9},(_,i)=>({start:i,end:i+1,beatQuarters:1,beats:4,measureQuarters:4}));h.c.metronomeInput.checked=metronome;h.c.countInInput.checked=precount;h.controller.continueSession();roundFixture(h);
-    const emit=snapshot=>[...h.c.stateListeners].forEach(listener=>listener(snapshot));
+    h.c.loopInput.checked=true;h.c.loopStartInput.value='2';h.c.loopEndInput.value='5';
+  const emit=snapshot=>[...h.c.stateListeners].forEach(listener=>listener(snapshot));
     const event=round=>creditRound(h,round);
-    if(precount){emit({state:'count-in',position:1,running:false,ended:false});event(2);assert.deepEqual([...h.c.roundBoard.successes],[]);}
-    h.window.dispatchEvent({type:'play12:musical-attempt-start',detail:{position:1,afterPreCount:precount}});emit({state:'waiting_for_input',position:1,running:false,ended:false});event(2);event(3);event(4);
-    assert.deepEqual([...h.c.roundBoard.successes],[2,3,4],`metronome=${metronome} precount=${precount}`);
-    assert.equal(h.controller.getState().roundPasses,1);assert.equal([...h.timers.values()].filter(value=>value.delay===950).length,0);h.window.dispatchEvent({type:'play12:musical-attempt-start',detail:{position:1}});event(2);event(3);event(4);assert.equal(h.controller.getState().roundPasses,2);assert.equal([...h.timers.values()].filter(value=>value.delay===950).length,1);
+    if(precount){emit({state:'count-in',position:2,running:false,ended:false});event(3);assert.deepEqual([...h.c.roundBoard.successes],[]);}
+    h.window.dispatchEvent({type:'play12:musical-attempt-start',detail:{position:2,afterPreCount:precount}});emit({state:'waiting_for_input',position:2,running:false,ended:false});event(3);event(4);event(5);event(6);
+    assert.deepEqual([...h.c.roundBoard.successes],[3,4,5,6],`metronome=${metronome} precount=${precount}`);
+    assert.equal(h.controller.getState().roundPasses,1);assert.equal([...h.timers.values()].filter(value=>value.delay===950).length,1);
   }
 });
 test('Progress audio ascends per Round, adds ovation only for full-song final third, and resets silently',()=>{
@@ -893,8 +894,30 @@ test('Visual round success requires all actual selected-hand actions, not a part
 test('Timing-rejected input resets the metronome series without counting it',()=>{
  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'metronome-play',metronomeUnlocked:true,inputMode:'demo',highestUnlockedStep:4,practiceModeEnabled:true,practiceLeftHandEnabled:false});h.c.metronomeInput.checked=true;h.controller.continueSession();h.window.dispatchEvent({type:'play12:musical-attempt-start',detail:{position:0}});for(const f of h.c.stateListeners)f({state:'waiting_for_input',position:0,running:false});for(let i=0;i<4;i++)h.window.dispatchEvent({type:'play12:practice-event-complete',detail:{position:i,source:'user'}});assert.equal(h.controller.getState().metronomeStreak,4);h.window.dispatchEvent({type:'play12:practice-input-rejected',detail:{reason:'outside-window',source:'user'}});assert.equal(h.controller.getState().metronomeStreak,0);assert.equal(h.node('#round-ok12').hidden,true);
 });
-test('One completed round pass persists across restore; only a second complete pass finishes',()=>{
- const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-practice',roundPasses:1,metronomeUnlocked:true,roundUnlocked:true,highestUnlockedStep:5,inputMode:'demo',practiceModeEnabled:true,practiceLeftHandEnabled:false});h.controller.continueSession();roundFixture(h);assert.equal(h.controller.getState().roundPasses,1);h.window.dispatchEvent({type:'play12:practice-interruption',detail:{action:'pause'}});assert.equal(h.controller.getState().roundPasses,1);h.window.dispatchEvent({type:'play12:musical-attempt-start',detail:{position:1}});creditRound(h,2);creditRound(h,3);assert.equal(h.node('#round-ok12').hidden,true);creditRound(h,4);assert.equal(h.controller.getState().roundPasses,2);assert.equal(h.node('#round-ok12').hidden,false);creditRound(h,4);assert.equal([...h.timers.values()].filter(t=>t.delay===950).length,1);expire(h,950);assert.equal(h.controller.getState().practiceGuideStage,'final-instruction');assert.equal(h.controller.getState().roundPasses,2);
+test('The fifth completed failed loop suggests a lower BPM; pauses and individual errors do not count',()=>{
+  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-practice',roundUnlocked:true,metronomeUnlocked:true,practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true,highestUnlockedStep:5,inputMode:'demo'});
+  h.c.rounds=Array.from({length:8},(_,i)=>({start:i,end:i+1,beatQuarters:1,beats:4,measureQuarters:4}));
+  h.c.loopInput.checked=true;h.c.loopStartInput.value='2';h.c.loopEndInput.value='5';
+  h.controller.continueSession();roundFixture(h);
+  const event=(type,detail)=>h.window.dispatchEvent({type,detail});
+  const start=()=>event('play12:musical-attempt-start',{position:2});
+  const wrong=()=>event('play12:practice-wrong-input',{source:'user',expectedStart:2});
+  const end=()=>event('play12:practice-loop-complete',{practice:true,from:2,to:5});
+  const bpm=h.c.clock.bpm;
+  start();wrong();event('play12:practice-interruption',{action:'pause'});end();
+  for(let i=0;i<5;i++){
+    start();wrong();wrong();
+    assert.doesNotMatch(h.node('#onboarding-listen-prompt').innerHTML,/Try slowing down/);
+    end();
+  }
+  assert.match(h.node('#onboarding-listen-prompt').innerHTML,/Try slowing down/);
+  assert.equal(h.c.clock.bpm,bpm);
+  expire(h,6000);
+  start();wrong();end();
+  assert(h.node('#onboarding-listen-coach').hidden || !/Try slowing down/.test(h.node('#onboarding-listen-prompt').innerHTML));
+  start();for(const round of [3,4,5,6])creditRound(h,round);
+  assert.equal(h.controller.getState().roundPasses,1);
+  expire(h,950);assert.equal(h.controller.getState().practiceGuideStage,'final-instruction');
 });
 
 test('Card instruction waits for asynchronous Piano View geometry without changing the verification stage',()=>{
