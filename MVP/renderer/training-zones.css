@@ -18,10 +18,6 @@
 .main-footer.training-persistent-footer{position:fixed;z-index:65;bottom:0;left:0;right:0;padding:6px max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-sizing:border-box;background:#faf9fc;border-top:1px solid #e6e1ed;max-width:100%;margin:0}
 .training-persistent-footer .main-midi{margin:3px 0;flex-wrap:wrap}.training-persistent-footer .mvp-piano-host{overflow:visible}
 .training-persistent-footer .play12-piano-view{max-width:100%;margin-inline:auto}
-.training-zone-navigation{display:flex;justify-content:center;gap:8px;flex:none}
-.training-zone-navigation button{border:1px solid #ddd;background:white;border-radius:20px;padding:7px 12px;font:500 12px Inter,Arial,sans-serif}
-.training-zone-navigation button[aria-current="true"]{background:#CEF932}
-.is-three-wide+.training-persistent-footer .training-zone-navigation{display:none}
 .training-keyboard-notice{font-size:11px;margin:2px 0;color:#704d24}
 .main-layout.training-three-zones.is-three-narrow{display:flex;flex-direction:row;gap:0;padding:12px 0 16px;margin:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;align-items:stretch}
 .is-three-narrow>.training-zone{flex:0 0 100%;width:100%;scroll-snap-align:start;scroll-snap-stop:always;order:0}
@@ -41,7 +37,6 @@
 .main-layout.training-three-zones.is-three-wide{overflow-x:clip;scroll-snap-type:none;overscroll-behavior-x:auto;margin-inline:0}
 .is-three-wide>.training-zone{width:auto;order:0;scroll-snap-align:none;container-type:inline-size}
 .is-three-wide>.training-zone-right{grid-column:auto;order:0;flex-direction:column}
-.is-three-wide .training-zone-navigation{display:none}
 @container(max-width:510px){.training-left-controls>.mvp-practice-board{width:215px}}
 @container(max-width:460px){.training-right-controls>.mvp-round-loop-board{width:268px}}
 .training-persistent-footer [data-keyboard-mode="desktop-full"]{width:100%;max-width:100%}

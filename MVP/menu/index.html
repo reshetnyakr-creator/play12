@@ -3,12 +3,29 @@
 <head><link rel="canonical" href="https://play12.pro/MVP/menu/"><meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Play12</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap">
 <link rel="stylesheet" href="/MVP/renderer/play12-onboarding.css?v=shell-13">
-<link rel="stylesheet" href="/MVP/menu/entry-menu.css?v=design-v1">
-<link rel="stylesheet" href="/assets/play12-buttons.css?v=design-v1"></head>
+<link rel="stylesheet" href="/MVP/menu/entry-menu.css?v=glass-1">
+<link rel="stylesheet" href="/assets/play12-buttons.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-header.css?v=glass-1"><script defer src="/assets/play12-header.js?v=design-v1"></script></head>
 <body class="play12-entry-menu mvp-shell">
+<header data-play12-header class="play12-glass-header">
+  <a href="/" class="logo-link" aria-label="Play12 homepage">
+    <img src="/P12%20logo.png" alt="Play12 logo" class="logo-img">
+  </a>
+
+  <nav>
+    <a href="/manual.html">Manual</a>
+    <a href="/manifesto.html">Manifesto</a>
+    <a class="landing-nav-social" href="https://www.youtube.com/@Play12_Official">YouTube</a>
+    <a class="landing-nav-social" href="https://www.instagram.com/play12_official/">Instagram</a>
+    <a class="landing-nav-social" href="https://www.tiktok.com/@p12piano?lang=ru-RU">TikTok</a>
+    <a class="landing-nav-social" href="https://x.com/play12_official">X</a>
+    <span class="entry-menu-locale language-switch" aria-label="Language selection">
+<span class="active-language" aria-current="page">EN</span><span aria-hidden="true">/</span><a href="/ru/" lang="ru">RU</a>
+    </span>
+  </nav>
+</header>
 <main class="entry-menu-actions" aria-label="Play12">
 <a class="play12-action mvp-button mvp-button-primary" href="/MVP/main/">Play</a>
 <a class="play12-action mvp-button mvp-button-primary" href="/MVP/tutorial/">Tutorial</a>
 <button class="play12-action mvp-button mvp-button-secondary" type="button" disabled aria-disabled="true" aria-label="Settings — coming soon" title="Coming soon">Settings</button>
 </main>
-<span class="entry-menu-language language-switch" aria-label="Language"></span><script src="/MVP/routes.js?v=en-routes-1"></script><script>Play12Routes.languages(document.querySelector('.entry-menu-language'),'menu');document.querySelector('.entry-menu-language').setAttribute('aria-label',Play12Routes.locale()==='ru'?'Выбор языка':'Language selection');</script></body></html>
+<script src="/MVP/routes.js?v=en-routes-1"></script><script>Play12Routes.languages(document.querySelector('.entry-menu-locale'),'menu');document.querySelector('.entry-menu-locale').setAttribute('aria-label',Play12Routes.locale()==='ru'?'Выбор языка':'Language selection');</script></body></html>

@@ -189,7 +189,7 @@ async function run(){
         }
         await shot('main-'+locale+'-'+name);
         if(name==='iphone-portrait'){
-          await page.locator('[data-zone-tab="2"]').click();
+          await page.locator('[data-zone-target="2"]:visible').click();
           const board=button('practice-loop-board');
           await board.scrollIntoViewIfNeeded();
           assert(await board.isVisible());

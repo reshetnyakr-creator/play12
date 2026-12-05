@@ -15,20 +15,6 @@ function initializeHeader(root){
 const requireNode=(parent,selector)=>{const node=parent.querySelector(selector);if(!node)throw Error(t('Отсутствует обязательный элемент шапки: ')+selector);return node;};
 const header=requireNode(root,'.mvp-site-header'),logo=requireNode(header,'.mvp-logo-link'),image=requireNode(header,'img'),nav=requireNode(header,'nav'),manual=requireNode(nav,'a[href$="/manual.html"]'),manifesto=requireNode(nav,'a[href$="/manifesto.html"]'),language=requireNode(header,'.mvp-language-switch');
 logo.href=Play12Routes.locale()==='ru'?'/ru/':'/';image.src='/P12%20logo.png';manual.href=Play12Routes.locale()==='ru'?'/ru/manual.html':'/manual.html';manifesto.href=Play12Routes.locale()==='ru'?'/ru/manifesto.html':'/manifesto.html';manual.textContent=t('Руководство');manifesto.textContent=t('Манифест');Play12Routes.languages(language,'main');for(const a of language.querySelectorAll('a'))a.addEventListener('click',async ev=>{ev.preventDefault();ev.stopPropagation();if(saving)return;try{if(dirty)await save();remember();const q=new URLSearchParams(location.search);if(doc){q.set('composition',doc.id);if(editing)q.set('mode','edit');else q.delete('mode');sessionStorage.setItem('play12.main.locale-state:'+doc.id,JSON.stringify({practice:controller.playback.getPracticeSettings(),metronome:controller.playback.metronomeInput.checked,music:controller.playback.musicAudioInput.checked,selected}));}location.href=Play12Routes.url('main',a.lang,'?'+q,location.hash);}catch(e){error(e);}});root.body.prepend(header);
-  function alignNavigation() {
-    const baseline = element('span', null, {'aria-hidden':'true'});
-    baseline.style.display = 'inline-block';
-    manual.append(baseline);
-    const inset = nav.getBoundingClientRect().bottom - baseline.getBoundingClientRect().bottom;
-    baseline.remove();
-    nav.style.setProperty('--main-nav-baseline-inset', inset + 'px');
-  }
-  if (typeof ResizeObserver === "function") {
-    const headerObserver = new ResizeObserver(alignNavigation);
-    headerObserver.observe(nav);
-    document.fonts?.ready.then(alignNavigation);
-    window.addEventListener("pagehide",()=>headerObserver.disconnect(),{once:true});
-  }
   return header;
 }
 function preparePlaybackDOM(center,root){

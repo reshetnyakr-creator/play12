@@ -113,3 +113,18 @@ body > header[data-play12-header],
   [data-play12-header] { --play12-header-motion: 0s; }
   [data-play12-header] > :is(.logo-link, .mvp-logo-link) { transition: none; }
 }
+
+/* Shared landing, menu and training header. Keep the legacy header elsewhere. */
+body > header.play12-glass-header[data-play12-header],
+[data-play12-header].play12-glass-header.mvp-site-header,
+.play12-main:has(> .is-proportional) > .play12-glass-header.mvp-site-header {
+  display: flex;
+  padding-inline: var(--play12-header-inset) !important;
+  border: 0;
+  box-shadow: none;
+}
+.play12-glass-header nav a { text-decoration: none; }
+.play12-glass-header .mvp-active-language { color: var(--play12-button-orange); }
+@media (max-width: 720px) {
+  .play12-glass-header > nav > a:is(.landing-nav-social,[href^="https://"]) { display: none; }
+}

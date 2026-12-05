@@ -26,11 +26,14 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
  const node=(tag,cls)=>{const n=doc.createElement(tag);n.className=cls;return n;};
  const remember=n=>homes.push({n,parent:n.parentElement,next:n.nextSibling});
  const leftSlot=node('div','training-panel-slot'),leftControls=node('div','training-zone-controls training-left-controls'),rightSlot=node('div','training-panel-slot'),rightControls=node('div','training-zone-controls training-right-controls');
- const musicSlot=node('div','training-music-slot');let workspace,nav,warning,widthProbe,skillCard;
+ const musicSlot=node('div','training-music-slot');let workspace,warning,widthProbe,skillCard;const zoneButtons=[];
  const listen=(target,type,fn,options)=>{target.addEventListener(type,fn,options);off.push(()=>target.removeEventListener(type,fn,options));};
  const popupOpen=()=>!!doc.querySelector('#main-fingers:not([hidden]),dialog[open],.zero-chooser:not([hidden])');
  const hidePopup=()=>{G.play12Main?.closePicker?.();const p=doc.getElementById('main-fingers');if(p)p.hidden=true;};
- const mark=()=>{[...nav.querySelectorAll('[data-zone-tab]')].forEach((b,i)=>b.setAttribute('aria-current',String(i===active)));root.dataset.activeZone=['left','center','right'][active];const arrows=nav.querySelectorAll('[data-zone-arrow]');if(arrows.length){arrows[0].disabled=active===0;arrows[1].disabled=active===2;}};
+ const mark=()=>{
+  root.dataset.activeZone=['left','center','right'][active];
+  for(const {from,button} of zoneButtons)button.hidden=wide||from!==active;
+ };
  function go(index,options={}){const next=Math.max(0,Math.min(2,index)),move=options.tutorial&&!wide&&next!==active,reduced=G.matchMedia?.('(prefers-reduced-motion: reduce)').matches;active=next;hidePopup();G.clearTimeout(motionTimer);transitioning=move&&!reduced;
   if(move&&!swipeShown){swipeShown=true;swipeHint=node('p','training-swipe-hint');swipeHint.textContent=local('Проведите пальцем влево или вправо, чтобы переключаться между экранами','Swipe left or right to switch between screens.');swipeHint.setAttribute('role','status');footer.prepend(swipeHint);hintTimer=G.setTimeout(()=>{swipeHint?.remove();swipeHint=null;resize();},3500);}
   root.scrollTo({left:wide?0:root.clientWidth*active,behavior:transitioning?'smooth':'auto'});mark();if(transitioning)motionTimer=G.setTimeout(()=>{transitioning=false;root.scrollTo({left:root.clientWidth*active,behavior:'auto'});mark();},400);
@@ -118,13 +121,13 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
    G.matchMedia?.('(min-width: 1024px) and (orientation: landscape)').matches;
   root.classList.toggle('is-proportional',Boolean(proportional));
   runtime.playback.layoutCoreGeometry();const music=parseFloat(runtime.stage.style.width)||runtime.stage.offsetWidth,l=desktopLeft,r=desktopRight,m=metrics(widthProbe.clientWidth,l,music,r);
-  const nextWide=proportional||G.Play12Responsive?.state==='tablet-landscape'?true:['tablet-portrait','phone-portrait','phone-landscape'].includes(G.Play12Responsive?.state)?false:m.wide;const changed=wide!==nextWide;wide=nextWide;root.classList.toggle('is-three-wide',wide);root.classList.toggle('is-three-narrow',!wide);root.dataset.wideThreshold=String(m.threshold);root.dataset.unscaledThreshold=String(m.unscaledThreshold);root.dataset.keyboardMode=wide?'desktop-full':'composition-range';nav.hidden=wide;root.style.setProperty('--training-music-width',music+'px');
+  const nextWide=proportional||G.Play12Responsive?.state==='tablet-landscape'?true:['tablet-portrait','phone-portrait','phone-landscape'].includes(G.Play12Responsive?.state)?false:m.wide;const changed=wide!==nextWide;wide=nextWide;root.classList.toggle('is-three-wide',wide);root.classList.toggle('is-three-narrow',!wide);root.dataset.wideThreshold=String(m.threshold);root.dataset.unscaledThreshold=String(m.unscaledThreshold);root.dataset.keyboardMode=wide?'desktop-full':'composition-range';root.style.setProperty('--training-music-width',music+'px');
   // Keep measured intrinsic sizes stable: CSS removes legacy viewport-based widths only in these slots.
   if(!wide){layoutCorridors();scaleSlot(leftSlot,leftControls,leftControls.scrollWidth);scaleSlot(rightSlot,rightControls,rightControls.scrollWidth);}
-  layoutCorridors();const s=proportional?center.getBoundingClientRect().width/music:fit(music,center.clientWidth);workspace.style.transform=`scale(${s})`;workspace.style.transformOrigin='top left';musicSlot.style.width=music*s+'px';const footerHeight=footer.getBoundingClientRect().height;root.style.setProperty('--training-footer-height',footerHeight+'px');document.body.style.setProperty('--training-footer-height',footerHeight+'px');
+  layoutCorridors();const s=proportional?center.getBoundingClientRect().width/music:fit(music,center.clientWidth-(wide?0:(parseFloat(getComputedStyle(root).getPropertyValue?.('--training-side-hint-width'))||0)*2));workspace.style.transform=`scale(${s})`;workspace.style.transformOrigin='top left';musicSlot.style.width=music*s+'px';const footerHeight=footer.getBoundingClientRect().height;root.style.setProperty('--training-footer-height',footerHeight+'px');document.body.style.setProperty('--training-footer-height',footerHeight+'px');
   const line=doc.getElementById('playline');
   const lineHeight=proportional?line.getBoundingClientRect().height/s:line.offsetHeight;
-  alignTitle();const cs=getComputedStyle(center),visible=[...center.children].filter(n=>!n.hidden&&n!==playbackHost&&getComputedStyle(n).display!=='none'),chrome=visible.reduce((sum,n)=>{const style=getComputedStyle(n);return sum+n.getBoundingClientRect().height+(parseFloat(style.marginTop)||0)+(parseFloat(style.marginBottom)||0);},0)+visible.length*(parseFloat(cs.rowGap)||0),available=center.clientHeight||center.getBoundingClientRect().height,field=fieldBudget(available,chrome,s,lineHeight);runtime.stage.style.height=field+'px';root.dataset.viewportLimited=String(field<2*(runtime.playback.cellHeight||32));musicSlot.style.height=(runtime.stage.offsetHeight+lineHeight)*s+'px';runtime.playback.layoutCoreGeometry();layoutCorridors();alignCompactPractice();alignTitle();alignLibrary();
+  alignTitle();const cs=getComputedStyle(center),visible=[...center.children].filter(n=>!n.hidden&&n!==playbackHost&&!n.classList.contains('training-zone-hint')&&getComputedStyle(n).display!=='none'),chrome=visible.reduce((sum,n)=>{const style=getComputedStyle(n);return sum+n.getBoundingClientRect().height+(parseFloat(style.marginTop)||0)+(parseFloat(style.marginBottom)||0);},0)+visible.length*(parseFloat(cs.rowGap)||0),available=center.clientHeight||center.getBoundingClientRect().height,field=fieldBudget(available,chrome,s,lineHeight);runtime.stage.style.height=field+'px';root.dataset.viewportLimited=String(field<2*(runtime.playback.cellHeight||32));musicSlot.style.height=(runtime.stage.offsetHeight+lineHeight)*s+'px';runtime.playback.layoutCoreGeometry();layoutCorridors();alignCompactPractice();alignTitle();alignLibrary();
   root.style.setProperty('--main-editor-width',runtime.stage.getBoundingClientRect().width+'px');updateKeyboard();runtime.pianoView.syncContainer();
   warning.hidden=root.dataset.viewportLimited!=='true'&&(wide||!runtime.pianoView.windowReadabilityLimited?.());warning.textContent=root.dataset.viewportLimited==='true'?local("Недостаточно высоты окна для удобного нотного поля. Увеличьте окно или измените ориентацию.","The window is too short for a comfortable note field. Enlarge it or change orientation."):local("Диапазон произведения показан целиком. На этом экране обозначения клавиш могут быть слишком мелкими.","The complete piece range is shown. Key labels may be too small on this screen.");
   if(initial||changed){initial=false;go(active);}mark();
@@ -139,7 +142,20 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
   const bpm=doc.getElementById('metronome-board'),practice=doc.getElementById('practice-board'),round=doc.getElementById('round-loop-board'),zero=doc.getElementById('onboarding-choose-zero');const board=doc.getElementById('practice-loop-board')||round;for(const n of [bpm,practice,round,board,zero])n.hidden=false;
   leftControls.append(bpm);rightControls.append(board);const grab=doc.getElementById('playback-grid');grab.parentElement.insertBefore(zero,grab);leftSlot.append(leftControls);rightSlot.append(rightControls);left.append(leftSlot);right.append(rightSlot);desktopLeft=leftControls.scrollWidth;desktopRight=rightControls.scrollWidth;
   workspace=helpers.mountWorkspace(runtime.stage,playbackHost,doc.getElementById('playline'));workspace.dataset.progressContract='local';workspace.parentElement.insertBefore(musicSlot,workspace);musicSlot.append(workspace);
-  nav=node('nav','training-zone-navigation');nav.setAttribute('aria-label',local("Области рабочего пространства","Workspace areas"));[local("Мои мелодии","My melodies"),local("Музыка","Music"),local("Раунды","Rounds")].forEach((text,i)=>{const b=doc.createElement('button');b.type='button';b.dataset.zoneTab=String(i);b.textContent=text;b.onclick=()=>go(i);nav.append(b);});for(const [delta,label]of [[-1,local('Предыдущая панель','Previous panel')],[1,local('Следующая панель','Next panel')]]){const arrow=doc.createElement('button');arrow.type='button';arrow.className='training-nav-arrow';arrow.dataset.zoneArrow=String(delta);arrow.textContent=delta<0?'‹':'›';arrow.setAttribute('aria-label',label);arrow.onclick=()=>go(active+delta);delta<0?nav.prepend(arrow):nav.append(arrow);}footer.prepend(nav);warning=node('p','training-keyboard-notice');warning.hidden=true;footer.prepend(warning);
+  const labels=[runtime.playback.tutorialProgress?local('Обучение','Tutorial'):local('Мои мелодии','My melodies'),local('Музыка','Music'),local('Раунды','Rounds')];
+  for(const [from,zone] of [left,center,right].entries())for(const delta of [-1,1]){
+    const to=from+delta;
+    if(to<0||to>2)continue;
+    const button=node('button','training-zone-hint '+(delta<0?'points-left':'points-right'));
+    button.type='button';
+    button.hidden=true;
+    button.dataset.zoneTarget=String(to);
+    button.textContent=labels[to];
+    button.onclick=()=>{go(to);[left,center,right][to].focus?.({preventScroll:true});};
+    zone.append(button);
+    zoneButtons.push({from,button});
+  }
+  warning=node('p','training-keyboard-notice');warning.hidden=true;footer.prepend(warning);
   off.push(helpers.bindPractice({playback:runtime.playback}),helpers.trackSuccess(runtime.playback));
   off.push(runtime.playback.addStateListener?.(()=>{if(initial)return;updateKeyboard();})||(()=>{}));
   const midi=runtime.midiDiagnostic;
@@ -153,10 +169,10 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
   // A status row can disappear without changing the fixed-height training shell.
   // Observe the inputs to the score height budget, excluding the score itself.
   for(const child of center.children){
-    if(child!==playbackHost)observer.observe(child);
+    if(child!==playbackHost&&!child.classList.contains('training-zone-hint'))observer.observe(child);
   }
   listen(G,'resize',resize);listen(G,'play12:responsive-layout',resize);if(doc.fonts){doc.fonts.ready?.then(resize);if(doc.fonts.addEventListener)listen(doc.fonts,'loadingdone',resize);}if(G.visualViewport){listen(G.visualViewport,'resize',resize);listen(G.visualViewport,'scroll',resize);}resize();
- },dispose(){if(!mounted)return;mounted=false;G.clearTimeout(motionTimer);G.clearTimeout(hintTimer);swipeHint?.remove();observer?.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(scrollFrame);off.splice(0).forEach(f=>f());for(const h of homes.reverse()){if(h.next?.parentElement===h.parent)h.parent.insertBefore(h.n,h.next);else h.parent.appendChild(h.n);}leftSlot.remove();rightSlot.remove();musicSlot.remove();nav.remove();warning.remove();widthProbe.remove();root.classList.remove('training-three-zones','training-shell-main','is-three-wide','is-three-narrow');doc.body.classList.remove('play12-three-zones','play12-training-shell');}};
+ },dispose(){if(!mounted)return;mounted=false;G.clearTimeout(motionTimer);G.clearTimeout(hintTimer);swipeHint?.remove();observer?.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(scrollFrame);off.splice(0).forEach(f=>f());for(const h of homes.reverse()){if(h.next?.parentElement===h.parent)h.parent.insertBefore(h.n,h.next);else h.parent.appendChild(h.n);}leftSlot.remove();rightSlot.remove();musicSlot.remove();for(const {button} of zoneButtons)button.remove();zoneButtons.length=0;warning.remove();widthProbe.remove();root.classList.remove('training-three-zones','training-shell-main','is-three-wide','is-three-narrow');doc.body.classList.remove('play12-three-zones','play12-training-shell');}};
 }
 G.Play12TrainingZones={fit,metrics,corridors,fieldBudget,compositionRange,physicalKeyboard,create};if(typeof module!=='undefined')module.exports=G.Play12TrainingZones;
 })(typeof window!=='undefined'?window:globalThis);

@@ -28,7 +28,7 @@
 
   :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.button,a.mvp-button,label.button,[data-play12-button]):not(
     :disabled,[aria-disabled="true"],.import-help,.round-navigator-number,#onboarding-choose-zero,#choose-zero,
-    .main-plant,.main-midi-range-action,.main-melody-title,.main-editable-name
+    .main-plant,.main-midi-range-action,.main-melody-title,.main-editable-name,.training-zone-hint
   ) {
     --play12-button-rest: transparent;
     background-color: var(--play12-button-rest) !important;
@@ -53,7 +53,7 @@
   @media (hover: hover) and (pointer: fine) {
     :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.button,a.mvp-button,label.button,[data-play12-button]):hover:not(
       :disabled,[aria-disabled="true"],.import-help,.round-navigator-number,#onboarding-choose-zero,#choose-zero,
-      .main-plant,.main-midi-range-action,.main-melody-title,.main-editable-name
+      .main-plant,.main-midi-range-action,.main-melody-title,.main-editable-name,.training-zone-hint
     ) {
       background-color: var(--play12-button-orange) !important;
       border-color: var(--play12-button-orange) !important;

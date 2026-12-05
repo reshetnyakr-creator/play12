@@ -55,10 +55,10 @@ async function run() {
           const capture = name=>page.screenshot({path:output+'/'+device+'-'+lang+'-'+name+'.png',fullPage:true});
           await capture(state);
           if(touch){
-            await page.locator('[data-zone-tab="2"]').click();
+            await page.locator('[data-zone-target="2"]:visible').click();
             await page.waitForTimeout(420);
             await capture(state+'-practice');
-            await page.locator('[data-zone-tab="1"]').click();
+            await page.locator('[data-zone-target="1"]:visible').click();
             await page.waitForTimeout(420);
           }
         };
@@ -76,7 +76,7 @@ async function run() {
         if(comparison)assert.deepEqual(layout,comparison,device+' RU/EN empty geometry');
         comparison=layout;
         await shot('empty');
-        if(await page.locator('[data-zone-tab="0"]').isVisible())await page.locator('[data-zone-tab="0"]').click();
+        if(await page.locator('[data-zone-target="0"]:visible').isVisible())await page.locator('[data-zone-target="0"]:visible').click();
         await page.locator('.main-add-melody').click();
         if(await page.locator('.import-help-dialog').isVisible())await page.locator('.import-help-dialog button').click();
         await page.waitForFunction(()=>document.querySelector('#file')?.disabled===false);
@@ -94,7 +94,7 @@ async function run() {
         console.log(device,lang,JSON.stringify({empty:layout,loaded}));
         assert.deepEqual(loaded,layout,device+' empty/loaded geometry');
         await shot('loaded');
-        if(await page.locator('[data-zone-tab="0"]').isVisible())await page.locator('[data-zone-tab="0"]').click();
+        if(await page.locator('[data-zone-target="0"]:visible').isVisible())await page.locator('[data-zone-target="0"]:visible').click();
         await page.locator('.main-melody button').last().click();
         await ready(true);
         await testEmpty();

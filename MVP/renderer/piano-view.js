@@ -54,9 +54,8 @@
     return bounds;
   }
 
-  function keyFace({left, right, top, bottom}, radius) {
-    return `M${left} ${top}H${right}V${bottom-radius}Q${right} ${bottom} ${right-radius} ${bottom}
-      H${left+radius}Q${left} ${bottom} ${left} ${bottom-radius}Z`;
+  function keyFace({left, right, top, bottom}) {
+    return `M${left} ${top}H${right}V${bottom}H${left}Z`;
   }
 
   class PianoView {
@@ -121,7 +120,7 @@
         for (const white of [true,false]) {
           for (const [midi,bounds] of this.generatedBounds) {
             if (WHITE.has(modulo(midi,12)) !== white) continue;
-            keyboard.appendChild(element("path", {d:keyFace(bounds,white?1.15:1.5),"data-geometry-midi":midi}));
+            keyboard.appendChild(element("path", {d:keyFace(bounds),"data-geometry-midi":midi}));
           }
         }
       } else {
@@ -145,7 +144,7 @@
       if (!this.mount.getClientRects().length || this.keys.size) return;
       const paths = [...this.keyboardSvg.querySelectorAll("path")].filter(path=>!path.closest('[display="none"]'));
       const faces = this.desktopGeometry
-        ? paths.map(path=>({path,midi:Number(path.dataset.geometryMidi),bounds:this.generatedBounds.get(Number(path.dataset.geometryMidi))}))
+        ? paths.map(path=>({path,midi:Number(path.getAttribute("data-geometry-midi")),bounds:this.generatedBounds.get(Number(path.getAttribute("data-geometry-midi")))}))
         : paths.map(path=>({path,bounds:this.boundsInPianoCoordinates(path)})).filter(item=>item.bounds.width>0&&item.bounds.height>0)
           .sort((a,b)=>(a.bounds.left+a.bounds.width/2)-(b.bounds.left+b.bounds.width/2))
           .map((face,index)=>({...face,midi:FULL_MIN_MIDI+index}));
@@ -153,7 +152,8 @@
       const allAnchors=new Map(),keyAnchors=new Map();
       const displayMin=this.desktopWindow?(this.workspaceRange?.min??FULL_MIN_MIDI):(this.visualWindow?.min??this.minMidi);
       const displayMax=this.desktopWindow?(this.workspaceRange?.max??FULL_MAX_MIDI):(this.visualWindow?.max??this.maxMidi);
-      const indexedFaces=faces;
+      faces.sort((a,b)=>a.midi-b.midi);
+      const indexedFaces=[...faces];
       if(this.visualWindow){
         const octave=faces[12].bounds.left-faces[0].bounds.left;
         for(let midi=displayMin;midi<=displayMax;midi++){
@@ -163,7 +163,7 @@
           const b=original.bounds;
           const bounds={...b,left:b.left+shift,right:b.right+shift};
           path.removeAttribute('id');
-          if (this.desktopGeometry) path.setAttribute('d', keyFace(bounds, WHITE.has(modulo(midi,12)) ? 1.15 : 1.5));
+          if (this.desktopGeometry) path.setAttribute('d', keyFace(bounds));
           else path.setAttribute('transform',`translate(${shift} 0) ${path.getAttribute('transform')||''}`);
           original.path.parentElement.appendChild(path);
           indexedFaces.push({path,midi,bounds});
@@ -191,7 +191,7 @@
       const first=allAnchors.get(displayMin),last=allAnchors.get(displayMax);
       if(!first||!last)throw new Error(`Unsupported Piano View range: ${this.minMidi}–${this.maxMidi}`);
       this.cropLeft=this.visualWindow?Math.min(...[...keyAnchors.values()].map(anchor=>anchor.left)):Math.max(0,Math.min(...[...keyAnchors.values()].map(anchor=>anchor.left)));
-      this.cropRight=this.visualWindow?Math.max(...[...keyAnchors.values()].map(anchor=>anchor.right)):Math.min(this.useGeometricKeys ? this.referenceWidth : PIANO_WIDTH,Math.max(...[...keyAnchors.values()].map(anchor=>anchor.right)));
+      this.cropRight=this.visualWindow?Math.max(...[...keyAnchors.values()].map(anchor=>anchor.right)):Math.min(this.desktopGeometry ? this.referenceWidth : PIANO_WIDTH,Math.max(...[...keyAnchors.values()].map(anchor=>anchor.right)));
       this.cropWidth=this.cropRight-this.cropLeft;
       this.svg.setAttribute("viewBox",`${this.cropLeft} 0 ${this.cropWidth} ${this.desktopGeometry ? DESKTOP_HEIGHT : VIEW_HEIGHT}`);
       this.mount.dataset.keyCount=String(this.keys.size);
@@ -379,8 +379,8 @@
         this.mount.style.height = `${viewHeight * scale}px`;
         return;
       }
-      const referenceWidth = this.useGeometricKeys ? this.referenceWidth : PIANO_WIDTH;
-      const referenceHeight = this.useGeometricKeys ? this.referenceHeight : VIEW_HEIGHT;
+      const referenceWidth = this.desktopGeometry ? this.referenceWidth : PIANO_WIDTH;
+      const referenceHeight = this.desktopGeometry ? this.referenceHeight : VIEW_HEIGHT;
       if(parent.classList.contains("mvp-piano-host")||this.mount.classList.contains("is-fixed-piano-view")){
         const availableWidth=this.mount.classList.contains("is-fixed-piano-view")
           ? Math.max(0,global.innerWidth-24)
