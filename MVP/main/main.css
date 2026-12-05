@@ -96,13 +96,15 @@ body.play12-main #main-status:empty {display:none}
 .main-title-form input {flex:1 1 6ch}
 .main-title-form button {min-width:44px;min-height:44px;padding:0;border:1px solid #dedcd9;background:#fff;border-radius:8px;color:inherit;cursor:pointer}
 
+.play12-main { --play12-workspace-panel-radius: 20px; }
+
 /* MVP Main landscape proportions. The mobile training zones keep their layout. */
 @media (min-width: 1024px) and (orientation: landscape) {
   html:not([data-device-mode^="phone"],[data-device-mode="tablet-portrait"]) body.play12-main:not(.tutorial-main-aligned) {
     --main-gap: .5vw;
     --main-side: 2.5vw;
     --main-panel-height: calc(var(--training-viewport-height, 100dvh) * .12);
-    --main-radius-panel: 20px;
+    --main-radius-panel: var(--play12-workspace-panel-radius);
     --main-radius-button: 16px;
     --main-radius-detail: 9px;
     grid-template-rows: 7% minmax(0,69%) 24%;

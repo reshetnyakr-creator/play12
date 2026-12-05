@@ -110,7 +110,26 @@ if (skipMusic) {
   assert((await state()).successes['practice-start']);
 }
 await shot('04-metronome-whole');await guide('metronome-tempo');await shot('04-bpm-information');await p.locator('#tempo-navigator button').first().click();await guide('metronome-on');await p.locator('#tempo-metronome').click();await guide('metronome-play');if (skipMusic) await skipTask('metronome','round-info');
-else { await perform('round-info');assert.equal((await state()).metronomeStreak,5);checks.push('metronome completed after five accepted actions, before whole-song end'); }await shot('05-rounds-whole');await guide('round-go4');for(let i=0;i<8&&await p.locator('#round-navigator .round-navigator-number').innerText()!=='4';i++)await p.locator(Number(await p.locator('#round-navigator .round-navigator-number').innerText())>4?'#round-navigator button:last-child':'#round-navigator button:first-child').click();await guide('round-loop-info');await p.locator('#round-loop-toggle').click();await guide('round-range');for (const [control,target] of [['from',3],['to',6]]){
+else { await perform('round-info');assert.equal((await state()).metronomeStreak,5);checks.push('metronome completed after five accepted actions, before whole-song end'); }await shot('05-rounds-whole');await guide('round-go4');for(let i=0;i<8&&await p.locator('#round-navigator .round-navigator-number').innerText()!=='4';i++)await p.locator(Number(await p.locator('#round-navigator .round-navigator-number').innerText())>4?'#round-navigator button:last-child':'#round-navigator button:first-child').click();await guide('round-loop-info');await p.locator('#round-loop-toggle').click();await guide('round-range');
+const rangeCoach=p.locator('#onboarding-listen-coach');
+const rangeShots=[
+  ['range-field',isEnglish?'starts at Round 3':'Начало фрагмента'],
+  ['range-field',isEnglish?'ends at Round 6':'Конец фрагмента'],
+  ['range-boundary',isEnglish?'marked 3':'номером 3'],
+  ['range-boundary',isEnglish?'marked 6':'номером 6'],
+  ['round-range',isEnglish?'Set From':'Установи «От»']
+];
+for (const [index,[focus,text]] of rangeShots.entries()) {
+  await p.waitForFunction(([focus,text])=>{
+    const card=document.getElementById('onboarding-listen-coach');
+    return card.dataset.rangeFocus===focus && card.textContent.includes(text) &&
+      !card.hidden && card.getClientRects().length > 0 && getComputedStyle(card).visibility==='visible' &&
+      document.querySelectorAll('.mvp-coach-spotlight mask g rect').length>0;
+  },[focus,text],{timeout:25000});
+  await rangeCoach.waitFor({state:'visible',timeout:3000});
+  await shot('05-range-explanation-'+index);
+}
+for (const [control,target] of [['from',3],['to',6]]){
   const display=p.locator('#round-'+control);
   for(let attempts=0;attempts<8;attempts++){
     const value=Number(await display.innerText());

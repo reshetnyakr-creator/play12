@@ -48,7 +48,15 @@
         if(options.reveal?.(currentTargets.find(Boolean))===false){overlay.style.visibility='hidden';card.style.visibility='hidden';frame=global.requestAnimationFrame(update);return;}overlay.style.visibility='';card.style.visibility='';
         const targetRects=[], measured=[];
         for (const element of currentTargets.filter(Boolean)) {
-          const r = element.getBoundingClientRect();
+          let r = element.getBoundingClientRect();
+          if (element.matches?.('[data-round-field],[data-round-marker]')) {
+            const clip = element.closest('.playback-score')?.getBoundingClientRect();
+            if (clip) {
+              const left = Math.max(r.left,clip.left), right = Math.min(r.right,clip.right);
+              const top = Math.max(r.top,clip.top), bottom = Math.min(r.bottom,clip.bottom);
+              r = {left,right,top,bottom,width:right-left,height:bottom-top};
+            }
+          }
           if (r.width <= 0 || r.height <= 0) continue;
           // Confirmation buttons inside a dialog move with it; projecting a
           // collision against them displaces the dialog after they are measured.

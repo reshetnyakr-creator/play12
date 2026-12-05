@@ -69,6 +69,7 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
   const round=rightControls.children[0];round.style.width=Math.max(372,c.rightAvailable)+'px';
   const ls=fit(leftControls.scrollWidth,c.leftAvailable),rs=fit(rightControls.scrollWidth,c.rightAvailable);
   for(const[slot,content,s]of [[leftSlot,leftControls,ls],[rightSlot,rightControls,rs]]){content.style.transform=`scale(${s})`;content.style.transformOrigin='top left';slot.style.width=content.scrollWidth*s+'px';slot.style.height=content.offsetHeight*s+'px';slot.dataset.scale=String(s);}
+  if (doc.body.classList.contains('tutorial-main-aligned')) rightSlot.style.setProperty('--main-practice-scale',String(rs));
   leftSlot.style.left=a.left-left.getBoundingClientRect().left+'px';rightSlot.style.right='0px';const reserve=Math.max(leftControls.offsetHeight*ls,rightControls.offsetHeight*rs)+14;left.style.paddingBottom='0px';right.style.paddingBottom=reserve+'px';
   if(skillCard&&!doc.body.classList.contains('tutorial-main-aligned')){
     const board=round.getBoundingClientRect(),field=runtime.stage.getBoundingClientRect();

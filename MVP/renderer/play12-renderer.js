@@ -347,7 +347,8 @@
     const rightRibbonSpace = (cfg.reserveRibbonGutters || hasRightRibbons) ? ribbonWidth + ribbonGap : 0;
     const markerDiameter = cfg.roundMarkerDiameter * cfg.zoom;
     const markerGap = cfg.roundMarkerGap * cfg.zoom;
-    const rightMarkerGap = global.__PLAY12_MAIN__ ? Math.min(markerGap, 3 * cfg.zoom) : markerGap;
+    const markerEdgeInset = global.__PLAY12_MAIN__ || cfg.onboardingLayout ? Math.min(markerGap / 2, 3 * cfg.zoom) : 0;
+    const rightMarkerGap = markerEdgeInset ? Math.min(markerGap - markerEdgeInset, 3 * cfg.zoom) : markerGap;
     const rightMarkerGutter = Math.min(markerGap, rightMarkerGap + 3 * cfg.zoom);
     const noteFieldWidth = totalWidth + edgePadding * 2 + leftRibbonSpace + rightRibbonSpace;
     const noteFieldLeft = -edgePadding - leftRibbonSpace;
@@ -426,11 +427,11 @@
       if (window && (roundStart < firstRow * stepQ || measureStart > lastRow * stepQ)) return;
       const centerY = yAt(measureStart + length / 2 - startQ);
       const centerX = markersRight ? noteFieldLeft + noteFieldWidth + rightMarkerGap + markerDiameter / 2 :
-        noteFieldLeft - markerGap - markerDiameter / 2;
+        noteFieldLeft - markerGap - markerDiameter / 2 + markerEdgeInset;
       const marker = global.document.createElementNS(svgNS, "g");
       marker.setAttribute("class", "play12-round-marker");
       marker.setAttribute("data-round-marker", String(index + 1));
-      marker.setAttribute("data-round-left-x",String(noteFieldLeft - markerGap - markerDiameter / 2));
+      marker.setAttribute("data-round-left-x",String(noteFieldLeft - markerGap - markerDiameter / 2 + markerEdgeInset));
       marker.setAttribute("data-round-right-x",String(noteFieldLeft + noteFieldWidth + rightMarkerGap + markerDiameter / 2));
       marker.setAttribute("data-round-top-x", String(noteFieldLeft + noteFieldWidth / 2));
       marker.setAttribute("data-round-top-y", String(yAt(roundStart - startQ)));
@@ -615,12 +616,12 @@
 
     const borders = cfg.editorTimeline ? editorRounds.slice(0, measureCount) :
       Array.from({length: Math.ceil(steps / measureSteps)}, (_, i) => ({start: i * measureSteps * stepQ, end: (i + 1) * measureSteps * stepQ}));
-    for (const round of borders) {
+    for (const [index, round] of borders.entries()) {
       if (round.end <= firstRow * stepQ || round.start >= lastRow * stepQ) continue;
       const measureY = yAt(round.end);
       const measureHeight = project(round.end)-project(round.start);
-      make("rect", { x: 0, y: measureY, width: handWidth, height: measureHeight, rx: width * cfg.radiusRatio, fill: "none", stroke: "#6B7280", "stroke-opacity": 0.28, "stroke-width": 1 });
-      make("rect", { x: rightStart, y: measureY, width: handWidth, height: measureHeight, rx: width * cfg.radiusRatio, fill: "none", stroke: "#6B7280", "stroke-opacity": 0.28, "stroke-width": 1 });
+      make("rect", { "data-round-field": index + 1, x: 0, y: measureY, width: handWidth, height: measureHeight, rx: width * cfg.radiusRatio, fill: "none", stroke: "#6B7280", "stroke-opacity": 0.28, "stroke-width": 1 });
+      make("rect", { "data-round-field": index + 1, x: rightStart, y: measureY, width: handWidth, height: measureHeight, rx: width * cfg.radiusRatio, fill: "none", stroke: "#6B7280", "stroke-opacity": 0.28, "stroke-width": 1 });
     }
     for (const item of countLabels) {
       const countClass = item.primary ? "play12-count play12-count-primary" : item.beat ? "play12-count play12-count-beat" : "play12-count play12-count-and";
