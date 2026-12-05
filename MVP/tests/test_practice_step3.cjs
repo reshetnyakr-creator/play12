@@ -493,10 +493,108 @@ test('Onboarding clean mode accepts correct pitch independently of BPM and metro
     assert.equal(c.acceptPracticeInput(72),true,`correct pitch remains accepted at ${bpm} BPM`);
   }
 });
-test('Lenient accepted timing preserves canonical transport and robot grid across BPM, metronome and Pre-count',async()=>{
-  for(const bpm of [60,96,136])for(const metronome of [false,true])for(const precount of [false,true]){
+for (const bpm of [40, 96, 180]) for (const delay of [0, .1, .5, 1, 3]) {
+  test(`Practice without metronome resumes at the gate after ${delay * 1000} ms at ${bpm} BPM`, async () => {
+    const {c}=make([['R',72,1],['L',48,1],['L',50,1.125],['R',72,1.25]],24,true);
+    configure(c);c.bpmInput.value=String(bpm);c.changeBpm();
+    const robot=[];
+    c.audio.noteOn=(key,midi,_dynamic,when,endsAt)=>{
+      if(key.startsWith('robot:'))robot.push({key,midi,when,endsAt});
+    };
+    c.progressStartX=16;c.progressEndX=336;
+    const roundPositions=[];
+    c.roundBoard={root:{hidden:false},update(position){roundPositions.push(position);}};
+    const frame=()=>({
+      audioTime:c.audioContext.currentTime,position:c.clock.position,
+      score:c.svg.style.transform,progress:c.progressHead.style.left,roundPosition:roundPositions.at(-1)
+    });
+    await c.play();
+    const due=c.expectedPracticeEvent.expectedAudioTime;
+    c.audioContext.currentTime=due;c.tick();
+    const expected=c.waitingForInput;
+    assert.equal(expected.start,1);
+    const frozen=frame();
+    c.audioContext.currentTime=due+delay;
+    for(const wrong of [71,73,71]){
+      c.handleNoteOn(wrong,100,'midi');c.handleNoteOff(wrong,'midi');c.tick();
+      assert.equal(c.waitingForInput,expected);assert.equal(c.clock.position,1);
+      assert.equal(c.svg.style.transform,frozen.score);
+    }
+    const before=frame();
+    c.handleNoteOn(72,100,'midi');c.handleNoteOff(72,'midi');
+    const immediatelyAfter=frame(), anchor=c.clock.anchorAudioTime;
+    c.tick();const first=frame();
+    const middleTime=due+delay+.125*60/bpm;
+    c.audioContext.currentTime=middleTime;c.tick();
+    const middle=frame();
+    const nextTime=due+delay+.25*60/bpm;
+    c.audioContext.currentTime=nextTime;c.tick();
+    const next=frame();
+    if(process.env.PLAY12_TIMING_TRACE)console.log(JSON.stringify({
+      bpm,delay,due,midiNoteOn:before.audioTime,expectedPosition:expected.start,acceptedAt:expected.confirmedAtAudioTime,
+      anchor,frozen,before,immediatelyAfter,first,middle,next,robot
+    }));
+    assert.equal(expected.confirmedAtAudioTime,before.audioTime);
+    assert.equal(anchor,before.audioTime);
+    assert.equal(immediatelyAfter.position,1);
+    assert.deepEqual(first,before);
+    assert(Math.abs(middle.position-1.125)<1e-8);
+    assert(Math.abs(parseFloat(middle.score.slice("translateY(".length))-47.25)<1e-8);
+    assert(Math.abs(parseFloat(middle.progress)-61)<1e-8);
+    assert.equal(next.position,1.25);
+    assert(c.waitingForInput);
+    assert.deepEqual(robot.map(e=>e.midi),[48,50]);
+    assert(Math.abs(robot[1].when-middleTime)<1e-8);
+    assert(Math.abs(robot[1].endsAt-middleTime-60/bpm)<1e-8);
+    c.handleNoteOn(72,100,'midi');assert.equal(c.waitingForInput,null);
+    assert(c.practiceEvents.every(e=>e.completed));
+  });
+}
+test('Free practice keeps the 150 ms early window and does not re-anchor a running clock',async()=>{
+  for(const [lead,accepted] of [[.151,false],[.150,true],[.050,true],[0,true]]){
+    const {c}=make([['R',72,1],['R',74,2]],24,true);configure(c);await c.play();
+    const before=c.clock.anchorAudioTime,due=c.expectedPracticeEvent.expectedAudioTime;
+    c.audioContext.currentTime=due-lead;
+    assert.equal(c.waitingForInput,null);
+    assert.equal(c.acceptPracticeInput(72),accepted);
+    assert.equal(c.clock.anchorAudioTime,before);
+    assert.equal(c.expectedPracticeEvent.start,accepted?2:1);
+  }
+  // An immediate gate may be entered before its scheduled audio start.
+  for(const [lead,accepted] of [[.151,false],[.150,true]]){
+    const {c}=make([['R',72,1],['R',74,2]],24,true);configure(c);await c.play();
+    const due=c.expectedPracticeEvent.expectedAudioTime;
+    c.audioContext.currentTime=due-lead;c.enterPracticeWait();
+    assert.equal(c.acceptPracticeInput(72),accepted);
+    assert.equal(c.clock.position,1);
+    if(accepted)assert.equal(c.clock.anchorAudioTime,c.audioContext.currentTime);
+    else assert(c.waitingForInput);
+  }
+});
+test('Free practice re-anchors at the last accepted chord contact and preserves the chord spread',async()=>{
+  const {c}=make([['R',72,0],['L',48,0],['R',74,1]],24,true);configure(c,true,true);await c.play();
+  c.audioContext.currentTime=1;c.acceptPracticeInput(72);assert(c.waitingForInput);
+  c.audioContext.currentTime=1.151;c.acceptPracticeInput(48);assert(c.waitingForInput);
+  assert.equal(c.clock.position,0);
+  c.audioContext.currentTime=1.25;c.acceptPracticeInput(72);assert.equal(c.waitingForInput,null);
+  assert.equal(c.clock.anchorAudioTime,1.25);
+  assert.equal(c.expectedPracticeEvent.expectedAudioTime,2.25);
+});
+test('Toggling the metronome while waiting selects the timing rule at acceptance',async()=>{
+  for(const enabled of [false,true]){
+    const {c}=make([['R',72,0],['R',74,2]],24,true);configure(c);c.setPracticeTimingStrict(false);
+    c.setMetronome(!enabled);await c.play();
+    c.audioContext.currentTime=1;c.setMetronome(enabled);
+    const due=c.waitingForInput.expectedAudioTime;
+    c.audioContext.currentTime=Math.max(due,1)+.5;c.acceptPracticeInput(72);
+    assert.equal(c.clock.anchorAudioTime,enabled?due:c.audioContext.currentTime);
+    assert.equal(c.expectedPracticeEvent.expectedAudioTime,c.clock.anchorAudioTime+2);
+  }
+});
+test('Lenient metronome timing preserves canonical transport and robot grid across BPM and Pre-count',async()=>{
+  for(const bpm of [60,96,136])for(const precount of [false,true]){
     const {c,scheduled}=make([['R',72,0],['L',48,1],['R',74,2],['L',50,3],['R',76,4],['L',52,5]],24,true);
-    configure(c);c.setPracticeTimingStrict(false);c.bpmInput.value=String(bpm);c.changeBpm();c.setMetronome(metronome);c.countInInput.checked=precount;
+    configure(c);c.setPracticeTimingStrict(false);c.bpmInput.value=String(bpm);c.changeBpm();c.setMetronome(true);c.countInInput.checked=precount;
     await c.play();
     if(precount){c.audioContext.currentTime=c.countIn.endsAt;c.tick();}
     const beat=60/bpm,origin=c.expectedPracticeEvent.expectedAudioTime;
@@ -507,9 +605,9 @@ test('Lenient accepted timing preserves canonical transport and robot grid acros
       c.audioContext.currentTime=due+offset;
       if(offset<0)c.enterPracticeWait(expected);else c.tick();
       assert.equal(c.acceptPracticeInput(pitch),true);
-      assert(Math.abs(c.clock.quarterToAudioTime(start)-due)<1e-8,`${bpm}/${metronome}/${precount} offset ${offset}`);
+      assert(Math.abs(c.clock.quarterToAudioTime(start)-due)<1e-8,`${bpm}/${precount} offset ${offset}`);
       assert(Math.abs(c.clock.quarterToAudioTime(start+1)-(due+beat))<1e-8);
-      if(metronome)assert.equal(c.metronomePhaseTime,phase);
+      assert.equal(c.metronomePhaseTime,phase);
     }
     for(const robot of scheduled.filter(event=>event.hand==='L'&&Number.isFinite(event.when)))assert(Math.abs(robot.when-(origin+robot.start*beat))<1e-8,`robot ${robot.start} stays on canonical grid`);
   }
@@ -603,6 +701,35 @@ test('Practice loop excludes outside robot notes and prepares fresh unresolved e
   c.audioContext.currentTime=c.waitingForInput.expectedAudioTime;c.acceptPracticeInput(72);c.audioContext.currentTime=c.clock.quarterToAudioTime(4);c.tick();
   assert.equal(c.expectedPracticeEvent.start,0);assert.equal(c.expectedPracticeEvent.completed,false);assert(!scheduled.some(e=>e.midi===50));
   assert.equal(c.expectedPracticeEvent.matchedPitches.size,0);
+});
+test('Free practice preserves the selected loop and tempo through delayed left-hand contacts',async()=>{
+  for(const precount of [false,true]){
+    const {c,scheduled}=make([['R',72,0],['L',48,4],['R',74,4.125],['L',50,4.25]],24,true);
+    twoRounds(c);configure(c,true,false);c.loopStartInput.value='1';c.loopEndInput.value='1';
+    c.countInInput.checked=precount;
+    await c.play();
+    if(precount){c.audioContext.currentTime=c.countIn.endsAt;c.tick();}
+    assert.equal(c.waitingForInput.start,4);
+    c.audioContext.currentTime+=1;
+    c.bpmInput.value='120';c.changeBpm();
+    const acceptedAt=c.audioContext.currentTime;
+    assert.equal(c.acceptPracticeInput(48),true);
+    assert.equal(c.clock.anchorAudioTime,acceptedAt);
+    assert.equal(c.clock.position,4);
+    const nextDue=c.expectedPracticeEvent.expectedAudioTime;
+    assert.equal(nextDue,acceptedAt+.125);
+    c.audioContext.currentTime=acceptedAt+.0625;c.tick();
+    assert(scheduled.some(event=>event.midi===74));
+    c.audioContext.currentTime=nextDue+.5;c.tick();assert.equal(c.waitingForInput.start,4.25);
+    assert.equal(c.acceptPracticeInput(50),true);
+    c.audioContext.currentTime=c.clock.quarterToAudioTime(8);c.tick();
+    if(precount){assert(c.countIn);c.audioContext.currentTime=c.countIn.endsAt;c.tick();}
+    assert.equal(c.waitingForInput.start,4);
+    assert.equal(c.waitingForInput.completed,false);
+    assert.equal(c.clock.bpm,120);
+    assert.equal(scheduled.filter(event=>event.midi===74).length,1);
+    assert(!scheduled.some(event=>event.midi===72));
+  }
 });
 test('Restart returns to From and begins clean pre-count while retaining tempo/settings',async()=>{
   const {c}=make([['R',72,4]],24,true);twoRounds(c);c.loopStartInput.value='1';c.loopEndInput.value='1';configure(c);c.setMetronome(true);c.countInInput.checked=true;c.restart();await new Promise(r=>setImmediate(r));

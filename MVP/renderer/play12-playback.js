@@ -883,8 +883,11 @@
       if (this.waitingForInput) {
         this.waitingForInput = null;
         this.clock.setCeiling(Infinity);
-        const canonicalAudioTime = acceptedBeatTime ?? expected.expectedAudioTime;
-        this.clock.start(frozenTime, Number.isFinite(canonicalAudioTime) ? canonicalAudioTime : this.audioContext.currentTime);
+        // In free practice, waiting at a note does not advance musical time.
+        const resumeAudioTime = this.metronomeInput.checked
+          ? acceptedBeatTime ?? expected.expectedAudioTime
+          : expected.confirmedAtAudioTime;
+        this.clock.start(frozenTime, Number.isFinite(resumeAudioTime) ? resumeAudioTime : this.audioContext.currentTime);
         this.armPracticeGate(frozenTime + EPSILON * 2);
         this.lastPlaybackPosition = frozenTime;
         this.stage.dataset.practiceState = "playing";

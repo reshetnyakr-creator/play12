@@ -21,5 +21,7 @@ if(kind==='tutorial')source=source.replace(
   /((?:play12-(?:onboarding|round-board|coach|i18n|playback)\.js|tutorial-layout\.(?:js|css))\?v=)[^"']+/g,
   '$1open-tutorial-1'
 );
+// Use one controller version on both training routes after the route-specific rewrites.
+source=source.replace(/(play12-playback\.js\?v=)[^"']+/g,'$1practice-timing-1');
 document.open();document.write(source);document.close();
 })().catch(e=>{document.body.textContent=(document.documentElement.lang==='ru'?'Не удалось открыть Play12: ':'Could not open Play12: ')+e.message;});
