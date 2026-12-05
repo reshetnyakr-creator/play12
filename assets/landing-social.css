@@ -1,0 +1,14 @@
+.social-footer {
+  display: none;
+}
+
+/* Use the landing navigation's compact breakpoint in both languages. */
+@media (max-width: 720px) {
+  [data-play12-header] > nav > .landing-nav-social {
+    display: none;
+  }
+
+  .social-footer {
+    display: block;
+  }
+}

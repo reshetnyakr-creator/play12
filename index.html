@@ -264,9 +264,6 @@ h1 {
 }
 
 
-.social-footer {
-    display: none !important;
-}
 @media (max-width: 1100px) {
   header {
     padding: 0 28px;
@@ -296,9 +293,6 @@ h1 {
   .logo-img {
     width: 120px;
   }
-.social-footer {
-  display: block !important;
-} 
   nav {
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -340,10 +334,6 @@ h1 {
 
 @media (max-width: 720px) {
 
-  nav a:nth-child(n+3) {
-    display: none;
-  }
-
   header {
     height: 92px;
     align-items: center;
@@ -355,7 +345,6 @@ h1 {
 
 }
 .social-footer {
- display: block !important;
   text-align: center;
   padding: 50px 20px;
   border-top: 1px solid rgba(0,0,0,0.08);
@@ -411,7 +400,7 @@ h1 {
 }
 
 </style>
-<link rel="stylesheet" href="/MVP/mobile-tablet.css?v=mobile-2"><script src="/MVP/mobile-tablet.js?v=mobile-1"></script><link rel="stylesheet" href="/assets/play12-buttons.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-header.css?v=design-v1"><script defer src="/assets/play12-header.js?v=design-v1"></script><link rel="stylesheet" href="/assets/play12-content.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-dialog.css?v=design-v1"><script defer src="/assets/play12-dialog.js?v=import-workflow-1"></script><link rel="stylesheet" href="/assets/landing-hero.css?v=1"><script defer src="/assets/landing-hero.js?v=1"></script></head>
+<link rel="stylesheet" href="/MVP/mobile-tablet.css?v=mobile-2"><script src="/MVP/mobile-tablet.js?v=mobile-1"></script><link rel="stylesheet" href="/assets/play12-buttons.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-header.css?v=design-v1"><script defer src="/assets/play12-header.js?v=design-v1"></script><link rel="stylesheet" href="/assets/play12-content.css?v=design-v1"><link rel="stylesheet" href="/assets/play12-dialog.css?v=design-v1"><script defer src="/assets/play12-dialog.js?v=import-workflow-1"></script><link rel="stylesheet" href="/assets/landing-hero.css?v=1"><script defer src="/assets/landing-hero.js?v=1"></script><link rel="stylesheet" href="/assets/landing-social.css?v=1"></head>
 
 <body>
 <!-- Yandex.Metrika counter -->
@@ -426,10 +415,10 @@ h1 {
   <nav>
     <a href="manual.html">Manual</a>
     <a href="manifesto.html">Manifesto</a>
-    <a href="https://www.youtube.com/@Play12_Official">YouTube</a>
-    <a href="https://www.instagram.com/play12_official/">Instagram</a>
-    <a href="https://www.tiktok.com/@p12piano?lang=ru-RU">TikTok</a>
-    <a href="https://x.com/play12_official">X</a>
+    <a class="landing-nav-social" href="https://www.youtube.com/@Play12_Official">YouTube</a>
+    <a class="landing-nav-social" href="https://www.instagram.com/play12_official/">Instagram</a>
+    <a class="landing-nav-social" href="https://www.tiktok.com/@p12piano?lang=ru-RU">TikTok</a>
+    <a class="landing-nav-social" href="https://x.com/play12_official">X</a>
     <span class="language-switch" aria-label="Language selection">
 <span class="active-language" aria-current="page">EN</span><span aria-hidden="true">/</span><a href="/ru/" lang="ru">RU</a>
     </span>
