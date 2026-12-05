@@ -38,7 +38,7 @@ fs.mkdirSync(out,{recursive:true});
     await page.setViewportSize({width,height});
     await page.goto(url);
     await page.waitForFunction(()=>window.play12MainController?.document);
-    const zone=page.locator('[data-zone-target="2"]:visible');
+    const zone=page.locator('[data-zone-tab="2"]');
     if(await zone.isVisible())await zone.click();
     await page.waitForTimeout(400);
     const result=await page.evaluate(()=>{

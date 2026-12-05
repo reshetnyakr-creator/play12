@@ -90,12 +90,3 @@
     margin-inline: auto;
   }
 }
-
-/* Portrait tablets have room for the original art below a compact CTA block. */
-@media (orientation: portrait) and (min-width: 744px) and (max-width: 949px) and (min-height: 950px) {
-  .hero { justify-items: center; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .hero > .hero-content { width: min(100%, 560px); }
-  .hero > .hero-content > .buttons { width: min(100%, 460px); }
-  .hero > .hero-visual { position: static; display: block; grid-column: 1; width: min(100%, 440px); visibility: visible; }
-  .hero-visual > .keyboard-img { display: block; width: 100%; height: auto; }
-}

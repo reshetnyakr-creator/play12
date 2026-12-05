@@ -76,7 +76,7 @@ if(process.env.PLAY12_TEST_RESIZE==='1'){
   checks.push('live resize Desktop -> narrow desktop -> Desktop preserved the lesson and start');
 }
 const zone = async index=>{
-  const button=p.locator(`[data-zone-target="${index}"]:visible`);
+  const button=p.locator(`[data-zone-tab="${index}"]`);
   if(await button.isVisible())await button.click();
 };
 const selectRange = async (from,to)=>{

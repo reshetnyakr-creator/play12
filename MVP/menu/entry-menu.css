@@ -5,5 +5,4 @@ body.play12-entry-menu{margin:0;min-height:100svh;min-height:100dvh;box-sizing:b
 
 .entry-menu-actions .mvp-button:disabled{color:#626262;background:#ededed;border-color:#b9b9b9;cursor:not-allowed}
 
-/* Fixed header preserves the centered mode controls. */
-.play12-entry-menu > .play12-glass-header { position: absolute; inset: 0 0 auto; }
+.entry-menu-language{position:fixed;top:20px;right:24px;display:flex;gap:8px;font:700 13px Inter,Arial,sans-serif}.entry-menu-language a{color:#111;text-decoration:none}.entry-menu-language .active-language{color:#E96E40}

@@ -38,11 +38,8 @@ async function run(){
 
     await page.goto(base+'/MVP/import/');
     await page.evaluate(()=>sessionStorage.setItem('stage23-test-device','desktop'));
-    await page.waitForFunction(()=>typeof document.querySelector('#file')?.onchange==='function');
+    await page.waitForFunction(()=>document.querySelector('#file')?.disabled===false);
     await button('file').setInputFiles({name:'tempo-test.musicxml',mimeType:'application/xml',buffer:Buffer.from(piano)});
-    await page.waitForFunction(()=>!document.querySelector('#setup').hidden||document.querySelector('#choice').open);
-    if(await page.locator('#engine-source').isVisible())await page.locator('#engine-source').click();
-    if(await page.locator('.import-help-dialog[open]').isVisible())await page.keyboard.press('Escape');
     await button('save').click();
     await waitMain();
     const id=await page.evaluate(()=>play12MainController.document.id);
@@ -55,8 +52,6 @@ async function run(){
     await down.click();assert.equal(await getBpm(),90);
     await value.click();
     await page.waitForFunction(()=>document.querySelector('#tempo-metronome').getAttribute('aria-pressed')==='true');
-    await page.mouse.move(0,0);
-    await value.evaluate(e=>Promise.all(e.getAnimations().map(animation=>animation.finished.catch(()=>{}))));
     assert.equal(await color(),'rgb(206, 249, 50)');
     await shot('tempo-paused');
     await up.click();
@@ -194,7 +189,7 @@ async function run(){
         }
         await shot('main-'+locale+'-'+name);
         if(name==='iphone-portrait'){
-          await page.locator('[data-zone-target="2"]:visible').click();
+          await page.locator('[data-zone-tab="2"]').click();
           const board=button('practice-loop-board');
           await board.scrollIntoViewIfNeeded();
           assert(await board.isVisible());

@@ -15,6 +15,7 @@ function create({runtime,root}){
   body.prepend(header);body.classList.add('tutorial-main-aligned','play12-main');root.classList.add('tutorial-aligned-root');page.classList.add('tutorial-aligned-page');view.classList.add('tutorial-aligned-view');
   layout=make('div','main-layout tutorial-training-layout');const left=make('aside','main-library'),center=make('section','playback-page'),right=make('aside','main-skill');
   const identity=make('section','main-profile tutorial-identity'),navigation=make('section','main-library-card tutorial-progress-card');identity.append(song);navigation.append(steps);left.append(identity,navigation);center.append(host);layout.append(left,center,right);header.after(layout);
+  runtime.pianoView.useGeometricKeys=false;
   footer=make('section','main-footer');footer.append(pianoHost);body.append(footer);
   for(const id of overlays){const n=doc.getElementById(id);if(n){n.classList.add('tutorial-portal');body.append(n);}}
   runtime.pianoView.mount.classList.remove('is-fixed-piano-view');body.classList.remove('play12-fixed-piano-visible');
@@ -34,6 +35,7 @@ function create({runtime,root}){
   G.addEventListener('resize',positionSkip);
   stopSkip=()=>{G.removeEventListener('resize',positionSkip);skipObserver.disconnect();skip.style.removeProperty('top');skip.style.removeProperty('right');};
   positionSkip();
+  const navigationButtons=footer.querySelector('.training-zone-navigation')?.querySelectorAll('[data-zone-tab]');if(navigationButtons){const labels=G.Play12I18n?.isRu?.()?['Обучение','Музыка','Раунды']:['Tutorial','Music','Rounds'];[...navigationButtons].forEach((button,i)=>{button.textContent=labels[i];});}
   const midiStatus=make('div','main-midi tutorial-midi-status');
   const label=make('span','main-midi-status');
   label.setAttribute('role','status');
