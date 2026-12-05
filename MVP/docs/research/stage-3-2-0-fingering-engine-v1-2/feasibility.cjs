@@ -1,18 +1,17 @@
 'use strict';
-const {Q}=require('../../../editor/core');
+const {Q,chordFingerOrderAllowed}=require('../../../editor/core');
 const {policy,middleFingers}=require('../stage-3-0-7-wide-chord-fingering/chord-experiment.cjs');
 
 const compare=(a,b)=>new Q(a).cmp(b);
 const fingerDomain=[1,2,3,4,5];
 
-function pairAllowed(a,fa,b,fb,profile,groups){
-  if(a.key===b.key||fa===fb)return false;
+function pairAllowed(a,fa,b,fb,profile){
+  if(a.hand!==b.hand)return a.key!==b.key;
+  if(a.key===b.key||!chordFingerOrderAllowed(a,b,fa,fb))return false;
   const [low,high,f,g]=a.key<b.key?[a,b,fa,fb]:[b,a,fb,fa];
   const directed=low.hand==='L'?f===5&&g===1:f===1&&g===5;
   const distance=high.key-low.key;
   if(profile.octaveFingers&&distance===12&&!directed)return false;
-  if(groups.has(low.id)&&groups.get(low.id)===groups.get(high.id)&&
-    (low.hand==='L'?f<=g:f>=g))return false;
   const pair=[f,g].sort((x,y)=>x-y).join('-');
   return distance<=profile.practicalSpan[pair]||directed&&distance>profile.practicalSpan['1-5'];
 }
@@ -53,7 +52,7 @@ function certify(source,contacts,{avoid,budget=3_000_000}={}){
         for(const finger of domain){
           if(++visited>budget)return;
           if(note.ids.some(id=>manual[id]!=null&&manual[id]!==finger))continue;
-          if(members.slice(0,held.length+i).some(c=>!pairAllowed(c,map[c.id],note,finger,profile,scoped.chords)))continue;
+          if(members.slice(0,held.length+i).some(c=>!pairAllowed(c,map[c.id],note,finger,profile)))continue;
           map[note.id]=finger;
           enumerate(i+1);
           delete map[note.id];

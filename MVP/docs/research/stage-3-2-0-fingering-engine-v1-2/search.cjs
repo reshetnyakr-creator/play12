@@ -49,14 +49,12 @@ function transitions(previous,next,events){
   return [...result.values()];
 }
 
-function simultaneousPair(a,b,fa,fb,profile,chords){
-  if(a.key===b.key||fa===fb)return false;
+function simultaneousPair(a,b,fa,fb,profile){
+  if(a.key===b.key||!E.chordFingerOrderAllowed(a,b,fa,fb))return false;
   const [low,high,f,g]=a.key<b.key?[a,b,fa,fb]:[b,a,fb,fa];
   const span=high.key-low.key;
   const directed=low.hand==='L'?f===5&&g===1:f===1&&g===5;
   if(profile.octaveFingers&&span===12&&!directed)return false;
-  if(chords.get(low.id)&&chords.get(low.id)===chords.get(high.id)&&
-    (low.hand==='L'?f<=g:f>=g))return false;
   const pair=f<g?f+'-'+g:g+'-'+f;
   return span<=profile.practicalSpan[pair]||directed&&span>profile.practicalSpan['1-5'];
 }
@@ -141,7 +139,7 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
           if(++visited>budget)return;
           if(force[c.id]!=null&&force[c.id]!==f)continue;
           if(locked.length&&locked.some(g=>g!==f))continue;
-          if(context.some(n=>!simultaneousPair(n,c,map[n.id],f,profile,constraints.chords)))continue;
+          if(context.some(n=>!simultaneousPair(n,c,map[n.id],f,profile)))continue;
           let plusCount=0, plusExcess=0, plusShape=0;
           for(const n of context){
             const g=map[n.id], pair=f<g?f+'-'+g:g+'-'+f;
@@ -150,7 +148,6 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
             plusCount+=Number(extra>0);plusExcess+=extra;
             const dx=(E.keyX(c.key,profile)-E.keyX(n.key,profile))/100;
             plusShape+=Math.round(Math.abs(Math.abs(dx)-Math.abs(f-g))*10)*profile.weights.chordShape;
-            if(dx*(f-g)*(c.hand==='L'?-1:1)<0)plusShape+=profile.weights.chordOrder;
           }
           if([1,3,6,8,10].includes(c.key%12))plusShape+=f===1?profile.weights.thumbBlack:f===5?profile.weights.pinkyBlack:0;
           map[c.id]=f;context.push(c);

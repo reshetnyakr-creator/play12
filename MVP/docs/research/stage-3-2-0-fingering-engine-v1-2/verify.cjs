@@ -24,6 +24,12 @@ function verify(source,result,{budget}={}){
       failures.push('R02:'+id);
     if(assignment.movement!=='unknown'||assignment.sounding!=='unknown')failures.push('R56:'+id);
   }
+  const chordOrder=E.chordOrderDiagnostics(result.contacts, (_,id)=>result.assignments[id]?.finger, {
+    composition:source.score.source?.title,
+    eventsById:E.chordOrderEventMeasures(source.score),
+    sourceFor:(_,ids)=>ids.some(id=>source.manual?.[id]==null)?'engine':'manual'
+  });
+  for (const conflict of chordOrder) if(conflict.severity==='error')failures.push(conflict.code);
   const assigned=result.contacts.filter(c=>result.map[c.id]!=null);
   const lookup=new Map(assigned.map(c=>[c.id,c]));
   const groups=(source.chords??[]).filter(ids=>ids.every(id=>lookup.has(id))).map(ids=>ids.map(id=>lookup.get(id)));
@@ -117,6 +123,6 @@ function verify(source,result,{budget}={}){
     if(proof.status!=='infeasible')failures.push('E07_NOT_PROVEN:'+from+':'+to);
   }
   for(const edge of repeatedEdges)failures.push('E07_MISSING:'+edge);
-  return {ok:failures.length===0,failures,proofs,physical:'unknown',sounding:'unknown'};
+  return {ok:failures.length===0,failures,proofs,chordOrder,physical:'unknown',sounding:'unknown'};
 }
 module.exports={verify};

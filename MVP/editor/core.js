@@ -525,6 +525,41 @@ function checkContactSpan(a,b,first,second,options,conflicts,warnings,extensions
   if(extended&&!badOctave)record('PRACTICAL_EXTENSION');
   if(badOctave)record(OCTAVE_FINGERING);
 }
+const CHORD_FINGER_ORDER = 'CHORD_FINGER_ORDER_VIOLATION';
+function chordFingerOrderAllowed(a, b, fa, fb) {
+  if (a.hand !== b.hand || a.key === b.key) return true;
+  return (b.key - a.key) * (fb - fa) * (a.hand === 'L' ? -1 : 1) > 0;
+}
+function chordOrderEventMeasures(score) {
+  return Object.fromEntries((score.score?.parts??[]).flatMap(part=>
+    part.measures.flatMap((measure,index)=>
+      measure.events.map(event=>[event.id,{measure:measure.number??index+1}]))));
+}
+function chordOrderDiagnostics(cs, fingerFor, {composition, eventsById = {}, sourceFor} = {}) {
+  const valid = f => Number.isInteger(f) && f >= 1 && f <= 5;
+  const timed = cs.map(c => ({c, start:new Q(c.start), end:new Q(c.end),
+    fingers:[...new Set(c.ids.map(id => fingerFor(c, id)).filter(valid))]}))
+    .filter(x => x.fingers.length && x.start.cmp(x.end) < 0)
+    .sort((a,b) => a.start.cmp(b.start));
+  const diagnostics = [];
+  for (let i=0; i<timed.length; i++) for (let j=i+1; j<timed.length; j++) {
+    const first = timed[i], second = timed[j];
+    if (second.start.cmp(first.end) >= 0) break;
+    const [low,high] = first.c.key < second.c.key ? [first,second] : [second,first];
+    const contacts = [low.c,high.c];
+    for (const f of low.fingers) for (const g of high.fingers) {
+      if (chordFingerOrderAllowed(low.c,high.c,f,g)) continue;
+      const eventIds = contacts.map((c,k) => c.ids.filter(id => fingerFor(c,id) === [f,g][k]));
+      const sources = contacts.map((c,k) => sourceFor?.(c,eventIds[k]) ?? 'engine');
+      diagnostics.push({code:CHORD_FINGER_ORDER,rule:'R13',
+        severity:sources.includes('engine')?'error':'warning',composition:composition??null,
+        measures:eventIds.map(ids => [...new Set(ids.map(id => eventsById[id]?.measure ?? null))]),
+        position:second.start.toString(),hand:low.c.hand,ids:contacts.map(c=>c.id),
+        eventIds,midi:contacts.map(c=>c.key),fingers:[f,g],holds:contacts.map(c=>[c.start,c.end]),source:sources});
+    }
+  }
+  return diagnostics;
+}
 function validate(cs,assign,options={}){
   const wideExceptions=options.experimentalWideIntervals===true?[]:null;
   if(wideExceptions)options={...options,wideDiagnostics:wideExceptions};
@@ -933,12 +968,21 @@ function validateDocument(doc, manual=doc.manual) {
   const cs=run?.contacts??contacts(doc.score,{manual:true,locks:manual}).contacts;
   const assign=Object.fromEntries(cs.map(c=>[c.id,
     c.ids.map(id=>manual[id]).find(f=>f!=null)??base[c.id]]));
-  return validate(cs,assign,{profile:run?.profile,locks:manual,source:doc.mode==='source'?'source':'engine',
+  const source=doc.mode==='source'?'source':'engine';
+  const result=validate(cs,assign,{profile:run?.profile,locks:manual,source,
     rounds:doc.score.editor?.fermataTimeline?.rounds??doc.score.editor?.rounds});
+  if (!run?.profile?.id || run.profile.id==='beginner') {
+    const eventsById=chordOrderEventMeasures(doc.score);
+    result.warnings.push(...chordOrderDiagnostics(cs, c=>assign[c.id], {
+      composition:doc.title,eventsById,
+      sourceFor:c=>manualContact(c,manual)?'manual':source
+    }).map(item=>({...item,severity:'warning'})));
+  }
+  return result;
 }
 function edit(doc,id,finger){if(!Number.isInteger(finger)||finger<1||finger>5)throw Error('Палец должен быть от 1 до 5');const cs=contacts(doc.score,{manual:true,locks:doc.manual}).contacts,c=cs.find(c=>c.ids.includes(id));if(!c)throw Error('Рука или исполнительский контакт не определены');const before=clone(doc.manual),after={...before};for(const x of c.ids)after[x]=finger;const effectiveAssign={...baseAssignments(doc),...after},assign=Object.fromEntries(cs.map(c=>[c.id,effectiveAssign[c.id]]));const check=validate(cs,assign);const ergonomic=validateDocument(doc,after);check.warnings.push(...ergonomic.warnings.filter(w=>w.rule));if(ergonomic.extensions)check.extensions=ergonomic.extensions;if(check.conflicts.length)return{accepted:false,check};return{accepted:true,check,before,after,ids:c.ids};}
 function commit(doc,trial){if(!trial.accepted)throw Error('Rejected');doc.history=doc.history.slice(0,doc.cursor);doc.history.push({before:trial.before,after:trial.after,ids:trial.ids,timestamp:new Date().toISOString(),engine:doc.run.version,profile:doc.run.profile.version});doc.cursor=doc.history.length;doc.manual=trial.after;doc.revision++;return doc;}
 const dbPromise=()=>new Promise((resolve,reject)=>{const req=indexedDB.open('play12-editor',1);req.onupgradeneeded=()=>req.result.createObjectStore('compositions',{keyPath:'id'});req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);});
 const Store={async get(id){const db=await dbPromise();return new Promise((res,rej)=>{const tx=db.transaction('compositions'),r=tx.objectStore('compositions').get(id);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>db.close();});},async list(){const db=await dbPromise();return new Promise((res,rej)=>{const tx=db.transaction('compositions'),r=tx.objectStore('compositions').getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>db.close();});},async put(doc,expected){const db=await dbPromise();return new Promise((res,rej)=>{const tx=db.transaction('compositions','readwrite'),store=tx.objectStore('compositions'),r=store.get(doc.id);r.onsuccess=()=>{if(expected!=null&&r.result&&r.result.revision!==expected){tx.abort();return;}store.put(clone(doc));};tx.oncomplete=()=>{db.close();res();};tx.onabort=()=>{db.close();rej(Error('Конфликт ревизии или ошибка сохранения. Изменения не перезаписаны.'));};tx.onerror=()=>rej(tx.error);});}};
-G.Play12Editor={VERSION,Q,hash,parseMusicXML,importXML,ARPEGGIO_SPREAD_QUARTERS,FERMATA_EXTENSION_FACTOR,realizeFermatas,realizeArpeggios,events,contacts,validate,validateDocument,sameScoreTiming,keyX,propose,recoverPartial,setRuntimeFingering,effective,edit,commit,clone,Store};if(typeof module!=='undefined')module.exports=G.Play12Editor;
+G.Play12Editor={VERSION,Q,hash,parseMusicXML,importXML,ARPEGGIO_SPREAD_QUARTERS,FERMATA_EXTENSION_FACTOR,realizeFermatas,realizeArpeggios,events,contacts,validate,validateDocument,chordFingerOrderAllowed,chordOrderDiagnostics,chordOrderEventMeasures,sameScoreTiming,keyX,propose,recoverPartial,setRuntimeFingering,effective,edit,commit,clone,Store};if(typeof module!=='undefined')module.exports=G.Play12Editor;
 })(typeof window!=='undefined'?window:globalThis);

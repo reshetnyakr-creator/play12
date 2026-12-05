@@ -130,7 +130,7 @@ function explainEmpty(run){
 }
 function calculate(score){
   return new Promise((resolve,reject)=>{
-    const worker=new Worker('/MVP/editor/worker.js?v=fingering-v12-test2');
+    const worker=new Worker('/MVP/editor/worker.js?v=1.2.2');
     const finish=(error,result)=>{
       clearTimeout(timer);
       worker.terminate();

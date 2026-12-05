@@ -17,11 +17,11 @@ function calculateV12(score,profile,manual){
   const unassignedReasons=Object.fromEntries(entries.filter(([,note])=>note.finger==null)
     .map(([id])=>[id,excluded.has(id)?'EXCLUDED':'NOT_PROCESSED']));
   return {
-    version:'1.2.1',profile,assigned,total:entries.length,coverage:entries.length?assigned/entries.length:1,
+    version:'1.2.2',profile,assigned,total:entries.length,coverage:entries.length?assigned/entries.length:1,
     unassignedReasons,assignments:Object.fromEntries(entries.map(([id,note])=>[id,note.finger])),
     contactAssignments:result.map,contacts:result.contacts,
-    warnings:[],validation:{conflicts:[],warnings:[],physical:'unknown'},
-    search_status:statuses.includes('budget')?'budget_exhausted':assigned===entries.length?'complete':'partial',
+    warnings:[],validation:{conflicts:[],warnings:result.validation.chordOrder,physical:'unknown'},
+    search_status:statuses.includes('budget')?'budget_exhausted':assigned===entries.length&&!result.validation.chordOrder.length?'complete':'partial',
     elapsed_ms:performance.now()-start
   };
 }
@@ -935,6 +935,41 @@ function checkContactSpan(a,b,first,second,options,conflicts,warnings,extensions
   if(extended&&!badOctave)record('PRACTICAL_EXTENSION');
   if(badOctave)record(OCTAVE_FINGERING);
 }
+const CHORD_FINGER_ORDER = 'CHORD_FINGER_ORDER_VIOLATION';
+function chordFingerOrderAllowed(a, b, fa, fb) {
+  if (a.hand !== b.hand || a.key === b.key) return true;
+  return (b.key - a.key) * (fb - fa) * (a.hand === 'L' ? -1 : 1) > 0;
+}
+function chordOrderEventMeasures(score) {
+  return Object.fromEntries((score.score?.parts??[]).flatMap(part=>
+    part.measures.flatMap((measure,index)=>
+      measure.events.map(event=>[event.id,{measure:measure.number??index+1}]))));
+}
+function chordOrderDiagnostics(cs, fingerFor, {composition, eventsById = {}, sourceFor} = {}) {
+  const valid = f => Number.isInteger(f) && f >= 1 && f <= 5;
+  const timed = cs.map(c => ({c, start:new Q(c.start), end:new Q(c.end),
+    fingers:[...new Set(c.ids.map(id => fingerFor(c, id)).filter(valid))]}))
+    .filter(x => x.fingers.length && x.start.cmp(x.end) < 0)
+    .sort((a,b) => a.start.cmp(b.start));
+  const diagnostics = [];
+  for (let i=0; i<timed.length; i++) for (let j=i+1; j<timed.length; j++) {
+    const first = timed[i], second = timed[j];
+    if (second.start.cmp(first.end) >= 0) break;
+    const [low,high] = first.c.key < second.c.key ? [first,second] : [second,first];
+    const contacts = [low.c,high.c];
+    for (const f of low.fingers) for (const g of high.fingers) {
+      if (chordFingerOrderAllowed(low.c,high.c,f,g)) continue;
+      const eventIds = contacts.map((c,k) => c.ids.filter(id => fingerFor(c,id) === [f,g][k]));
+      const sources = contacts.map((c,k) => sourceFor?.(c,eventIds[k]) ?? 'engine');
+      diagnostics.push({code:CHORD_FINGER_ORDER,rule:'R13',
+        severity:sources.includes('engine')?'error':'warning',composition:composition??null,
+        measures:eventIds.map(ids => [...new Set(ids.map(id => eventsById[id]?.measure ?? null))]),
+        position:second.start.toString(),hand:low.c.hand,ids:contacts.map(c=>c.id),
+        eventIds,midi:contacts.map(c=>c.key),fingers:[f,g],holds:contacts.map(c=>[c.start,c.end]),source:sources});
+    }
+  }
+  return diagnostics;
+}
 function validate(cs,assign,options={}){
   const wideExceptions=options.experimentalWideIntervals===true?[]:null;
   if(wideExceptions)options={...options,wideDiagnostics:wideExceptions};
@@ -1267,7 +1302,7 @@ function recoverPartial(score, run, locks = {}, clock = Date.now, research = nul
 
 const runtimeFingerings = new WeakMap();
 function setRuntimeFingering(doc, run) { if(run) runtimeFingerings.set(doc,run); else runtimeFingerings.delete(doc); }
-function baseAssignments(doc){return doc.mode==='source'?Object.fromEntries(events(doc.score).map(e=>[e.id,e.source_fingering])):(runtimeFingerings.get(doc)??doc.run).assignments;}
+function baseAssignments(doc){return runtimeFingerings.get(doc)?.assignments??(doc.mode==='source'?Object.fromEntries(events(doc.score).map(e=>[e.id,e.source_fingering])):doc.run.assignments);}
 const runtimeMetrics=new WeakMap();
 function sameScoreTiming(before, after, includeTempo=false) {
   const a=before.editor,b=after.editor;
@@ -1313,7 +1348,7 @@ function effective(doc) {
   for(const e of notes){
     e.sharedContactLock=doc.manual[e.id]??null;
     e.method.finger=doc.manual[e.id]??base[e.id]??null;
-    e.method.fingering_source=e.method.finger==null?null:doc.manual[e.id]!=null?'user':doc.mode==='source'?'source':'engine';
+    e.method.fingering_source=e.method.finger==null?null:doc.manual[e.id]!=null?'user':doc.mode==='source'&&!runtimeFingerings.has(doc)?'source':'engine';
   }
   for(const c of contacts(score).contacts){
     if(c.ids.length<2)continue;
@@ -1324,7 +1359,7 @@ function effective(doc) {
       for(const id of [head,...followers]){
         const e=byId.get(id);
         e.method.finger=finger;
-        e.method.fingering_source=finger==null?null:manual!=null?'user':doc.mode==='source'?'source':'engine';
+        e.method.fingering_source=finger==null?null:manual!=null?'user':doc.mode==='source'&&!runtimeFingerings.has(doc)?'source':'engine';
       }
       for(const id of followers)byId.get(id).sharedContactRepresentative=head;
     }
@@ -1343,14 +1378,23 @@ function validateDocument(doc, manual=doc.manual) {
   const cs=run?.contacts??contacts(doc.score,{manual:true,locks:manual}).contacts;
   const assign=Object.fromEntries(cs.map(c=>[c.id,
     c.ids.map(id=>manual[id]).find(f=>f!=null)??base[c.id]]));
-  return validate(cs,assign,{profile:run?.profile,locks:manual,source:doc.mode==='source'?'source':'engine',
+  const source=doc.mode==='source'?'source':'engine';
+  const result=validate(cs,assign,{profile:run?.profile,locks:manual,source,
     rounds:doc.score.editor?.fermataTimeline?.rounds??doc.score.editor?.rounds});
+  if (!run?.profile?.id || run.profile.id==='beginner') {
+    const eventsById=chordOrderEventMeasures(doc.score);
+    result.warnings.push(...chordOrderDiagnostics(cs, c=>assign[c.id], {
+      composition:doc.title,eventsById,
+      sourceFor:c=>manualContact(c,manual)?'manual':source
+    }).map(item=>({...item,severity:'warning'})));
+  }
+  return result;
 }
 function edit(doc,id,finger){if(!Number.isInteger(finger)||finger<1||finger>5)throw Error('Палец должен быть от 1 до 5');const cs=contacts(doc.score,{manual:true,locks:doc.manual}).contacts,c=cs.find(c=>c.ids.includes(id));if(!c)throw Error('Рука или исполнительский контакт не определены');const before=clone(doc.manual),after={...before};for(const x of c.ids)after[x]=finger;const effectiveAssign={...baseAssignments(doc),...after},assign=Object.fromEntries(cs.map(c=>[c.id,effectiveAssign[c.id]]));const check=validate(cs,assign);const ergonomic=validateDocument(doc,after);check.warnings.push(...ergonomic.warnings.filter(w=>w.rule));if(ergonomic.extensions)check.extensions=ergonomic.extensions;if(check.conflicts.length)return{accepted:false,check};return{accepted:true,check,before,after,ids:c.ids};}
 function commit(doc,trial){if(!trial.accepted)throw Error('Rejected');doc.history=doc.history.slice(0,doc.cursor);doc.history.push({before:trial.before,after:trial.after,ids:trial.ids,timestamp:new Date().toISOString(),engine:doc.run.version,profile:doc.run.profile.version});doc.cursor=doc.history.length;doc.manual=trial.after;doc.revision++;return doc;}
 const dbPromise=()=>new Promise((resolve,reject)=>{const req=indexedDB.open('play12-editor',1);req.onupgradeneeded=()=>req.result.createObjectStore('compositions',{keyPath:'id'});req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);});
 const Store={async get(id){const db=await dbPromise();return new Promise((res,rej)=>{const tx=db.transaction('compositions'),r=tx.objectStore('compositions').get(id);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>db.close();});},async list(){const db=await dbPromise();return new Promise((res,rej)=>{const tx=db.transaction('compositions'),r=tx.objectStore('compositions').getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>db.close();});},async put(doc,expected){const db=await dbPromise();return new Promise((res,rej)=>{const tx=db.transaction('compositions','readwrite'),store=tx.objectStore('compositions'),r=store.get(doc.id);r.onsuccess=()=>{if(expected!=null&&r.result&&r.result.revision!==expected){tx.abort();return;}store.put(clone(doc));};tx.oncomplete=()=>{db.close();res();};tx.onabort=()=>{db.close();rej(Error('Конфликт ревизии или ошибка сохранения. Изменения не перезаписаны.'));};tx.onerror=()=>rej(tx.error);});}};
-G.Play12Editor={VERSION,Q,hash,parseMusicXML,importXML,ARPEGGIO_SPREAD_QUARTERS,FERMATA_EXTENSION_FACTOR,realizeFermatas,realizeArpeggios,events,contacts,validate,validateDocument,sameScoreTiming,keyX,propose,recoverPartial,setRuntimeFingering,effective,edit,commit,clone,Store};if(typeof module!=='undefined')module.exports=G.Play12Editor;
+G.Play12Editor={VERSION,Q,hash,parseMusicXML,importXML,ARPEGGIO_SPREAD_QUARTERS,FERMATA_EXTENSION_FACTOR,realizeFermatas,realizeArpeggios,events,contacts,validate,validateDocument,chordFingerOrderAllowed,chordOrderDiagnostics,chordOrderEventMeasures,sameScoreTiming,keyX,propose,recoverPartial,setRuntimeFingering,effective,edit,commit,clone,Store};if(typeof module!=='undefined')module.exports=G.Play12Editor;
 })(typeof window!=='undefined'?window:globalThis);
 
 },
@@ -1759,14 +1803,12 @@ function transitions(previous,next,events){
   return [...result.values()];
 }
 
-function simultaneousPair(a,b,fa,fb,profile,chords){
-  if(a.key===b.key||fa===fb)return false;
+function simultaneousPair(a,b,fa,fb,profile){
+  if(a.key===b.key||!E.chordFingerOrderAllowed(a,b,fa,fb))return false;
   const [low,high,f,g]=a.key<b.key?[a,b,fa,fb]:[b,a,fb,fa];
   const span=high.key-low.key;
   const directed=low.hand==='L'?f===5&&g===1:f===1&&g===5;
   if(profile.octaveFingers&&span===12&&!directed)return false;
-  if(chords.get(low.id)&&chords.get(low.id)===chords.get(high.id)&&
-    (low.hand==='L'?f<=g:f>=g))return false;
   const pair=f<g?f+'-'+g:g+'-'+f;
   return span<=profile.practicalSpan[pair]||directed&&span>profile.practicalSpan['1-5'];
 }
@@ -1851,7 +1893,7 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
           if(++visited>budget)return;
           if(force[c.id]!=null&&force[c.id]!==f)continue;
           if(locked.length&&locked.some(g=>g!==f))continue;
-          if(context.some(n=>!simultaneousPair(n,c,map[n.id],f,profile,constraints.chords)))continue;
+          if(context.some(n=>!simultaneousPair(n,c,map[n.id],f,profile)))continue;
           let plusCount=0, plusExcess=0, plusShape=0;
           for(const n of context){
             const g=map[n.id], pair=f<g?f+'-'+g:g+'-'+f;
@@ -1860,7 +1902,6 @@ function solveHand(contacts,before,profile,{constraints,events={},locks={},exclu
             plusCount+=Number(extra>0);plusExcess+=extra;
             const dx=(E.keyX(c.key,profile)-E.keyX(n.key,profile))/100;
             plusShape+=Math.round(Math.abs(Math.abs(dx)-Math.abs(f-g))*10)*profile.weights.chordShape;
-            if(dx*(f-g)*(c.hand==='L'?-1:1)<0)plusShape+=profile.weights.chordOrder;
           }
           if([1,3,6,8,10].includes(c.key%12))plusShape+=f===1?profile.weights.thumbBlack:f===5?profile.weights.pinkyBlack:0;
           map[c.id]=f;context.push(c);
@@ -2015,6 +2056,12 @@ function verify(source,result,{budget}={}){
       failures.push('R02:'+id);
     if(assignment.movement!=='unknown'||assignment.sounding!=='unknown')failures.push('R56:'+id);
   }
+  const chordOrder=E.chordOrderDiagnostics(result.contacts, (_,id)=>result.assignments[id]?.finger, {
+    composition:source.score.source?.title,
+    eventsById:E.chordOrderEventMeasures(source.score),
+    sourceFor:(_,ids)=>ids.some(id=>source.manual?.[id]==null)?'engine':'manual'
+  });
+  for (const conflict of chordOrder) if(conflict.severity==='error')failures.push(conflict.code);
   const assigned=result.contacts.filter(c=>result.map[c.id]!=null);
   const lookup=new Map(assigned.map(c=>[c.id,c]));
   const groups=(source.chords??[]).filter(ids=>ids.every(id=>lookup.has(id))).map(ids=>ids.map(id=>lookup.get(id)));
@@ -2108,27 +2155,26 @@ function verify(source,result,{budget}={}){
     if(proof.status!=='infeasible')failures.push('E07_NOT_PROVEN:'+from+':'+to);
   }
   for(const edge of repeatedEdges)failures.push('E07_MISSING:'+edge);
-  return {ok:failures.length===0,failures,proofs,physical:'unknown',sounding:'unknown'};
+  return {ok:failures.length===0,failures,proofs,chordOrder,physical:'unknown',sounding:'unknown'};
 }
 module.exports={verify};
 
 },
 "docs/research/stage-3-2-0-fingering-engine-v1-2/feasibility.cjs":function(module,require){
 'use strict';
-const {Q}=require("editor/core.js");
+const {Q,chordFingerOrderAllowed}=require("editor/core.js");
 const {policy,middleFingers}=require("docs/research/stage-3-0-7-wide-chord-fingering/chord-experiment.cjs");
 
 const compare=(a,b)=>new Q(a).cmp(b);
 const fingerDomain=[1,2,3,4,5];
 
-function pairAllowed(a,fa,b,fb,profile,groups){
-  if(a.key===b.key||fa===fb)return false;
+function pairAllowed(a,fa,b,fb,profile){
+  if(a.hand!==b.hand)return a.key!==b.key;
+  if(a.key===b.key||!chordFingerOrderAllowed(a,b,fa,fb))return false;
   const [low,high,f,g]=a.key<b.key?[a,b,fa,fb]:[b,a,fb,fa];
   const directed=low.hand==='L'?f===5&&g===1:f===1&&g===5;
   const distance=high.key-low.key;
   if(profile.octaveFingers&&distance===12&&!directed)return false;
-  if(groups.has(low.id)&&groups.get(low.id)===groups.get(high.id)&&
-    (low.hand==='L'?f<=g:f>=g))return false;
   const pair=[f,g].sort((x,y)=>x-y).join('-');
   return distance<=profile.practicalSpan[pair]||directed&&distance>profile.practicalSpan['1-5'];
 }
@@ -2169,7 +2215,7 @@ function certify(source,contacts,{avoid,budget=3_000_000}={}){
         for(const finger of domain){
           if(++visited>budget)return;
           if(note.ids.some(id=>manual[id]!=null&&manual[id]!==finger))continue;
-          if(members.slice(0,held.length+i).some(c=>!pairAllowed(c,map[c.id],note,finger,profile,scoped.chords)))continue;
+          if(members.slice(0,held.length+i).some(c=>!pairAllowed(c,map[c.id],note,finger,profile)))continue;
           map[note.id]=finger;
           enumerate(i+1);
           delete map[note.id];
