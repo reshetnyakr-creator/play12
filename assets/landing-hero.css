@@ -60,6 +60,10 @@
   .hero .buttons > .button:not(.button-primary) { min-height: 84px; }
 }
 
+@container (max-width: 290px) {
+  .hero .buttons > .button:not(.button-primary) { min-height: 107px; }
+}
+
 .hero > .hero-visual { display: none; }
 
 /* Two columns need 420px of copy, 456px of illustration, a 24px gap and gutters. */
