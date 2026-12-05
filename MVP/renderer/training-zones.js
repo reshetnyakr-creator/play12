@@ -69,9 +69,8 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
   const round=rightControls.children[0];round.style.width=Math.max(372,c.rightAvailable)+'px';
   const ls=fit(leftControls.scrollWidth,c.leftAvailable),rs=fit(rightControls.scrollWidth,c.rightAvailable);
   for(const[slot,content,s]of [[leftSlot,leftControls,ls],[rightSlot,rightControls,rs]]){content.style.transform=`scale(${s})`;content.style.transformOrigin='top left';slot.style.width=content.scrollWidth*s+'px';slot.style.height=content.offsetHeight*s+'px';slot.dataset.scale=String(s);}
-  if (doc.body.classList.contains('tutorial-main-aligned')) rightSlot.style.setProperty('--main-practice-scale',String(rs));
   leftSlot.style.left=a.left-left.getBoundingClientRect().left+'px';rightSlot.style.right='0px';const reserve=Math.max(leftControls.offsetHeight*ls,rightControls.offsetHeight*rs)+14;left.style.paddingBottom='0px';right.style.paddingBottom=reserve+'px';
-  if(skillCard&&!doc.body.classList.contains('tutorial-main-aligned')){
+  if(skillCard){
     const board=round.getBoundingClientRect(),field=runtime.stage.getBoundingClientRect();
     const spacing=Math.max(0,board.left-field.right);
     const leftWidth=Math.max(0,field.left-spacing-a.left);
@@ -82,8 +81,7 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
   }
  }
  function alignCompactPractice(){
-  if(G.Play12Responsive?.state!=='phone-landscape'||!doc.body.classList.contains('play12-main')||
-    doc.body.classList.contains('tutorial-main-aligned')){
+  if(G.Play12Responsive?.state!=='phone-landscape'||!doc.body.classList.contains('play12-main')){
     rightSlot.style.marginTop='';
     return;
   }
@@ -94,7 +92,7 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
  function alignLibrary(){
   if(!doc.body.classList.contains('play12-main'))return;
   const library=left.querySelector('.main-library-card');
-  if(!library||library.classList.contains('tutorial-progress-card'))return;
+  if(!library)return;
   if(root.classList.contains('is-proportional')){
     root.style.setProperty('--training-library-height','');
     return;
@@ -114,7 +112,7 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
  const text=[n.dataset.rangeBaseMessage,message].filter(Boolean).join(' ');if(n.textContent!==text)n.textContent=text;n.dataset.rangeMessage=text;n.hidden=!text;
  }
  function updateKeyboard(){const piano=runtime.pianoView,busy=runtime.midiDiagnostic?.inputBusy?.()||piano.virtualPointers.size>0||[...piano.activeBySource].some(([,set])=>set.size>0);const physical=physicalKeyboard(runtime.midiDiagnostic);updateRangeWarning(physical);const next=wide?physical.range:rangeForComposition(),key=JSON.stringify([wide,next]);root.dataset.keyboardMode=wide?(next?'desktop-physical':'desktop-full'):'composition-range';if(key===lastRange){pendingRange=null;return;}if(busy){pendingRange=next;return;}if(piano.setWorkspaceKeyboard)piano.setWorkspaceKeyboard(wide?'desktop':'adaptive',next);else piano.setVisualWindow?.(next);lastRange=key;pendingRange=null;root.dataset.keyboardMode=wide?(next?'desktop-physical':'desktop-full'):'composition-range';}
- function layout(){if(!mounted)return;const viewportHeight=G.visualViewport?.height||G.innerHeight;doc.body.style.setProperty('--training-viewport-height',viewportHeight+'px');doc.body.style.setProperty('--training-visual-top',(G.visualViewport?.offsetTop||0)+'px');const proportional=doc.body.classList.contains('play12-main')&&!doc.body.classList.contains('tutorial-main-aligned')&&
+ function layout(){if(!mounted)return;const viewportHeight=G.visualViewport?.height||G.innerHeight;doc.body.style.setProperty('--training-viewport-height',viewportHeight+'px');doc.body.style.setProperty('--training-visual-top',(G.visualViewport?.offsetTop||0)+'px');const proportional=doc.body.classList.contains('play12-main')&&
    !['phone-landscape','phone-portrait','tablet-portrait'].includes(G.Play12Responsive?.state)&&
    G.matchMedia?.('(min-width: 1024px) and (orientation: landscape)').matches;
   root.classList.toggle('is-proportional',Boolean(proportional));

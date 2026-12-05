@@ -58,33 +58,33 @@ html[data-device-mode="phone-portrait"] .main-layout-unloaded .main-skill {
   min-height: 0;
 }
 
-.play12-main .training-three-zones .main-library-card:not(.tutorial-progress-card) {
+.play12-main .training-three-zones .main-library-card {
   height:var(--training-library-height,auto);
   flex:0 0 auto;
 }
-body.play12-main.play12-three-zones .is-three-narrow .main-library-card:not(.tutorial-progress-card) {
+body.play12-main.play12-three-zones .is-three-narrow .main-library-card {
   flex:none; min-height:0;
 }
-body.play12-main.play12-three-zones .is-three-narrow .main-library-card:not(.tutorial-progress-card) .main-melodies {
+body.play12-main.play12-three-zones .is-three-narrow .main-library-card .main-melodies {
   flex:1 1 0; min-height:0; overflow-y:auto;
 }
-body.play12-main:not(.tutorial-main-aligned).play12-three-zones .is-three-narrow .training-zone-right>.training-panel-slot {
+body.play12-main.play12-three-zones .is-three-narrow .training-zone-right>.training-panel-slot {
   margin-top:auto;
 }
-body.play12-main:not(.tutorial-main-aligned).play12-three-zones .is-three-narrow .training-skill-card {
+body.play12-main.play12-three-zones .is-three-narrow .training-skill-card {
   order:0;
 }
 
-html[data-device-mode="phone-landscape"] body.play12-main:not(.tutorial-main-aligned) .is-three-narrow .training-skill-card {
+html[data-device-mode="phone-landscape"] body.play12-main .is-three-narrow .training-skill-card {
   order:3;
 }
 
-body.play12-main:not(.tutorial-main-aligned) .main-tools:not(:has(> :not([hidden]))) {
+body.play12-main .main-tools:not(:has(> :not([hidden]))) {
   display:none;
 }
 body.play12-main #main-status:empty {display:none}
 
-.play12-main:not(.tutorial-main-aligned) .main-tools {
+.play12-main .main-tools {
   align-self:center;
   width:min(100%,var(--main-editor-width,100%));
   justify-content:center;
@@ -100,7 +100,7 @@ body.play12-main #main-status:empty {display:none}
 
 /* MVP Main landscape proportions. The mobile training zones keep their layout. */
 @media (min-width: 1024px) and (orientation: landscape) {
-  html:not([data-device-mode^="phone"],[data-device-mode="tablet-portrait"]) body.play12-main:not(.tutorial-main-aligned) {
+  html:not([data-device-mode^="phone"],[data-device-mode="tablet-portrait"]) body.play12-main {
     --main-gap: .5vw;
     --main-side: 2.5vw;
     --main-panel-height: calc(var(--training-viewport-height, 100dvh) * .12);
@@ -109,7 +109,7 @@ body.play12-main #main-status:empty {display:none}
     --main-radius-detail: 9px;
     grid-template-rows: 7% minmax(0,69%) 24%;
   }
-  .play12-main:not(.tutorial-main-aligned) > .main-layout.is-proportional {
+  .play12-main > .main-layout.is-proportional {
     display: grid;
     grid-template-columns: repeat(3, minmax(0,1fr));
     gap: var(--main-gap);
@@ -130,7 +130,7 @@ body.play12-main #main-status:empty {display:none}
   .main-layout.is-proportional .main-plant svg { width: 78%; height: 82%; }
   .main-layout.is-proportional .main-profile small { margin: 2px 0; }
   .main-layout.is-proportional .main-profile > div { max-height: 100%; overflow-y: auto; }
-  .play12-main .training-three-zones.is-proportional .main-library-card:not(.tutorial-progress-card),
+  .play12-main .training-three-zones.is-proportional .main-library-card,
   .main-layout.is-proportional .training-skill-card {
     flex: 1 1 0;
     min-height: 0;
@@ -159,13 +159,13 @@ body.play12-main #main-status:empty {display:none}
     height: auto;
   }
   .is-proportional .training-left-controls > .mvp-metronome-board[hidden] { display: none !important; }
-  .play12-main:not(.tutorial-main-aligned):has(> .is-proportional) > .mvp-site-header {
+  .play12-main:has(> .is-proportional) > .mvp-site-header {
     height: 100%;
     padding: 0 calc(var(--main-side) + var(--main-gap)) !important;
     border-bottom: 0;
     box-shadow: inset 0 -1px #e6e1ed;
   }
-  .play12-main:not(.tutorial-main-aligned):has(> .is-proportional) .mvp-site-nav {
+  .play12-main:has(> .is-proportional) .mvp-site-nav {
     gap: clamp(12px, 2vw, 44px);
     align-self: end;
     margin-bottom: calc(var(--main-gap) - var(--main-nav-baseline-inset, 12px) +
@@ -212,11 +212,11 @@ body.play12-main #main-status:empty {display:none}
   .is-proportional :is(.main-plant,.main-melody,.main-icon-action,.main-title-form button) { border-radius: var(--main-radius-detail); }
 }
 
-.play12-main:not(.tutorial-main-aligned) .mvp-site-nav,
-.play12-main:not(.tutorial-main-aligned) .mvp-language-switch { align-items: baseline; }
-.play12-main:not(.tutorial-main-aligned) .mvp-language-switch,
-.play12-main:not(.tutorial-main-aligned) .mvp-language-switch a { padding-bottom: 0; }
-.play12-main:not(.tutorial-main-aligned) .mvp-site-nav > .mvp-language-switch { padding-bottom: 8px; }
+.play12-main .mvp-site-nav,
+.play12-main .mvp-language-switch { align-items: baseline; }
+.play12-main .mvp-language-switch,
+.play12-main .mvp-language-switch a { padding-bottom: 0; }
+.play12-main .mvp-site-nav > .mvp-language-switch { padding-bottom: 8px; }
 
 body.play12-main .main-layout .main-library-heading .main-add-melody { font-size: 0; }
 body.play12-main .main-library-heading .main-add-melody::after {
@@ -398,7 +398,7 @@ html[data-device-mode="desktop"] .is-proportional + .main-footer .mvp-piano-host
 .piano-geometric .piano-key-black:is(.is-sounding,.is-input-active) .piano-key-depth { opacity: 1; }
 
 @media (min-width: 1024px) and (orientation: landscape) {
-  html[data-device-mode="desktop"] body.play12-main:not(.tutorial-main-aligned):has(> .is-proportional) {
+  html[data-device-mode="desktop"] body.play12-main:has(> .is-proportional) {
     grid-template-rows: 7% minmax(0, 74%) 19%;
   }
 
@@ -451,7 +451,7 @@ html[data-device-mode="desktop"] .is-proportional + .main-footer .mvp-piano-host
   font-weight: 700;
 }
 
-html[data-device-mode="desktop"] .play12-main .is-proportional .main-library-card:not(.tutorial-progress-card) {
+html[data-device-mode="desktop"] .play12-main .is-proportional .main-library-card {
   display: flex;
   flex-direction: column;
 }
