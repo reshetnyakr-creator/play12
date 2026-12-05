@@ -85,3 +85,17 @@ html[data-device-mode="phone-landscape"] .tutorial-main-aligned .mvp-listen-coac
 .tutorial-main-aligned .is-proportional .tutorial-identity {
   min-height:0;
 }
+
+/* Keep the lesson action above the scrollable Practice Board on short phones. */
+html[data-device-mode="phone-landscape"] .tutorial-main-aligned #onboarding-skip {
+  top: max(66px, env(safe-area-inset-top));
+}
+
+.tutorial-main-aligned #tempo-navigator[hidden] {
+  display: grid !important;
+  visibility: hidden;
+}
+
+.tutorial-main-aligned .is-three-narrow .mvp-song-card {
+  gap: 3px;
+}

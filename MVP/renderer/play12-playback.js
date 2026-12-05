@@ -576,13 +576,18 @@
       this.roundBoard?.syncProgressPresentation?.();
       const progressRailWidth = this.stage.classList?.contains?.('has-round-progress') ? 32 : 0;
       const navigatorCount = Number(Boolean(this.roundNavigator)) + Number(Boolean(this.tempoNavigator));
+      // Tutorial keeps its right-hand round labels on narrow screens. Reserve the
+      // same total gutter as Main's left-hand labels when sizing the shared slot.
+      const lessonGutter = this.tutorialProgress && !proportional
+        ? Number(this.svg.dataset.roundMarkerGap) - Number(this.svg.dataset.rightRoundMarkerGutter)
+        : 0;
       const scoreAndProgress = scoreWidth + progressRailWidth;
       const blockSlotWidth = (this.playline.querySelector?.("#playback-grid")?.offsetHeight || 30) + 8;
       // Keep controls at the previous rendered size while the notation uses the width recovered from both rails.
       const controlScale = proportional ? scoreAndProgress / (scoreAndProgress + navigatorCount * (67 - blockSlotWidth)) : 1;
       const navigatorWidth = proportional ? blockSlotWidth * controlScale : compactNavigator ? 30 : 44;
       if (compactPlayer) {
-        const unifiedBoardWidth = scoreWidth + progressRailWidth + shellPadding * 2 + (this.roundNavigator ? navigatorWidth : 0) + (this.tempoNavigator ? navigatorWidth : 0);
+        const unifiedBoardWidth = scoreAndProgress + lessonGutter + shellPadding * 2 + (this.roundNavigator ? navigatorWidth : 0) + (this.tempoNavigator ? navigatorWidth : 0);
         this.stage.style.width = `${unifiedBoardWidth}px`;
         if(localWorkspace)this.stage.parentElement.style.width=`${unifiedBoardWidth}px`;
         this.stage.dataset.playerShellPadding = String(shellPadding);
