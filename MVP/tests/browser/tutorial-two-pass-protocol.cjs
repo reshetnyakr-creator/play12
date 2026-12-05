@@ -1,1 +1,58 @@
-const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('assert/strict'),fs=require('fs');const base=process.env.PLAY12_TEST_BASE_URL||'http://127.0.0.1:8769',out=process.env.PLAY12_TEST_OUTPUT_DIR||'/tmp/play12-ru-en-rounds/two-passes';fs.mkdirSync(out,{recursive:true});(async()=>{const b=await chromium.launch({headless:true,args:['--single-process','--in-process-gpu','--disable-gpu','--disable-software-rasterizer']}),p=await b.newPage({viewport:{width:1440,height:900}}),results=[],errors=[];p.on('pageerror',e=>errors.push(e.message));await p.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());for(const locale of['ru','en']){await p.goto(base+(locale==='ru'?'/MVP/ru/':'/MVP/'));await p.waitForFunction(()=>window.play12Playback);await p.evaluate(()=>localStorage.setItem('play12.onboarding.state.v1',JSON.stringify({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-practice',highestUnlockedStep:5,inputMode:'demo',practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true,metronomeUnlocked:true,roundUnlocked:true,chooseZeroCompleted:true,cardsSetupCompleted:true})));await p.reload();await p.waitForFunction(()=>window.play12Playback);await p.locator('#onboarding-continue').click();const run=async passes=>{await p.locator('#play').click();await p.waitForFunction(passes=>{const c=play12Playback,e=c.waitingForInput||c.expectedPracticeEvent;if(e&&!c.countIn&&(!c.clock.running||c.audioContext.currentTime>=e.expectedAudioTime-.025))for(const n of e.events){c.handleNoteOn(n.midi,100,'midi',n.id);c.handleNoteOff(n.midi,'midi',n.id);}return play12Onboarding.getState().roundPasses===passes;},passes,{polling:15,timeout:45000});};const snapshot=()=>p.evaluate(()=>({passes:play12Onboarding.getState().roundPasses,caption:document.getElementById('tutorial-pass-caption').textContent,greens:[...document.querySelectorAll('[data-round-marker].is-round-success')].map(n=>+n.dataset.roundMarker),ok:!document.getElementById('round-ok12').hidden,rail:document.querySelectorAll('#round-training-progress').length}));await run(1);const first=await snapshot();assert.equal(first.ok,false);assert.equal(first.rail,0);assert.deepEqual(first.greens,[2,3,4]);await p.screenshot({path:`${out}/${locale}-pass1.png`});await p.locator('#pause').click();assert.equal((await snapshot()).passes,1);await p.reload();await p.waitForFunction(()=>window.play12Onboarding);await p.locator('#onboarding-continue').click();assert.equal((await snapshot()).passes,1);await p.locator('#restart').click();if(await p.locator('#play').isEnabled())await p.locator('#play').click();await p.waitForFunction(()=>play12Playback.clock.running||play12Playback.waitingForInput);const secondStart=await snapshot();assert.equal(secondStart.passes,1);assert.deepEqual(secondStart.greens,[]);await p.screenshot({path:`${out}/${locale}-pass2-start.png`});await p.evaluate(()=>{const c=play12Playback,e=c.waitingForInput||c.expectedPracticeEvent;if(!e)throw Error('No real expected input');const wrong=e.events[0].midi+1;c.handleNoteOn(wrong,100,'midi','wrong-second-pass');c.handleNoteOff(wrong,'midi','wrong-second-pass');});const invalid=await snapshot();assert.equal(invalid.passes,1);assert.equal(invalid.ok,false);assert.deepEqual(invalid.greens,[]);await p.locator('#pause').click();await p.locator('#restart').click();if(await p.locator('#play').isEnabled())await p.locator('#play').click();await p.waitForFunction(()=>{const c=play12Playback,e=c.waitingForInput||c.expectedPracticeEvent;if(e&&!c.countIn&&(!c.clock.running||c.audioContext.currentTime>=e.expectedAudioTime-.025))for(const n of e.events){c.handleNoteOn(n.midi,100,'midi',n.id);c.handleNoteOff(n.midi,'midi',n.id);}return play12Onboarding.getState().roundPasses===2;},null,{polling:15,timeout:45000});const second=await snapshot();assert.equal(second.ok,true);assert.deepEqual(second.greens,[2,3,4]);await p.screenshot({path:`${out}/${locale}-pass2-ok.png`});await p.waitForFunction(()=>play12Onboarding.getState().practiceGuideStage==='final-instruction');await p.locator('#playback-grid').click();await p.waitForTimeout(100);assert(await p.locator('[data-round-marker]').evaluateAll(ns=>ns.every(n=>n.getAttribute('transform')===`translate(${n.dataset.roundLeftX} ${n.dataset.roundTopY})`)));results.push({locale,first,secondStart,second,wrongSecondPassRejected:true,firstPassSurvivedReload:true,gridMarkersRemainAtTop:true});}assert.deepEqual(errors,[]);fs.writeFileSync(out+'/protocol.json',JSON.stringify({results,errors},null,2));console.log(results);await b.close();})().catch(e=>{console.error(e);process.exit(1)});
+'use strict';
+
+// Preserve the historical test entry point for the current one-pass protocol.
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const base=process.env.PLAY12_TEST_BASE_URL||'http://127.0.0.1:8769';
+const out=process.env.PLAY12_TEST_OUTPUT_DIR||'/tmp/play12-round-protocol';
+
+async function verify(browser,locale) {
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  try{
+    await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+    await page.addInitScript(()=>{
+      if (localStorage.getItem('play12.onboarding.state.v1')) return;
+      localStorage.setItem('play12.onboarding.state.v1',JSON.stringify({
+        onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-practice',highestUnlockedStep:5,
+        inputMode:'demo',practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true,
+        metronomeUnlocked:true,roundUnlocked:true,chooseZeroCompleted:true,cardsSetupCompleted:true
+      }));
+      localStorage.setItem('play12.tutorial.round-loop.v1',JSON.stringify({from:3,to:6,loop:true,precount:false,rangeKind:'manual'}));
+    });
+    await page.goto(base+(locale==='ru'?'/ru':'')+'/MVP/tutorial/');
+    await page.waitForFunction(()=>window.play12Playback);
+    await page.locator('#onboarding-continue').click();
+    await page.locator('#play').click();
+    await page.waitForFunction(()=>{
+      const c=play12Playback, expected=c.waitingForInput||c.expectedPracticeEvent;
+      if(expected&&!c.countIn&&(!c.clock.running||c.audioContext.currentTime>=expected.expectedAudioTime-.025)){
+        for(const note of expected.events){
+          c.handleNoteOn(note.midi,100,'midi',note.id);
+          c.handleNoteOff(note.midi,'midi',note.id);
+        }
+      }
+      return play12Onboarding.getState().roundPasses===1;
+    },null,{polling:15,timeout:45000});
+    const result=await page.evaluate(()=>({
+      passes:play12Onboarding.getState().roundPasses,
+      grades:[...document.querySelectorAll('[data-round-marker].is-round-success')].map(n=>Number(n.dataset.roundMarker)),
+      ok:!document.getElementById('round-ok12').hidden,
+      rail:document.querySelectorAll('#round-training-progress').length
+    }));
+    assert.deepEqual(result,{passes:1,grades:[3,4,5,6],ok:true,rail:0});
+    await page.screenshot({path:out+'/'+locale+'-range-ok.png'});
+    await page.waitForFunction(()=>play12Onboarding.getState().practiceGuideStage==='final-instruction');
+    await page.locator('#playback-grid').click();
+    assert(await page.locator('[data-round-marker]').evaluateAll(markers=>markers.every(marker=>
+      marker.getAttribute('transform')===`translate(${marker.dataset.roundRightX} ${marker.dataset.roundTopY})`)));
+    return {locale,...result};
+  }finally{await page.close();}
+}
+(async()=>{
+  fs.mkdirSync(out,{recursive:true});
+  const browser=await chromium.launch({executablePath:process.env.PLAY12_TEST_CHROMIUM,args:['--disable-gpu']});
+  try{const results=await Promise.all(['ru','en'].map(lang=>verify(browser,lang)));
+    fs.writeFileSync(out+'/protocol.json',JSON.stringify(results,null,2));console.log(results);}
+  finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

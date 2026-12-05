@@ -347,7 +347,7 @@
     const rightRibbonSpace = (cfg.reserveRibbonGutters || hasRightRibbons) ? ribbonWidth + ribbonGap : 0;
     const markerDiameter = cfg.roundMarkerDiameter * cfg.zoom;
     const markerGap = cfg.roundMarkerGap * cfg.zoom;
-    const markerEdgeInset = global.__PLAY12_MAIN__ || cfg.onboardingLayout ? Math.min(markerGap / 2, 3 * cfg.zoom) : 0;
+    const markerEdgeInset = global.__PLAY12_MAIN__ || cfg.tutorial ? Math.min(markerGap / 2, 3 * cfg.zoom) : 0;
     const rightMarkerGap = markerEdgeInset ? Math.min(markerGap - markerEdgeInset, 3 * cfg.zoom) : markerGap;
     const rightMarkerGutter = Math.min(markerGap, rightMarkerGap + 3 * cfg.zoom);
     const noteFieldWidth = totalWidth + edgePadding * 2 + leftRibbonSpace + rightRibbonSpace;
@@ -620,8 +620,9 @@
       if (round.end <= firstRow * stepQ || round.start >= lastRow * stepQ) continue;
       const measureY = yAt(round.end);
       const measureHeight = project(round.end)-project(round.start);
-      make("rect", { "data-round-field": index + 1, x: 0, y: measureY, width: handWidth, height: measureHeight, rx: width * cfg.radiusRatio, fill: "none", stroke: "#6B7280", "stroke-opacity": 0.28, "stroke-width": 1 });
-      make("rect", { "data-round-field": index + 1, x: rightStart, y: measureY, width: handWidth, height: measureHeight, rx: width * cfg.radiusRatio, fill: "none", stroke: "#6B7280", "stroke-opacity": 0.28, "stroke-width": 1 });
+      const rangeTarget = cfg.tutorial ? {"data-round-field": index + 1} : {};
+      make("rect", { ...rangeTarget, x: 0, y: measureY, width: handWidth, height: measureHeight, rx: width * cfg.radiusRatio, fill: "none", stroke: "#6B7280", "stroke-opacity": 0.28, "stroke-width": 1 });
+      make("rect", { ...rangeTarget, x: rightStart, y: measureY, width: handWidth, height: measureHeight, rx: width * cfg.radiusRatio, fill: "none", stroke: "#6B7280", "stroke-opacity": 0.28, "stroke-width": 1 });
     }
     for (const item of countLabels) {
       const countClass = item.primary ? "play12-count play12-count-primary" : item.beat ? "play12-count play12-count-beat" : "play12-count play12-count-and";

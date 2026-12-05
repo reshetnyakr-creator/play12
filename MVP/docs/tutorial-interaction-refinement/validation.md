@@ -35,6 +35,8 @@
 | Область раундов | [RU](evidence/ru-score.webp) | [EN](evidence/en-score.webp) |
 | Начальная граница | [RU](evidence/ru-from-marker.webp) | [EN](evidence/en-from-marker.webp) |
 | Конечная граница | [RU](evidence/ru-to-marker.webp) | [EN](evidence/en-to-marker.webp) |
+| Раунд 4 в горизонтальной компоновке телефона | [RU](evidence/ru-phone-round-4.webp) | [EN](evidence/en-phone-round-4.webp) |
+| Раунд 5 в горизонтальной компоновке телефона | [RU](evidence/ru-phone-round-5.webp) | [EN](evidence/en-phone-round-5.webp) |
 | Составной элемент на телефоне | [RU](evidence/ru-phone-from-control.webp) | [EN](evidence/en-phone-from-control.webp) |
 | Тренировка 3–6 | [RU](evidence/ru-range-practice.webp) | [EN](evidence/en-range-practice.webp) |
 | Подсказка при затруднении | [RU](evidence/ru-retry-help.webp) | [EN](evidence/en-retry-help.webp) |

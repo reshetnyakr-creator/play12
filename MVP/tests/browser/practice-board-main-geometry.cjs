@@ -8,7 +8,7 @@ if(!['127.0.0.1','localhost'].includes(new URL(base).hostname))throw Error('Loca
 fs.mkdirSync(out,{recursive:true});
 
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.PLAY12_TEST_CHROMIUM,args:['--no-zygote','--single-process','--disable-gpu']});
+ const browser=await chromium.launch({executablePath:process.env.PLAY12_TEST_CHROMIUM,args:['--disable-gpu']});
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   const errors=[],results=[];
@@ -28,7 +28,7 @@ fs.mkdirSync(out,{recursive:true});
    await page.goto(base+route+'import/');
    await page.locator('#import-file-button').waitFor();
    const help=page.locator('.import-help-dialog button');
-   if(await help.isVisible())await help.click();
+   if(locale==='ru'||await help.isVisible())await help.click();
    await page.locator('#file').setInputFiles('MVP/tests/fixtures/piano-workspace.musicxml');
    await page.locator('#file-source').click();
    await page.locator('#save').click();

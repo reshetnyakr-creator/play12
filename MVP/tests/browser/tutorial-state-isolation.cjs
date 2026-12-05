@@ -8,7 +8,7 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname));
 fs.mkdirSync(out,{recursive:true});
 
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.PLAY12_TEST_CHROMIUM,args:['--no-zygote','--single-process','--disable-gpu']});
+ const browser=await chromium.launch({executablePath:process.env.PLAY12_TEST_CHROMIUM,args:['--disable-gpu']});
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());

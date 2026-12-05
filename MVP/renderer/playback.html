@@ -434,7 +434,7 @@
       const render = resolution => emptyMain ? Play12Renderer.renderEmpty(scoreRoot, {
         roundMarkerPlacement:rightMarkers ? "right-top" : "left-top"
       }) : Play12Renderer[savedCompositionId && mainMode ? "renderWindowed" : "render"](score, scoreRoot, {
-        measureCount: reviewMeasureCount, gridResolution: resolution, grabMetricDetail: mainMode, candidatePreview: false, candidateDebug: false,
+        measureCount: reviewMeasureCount, gridResolution: resolution, tutorial: tutorialMode, grabMetricDetail: mainMode, candidatePreview: false, candidateDebug: false,
         segments: repetitionSegments, reserveRibbonGutters: mainMode, roundMarkerPlacement: mainMode || !compositionReviewMode ? 'left-top' : 'side',
         ...(rightMarkers ? {roundMarkerPlacement: 'right-top'} : {}),
         onboardingLayout: !savedCompositionId, editorTimeline: !!savedCompositionId, unassignedDisplay: !!savedCompositionId, wrapCycles: !!savedCompositionId, noteSelectionEnabled: saintsReviewMode || mainMode,
