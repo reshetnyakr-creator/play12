@@ -1,0 +1,317 @@
+[
+  {
+    "from": 2,
+    "to": 4,
+    "minX": 3,
+    "minY": 90.98773193359375,
+    "frameCount": 329,
+    "opening": [
+      {
+        "position": 4.061814058956918,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 116
+      },
+      {
+        "position": 4.0966439909297065,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 112.90740966796875
+      },
+      {
+        "position": 4.177913832199547,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 110.3067626953125
+      },
+      {
+        "position": 4.259183673469389,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 109.19219970703125
+      },
+      {
+        "position": 4.294013605442178,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 106.591552734375
+      },
+      {
+        "position": 4.37528344671202,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 103.99090576171875
+      },
+      {
+        "position": 4.45655328798186,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 102.5048828125
+      },
+      {
+        "position": 4.502993197278913,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 99.90423583984375
+      },
+      {
+        "position": 4.5842630385487535,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 97.3035888671875
+      },
+      {
+        "position": 4.653922902494331,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 96.18902587890625
+      },
+      {
+        "position": 4.7003628117913845,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 93.58837890625
+      },
+      {
+        "position": 4.781632653061225,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 90.98773193359375
+      }
+    ]
+  },
+  {
+    "from": 3,
+    "to": 6,
+    "minX": 3,
+    "minY": 92.10232543945312,
+    "frameCount": 331,
+    "opening": [
+      {
+        "position": 8.026984126984125,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 116
+      },
+      {
+        "position": 8.108253968253969,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 112.53585815429688
+      },
+      {
+        "position": 8.143083900226756,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 111.42132568359375
+      },
+      {
+        "position": 8.259183673469387,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 108.8206787109375
+      },
+      {
+        "position": 8.305623582766437,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 106.22003173828125
+      },
+      {
+        "position": 8.38689342403628,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 105.10549926757812
+      },
+      {
+        "position": 8.421723356009068,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 102.50485229492188
+      },
+      {
+        "position": 8.502993197278911,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 99.90420532226562
+      },
+      {
+        "position": 8.537823129251699,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 98.7896728515625
+      },
+      {
+        "position": 8.619092970521542,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 96.18902587890625
+      },
+      {
+        "position": 8.70036281179138,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 93.58837890625
+      },
+      {
+        "position": 8.781632653061223,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 92.10232543945312
+      }
+    ]
+  },
+  {
+    "from": 1,
+    "to": 3,
+    "minX": 3,
+    "minY": 91.3592529296875,
+    "frameCount": 325,
+    "opening": [
+      {
+        "position": 0.05020408163264989,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 116
+      },
+      {
+        "position": 0.1314739229024937,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 111.7928466796875
+      },
+      {
+        "position": 0.17791383219954326,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 110.3067626953125
+      },
+      {
+        "position": 0.2591836734693871,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 107.70611572265625
+      },
+      {
+        "position": 0.3404535147392238,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 105.10546875
+      },
+      {
+        "position": 0.37528344671201097,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 103.99090576171875
+      },
+      {
+        "position": 0.4565532879818548,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 101.39031982421875
+      },
+      {
+        "position": 0.5378231292516986,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 98.7896728515625
+      },
+      {
+        "position": 0.5726530612244858,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 97.67510986328125
+      },
+      {
+        "position": 0.6539229024943296,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 95.074462890625
+      },
+      {
+        "position": 0.7351927437641663,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 92.47381591796875
+      },
+      {
+        "position": 0.7700226757369606,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 3,
+        "verticalClearance": 91.3592529296875
+      }
+    ]
+  }
+]

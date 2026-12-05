@@ -56,7 +56,7 @@
     stage.classList.add(tempo?'has-tempo-navigator':'has-round-navigator');
 
     let index=-1,travel=0,gesture=null,frame=0,blocked=false,author=null,original=false,label=null,positionForOutline=null;
-    const smooth=()=>!tempo&&(playback.controller?.tutorialProgress || (global.__PLAY12_MAIN__ && global.Play12Responsive?.state==="desktop"));
+    const smooth=()=>!tempo&&(playback.tutorialProgress || (global.__PLAY12_MAIN__ && global.Play12Responsive?.state==="desktop"));
     let musicalPosition=playback.clock.position, arrowMotion;
     const steps=()=>smooth()?rounds.length:last;
     const offset=i=>last?travel*i/steps():0;

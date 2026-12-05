@@ -1,0 +1,205 @@
+{
+  "results": [
+    {
+      "id": "ru-1440x900",
+      "width": 445.98779296875,
+      "height": 108,
+      "styles": [
+        [
+          "23.7037px",
+          "6px",
+          "0px"
+        ],
+        [
+          "16px",
+          "0px",
+          "normal"
+        ]
+      ],
+      "radius": 19.98404697201013,
+      "proportional": true,
+      "device": "desktop"
+    },
+    {
+      "id": "ru-1180x820",
+      "width": 365.9970703125,
+      "height": 98.4000244140625,
+      "styles": [
+        [
+          "26.0163px",
+          "6px",
+          "0px"
+        ],
+        [
+          "16px",
+          "0px",
+          "normal"
+        ]
+      ],
+      "radius": 20.003969706661962,
+      "proportional": true,
+      "device": "tablet-landscape"
+    },
+    {
+      "id": "ru-820x1180",
+      "width": 425.5,
+      "height": 137,
+      "styles": [
+        [
+          "24px",
+          "6px",
+          "0px"
+        ],
+        [
+          "16px",
+          "0px",
+          "normal"
+        ]
+      ],
+      "radius": 23.971830985915492,
+      "proportional": false,
+      "device": "tablet-portrait"
+    },
+    {
+      "id": "ru-667x375",
+      "width": 425.5,
+      "height": 156,
+      "styles": [
+        [
+          "24px",
+          "6px",
+          "0px"
+        ],
+        [
+          "16px",
+          "0px",
+          "normal"
+        ]
+      ],
+      "radius": 23.971830985915492,
+      "proportional": false,
+      "device": "phone-landscape"
+    },
+    {
+      "id": "ru-375x667",
+      "width": 369,
+      "height": 156,
+      "styles": [
+        [
+          "24px",
+          "6px",
+          "0px"
+        ],
+        [
+          "16px",
+          "0px",
+          "normal"
+        ]
+      ],
+      "radius": 24,
+      "proportional": false,
+      "device": "phone-portrait"
+    },
+    {
+      "id": "en-1440x900",
+      "width": 445.98779296875,
+      "height": 108,
+      "styles": [
+        [
+          "23.7037px",
+          "6px",
+          "0px"
+        ],
+        [
+          "16px",
+          "0px",
+          "normal"
+        ]
+      ],
+      "radius": 19.98404697201013,
+      "proportional": true,
+      "device": "desktop"
+    },
+    {
+      "id": "en-1180x820",
+      "width": 365.9970703125,
+      "height": 98.4000244140625,
+      "styles": [
+        [
+          "26.0163px",
+          "6px",
+          "0px"
+        ],
+        [
+          "16px",
+          "0px",
+          "normal"
+        ]
+      ],
+      "radius": 20.003969706661962,
+      "proportional": true,
+      "device": "tablet-landscape"
+    },
+    {
+      "id": "en-820x1180",
+      "width": 425.5,
+      "height": 137,
+      "styles": [
+        [
+          "24px",
+          "6px",
+          "0px"
+        ],
+        [
+          "16px",
+          "0px",
+          "normal"
+        ]
+      ],
+      "radius": 23.971830985915492,
+      "proportional": false,
+      "device": "tablet-portrait"
+    },
+    {
+      "id": "en-667x375",
+      "width": 425.5,
+      "height": 156,
+      "styles": [
+        [
+          "24px",
+          "6px",
+          "0px"
+        ],
+        [
+          "16px",
+          "0px",
+          "normal"
+        ]
+      ],
+      "radius": 23.971830985915492,
+      "proportional": false,
+      "device": "phone-landscape"
+    },
+    {
+      "id": "en-375x667",
+      "width": 369,
+      "height": 156,
+      "styles": [
+        [
+          "24px",
+          "6px",
+          "0px"
+        ],
+        [
+          "16px",
+          "0px",
+          "normal"
+        ]
+      ],
+      "radius": 24,
+      "proportional": false,
+      "device": "phone-portrait"
+    }
+  ],
+  "errors": []
+}

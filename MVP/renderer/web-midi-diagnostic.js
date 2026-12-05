@@ -109,6 +109,7 @@
       return () => this.inputInterceptors.delete(listener);
     }
 
+    // A musical interception bypasses command routing but retains normal Note On/Off.
     interceptInput(message, source, token) {
       for (const listener of this.inputInterceptors) {
         const result = listener({ type: message.noteOn ? "note-on" : "note-off", midiNote: message.note,

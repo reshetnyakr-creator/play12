@@ -50,8 +50,9 @@
         for (const element of currentTargets.filter(Boolean)) {
           let r = element.getBoundingClientRect();
           if (element.matches?.('[data-round-field],[data-round-marker]')) {
-            const clip = element.closest('.playback-score')?.getBoundingClientRect();
-            if (clip) {
+            for (const selector of ['.playback-score','.playback-stage','.training-zone']) {
+              const clip = element.closest(selector)?.getBoundingClientRect();
+              if (!clip) continue;
               const left = Math.max(r.left,clip.left), right = Math.min(r.right,clip.right);
               const top = Math.max(r.top,clip.top), bottom = Math.min(r.bottom,clip.bottom);
               r = {left,right,top,bottom,width:right-left,height:bottom-top};

@@ -1192,7 +1192,7 @@
       if(stage==='round-go4'&&detail.action==='navigate'&&detail.currentRound===4)completeRoundControlTask('round-loop-info');
       if((stage==='round-loop-info'||stage==='round-loop')&&detail.action==='loop-on'&&detail.loop)completeRoundControlTask('round-range');
       if(stage==='round-range'&&detail.action==='range'&&detail.loop&&detail.from===trainingFrom&&detail.to===trainingTo)completeRoundControlTask('round-precount-info');
-      if(stage==='round-precount'&&detail.action==='precount'&&detail.precount)rewardSuccess('round-precount',prepareRoundPractice);
+      if((stage==='round-precount-info'||stage==='round-precount')&&detail.action==='precount'&&detail.precount)rewardSuccess('round-precount',prepareRoundPractice);
       if(['metronome-play','metronome-playing'].includes(state.practiceGuideStage)){resetMetronomeSeries();metronomeAttempt.active=false;}
       if (state.practiceGuideStage === 'round-practice' && ['navigate', 'range', 'loop-off'].includes(event.detail.action)) {
         roundTraining.attemptInFlight = false;

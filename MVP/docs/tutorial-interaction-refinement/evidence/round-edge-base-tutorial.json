@@ -1,0 +1,107 @@
+[
+  {
+    "from": 2,
+    "to": 4,
+    "minX": 0,
+    "minY": 92.102294921875,
+    "frameCount": 329,
+    "opening": [
+      {
+        "position": 4.026984126984127,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 116
+      },
+      {
+        "position": 4.108253968253967,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 112.535888671875
+      },
+      {
+        "position": 4.189523809523809,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 109.93524169921875
+      },
+      {
+        "position": 4.224353741496598,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 108.8206787109375
+      },
+      {
+        "position": 4.30562358276644,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 106.22003173828125
+      },
+      {
+        "position": 4.340453514739229,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 105.10546875
+      },
+      {
+        "position": 4.421723356009069,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 102.5048828125
+      },
+      {
+        "position": 4.5029931972789115,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 101.018798828125
+      },
+      {
+        "position": 4.549433106575963,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 98.41815185546875
+      },
+      {
+        "position": 4.619092970521541,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 96.18902587890625
+      },
+      {
+        "position": 4.665532879818594,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 94.70294189453125
+      },
+      {
+        "position": 4.746802721088434,
+        "precount": false,
+        "running": true,
+        "width": 22,
+        "horizontalClearance": 0,
+        "verticalClearance": 92.102294921875
+      }
+    ]
+  }
+]

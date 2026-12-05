@@ -52,6 +52,22 @@ function make(events=[['R',72,0],['L',48,0],['L',50,1],['R',74,2]], zero=24, met
   return {c,window,sandbox,scheduled};
 }
 function configure(c,left=false,right=true){c.setPracticeSettings({practiceModeEnabled:true,practiceLeftHandEnabled:left,practiceRightHandEnabled:right});}
+test('Visibility change cancels metronome sources without changing BPM or restarting on return',()=>{
+  const {c,sandbox}=make(undefined,24,true);
+  c.setMetronome(true);
+  assert(c.metronomeAudio.sources.size>0);
+  const bpm=c.clock.bpm;
+  sandbox.document.visibilityState='hidden';
+  sandbox.document.handlers.visibilitychange();
+  assert.equal(c.metronomeInput.checked,false);
+  assert.equal(c.metronomeAudio.sources.size,0);
+  assert.equal(c.metronomeAudio.pendingBeatVisuals.length,0);
+  sandbox.document.visibilityState='visible';
+  sandbox.document.handlers.visibilitychange();
+  assert.equal(c.metronomeInput.checked,false);
+  assert.equal(c.clock.bpm,bpm);
+});
+
 test('RH user / LH robot; wrong note waits and correct mouse Note On resumes',async()=>{
   const {c,scheduled}=make();configure(c);await c.play();
   assert.equal(c.waitingForInput.start,0);assert.deepEqual(scheduled.map(e=>e.hand),['L']);
