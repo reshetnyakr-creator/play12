@@ -155,7 +155,9 @@
     let midiConnectState = 'choice';
     let listenPosition = 0;
     let listenPlaybackState = 'paused';
-    const spotlight = global.Play12Coach.create(root,{padding:3,feather:3,portal:true,avoidTargets:true,avoidTargetsFor:card=>!card.classList.contains('tutorial-coach-centered')||global.Play12Responsive?.state==='phone-landscape',dock:(card,target)=>card.id==='onboarding-listen-coach'&&alignedLayout?.dockCoach(card,target,card.classList.contains('tutorial-coach-centered')),reveal:target=>alignedLayout?.reveal(target)});
+    const revealCoachTarget = target => alignedLayout?.reveal(target, target?.id === 'round-loop-frame'
+      ? document.getElementById('round-range-controls') : null);
+    const spotlight = global.Play12Coach.create(root,{padding:3,feather:3,portal:true,avoidTargets:true,avoidTargetsFor:card=>!card.classList.contains('tutorial-coach-centered')||global.Play12Responsive?.state==='phone-landscape',dock:(card,target)=>card.id==='onboarding-listen-coach'&&alignedLayout?.dockCoach(card,target,card.classList.contains('tutorial-coach-centered')),reveal:revealCoachTarget});
     // Targets describe WHERE for each instruction; card positioning is independent.
     const targetsFor = instruction => {
       const element = id => document.getElementById(id);
@@ -176,7 +178,7 @@
       return instruction ? [element(instruction)] : [];
     };
     const spotlightHint = (element, instruction, pulse = false, onReveal = null, duration) => {
-      alignedLayout?.reveal(targetsFor(instruction).find(Boolean));
+      revealCoachTarget(targetsFor(instruction).find(Boolean));
       if (!element.hidden) spotlight.show(element, () => targetsFor(instruction), pulse ? runtime?.pianoView?.mount : null,
         document.getElementById('play12-score'), onReveal, duration);
     };

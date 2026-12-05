@@ -18,7 +18,7 @@ if(kind==='main'||kind==='tutorial')source=source.replace(
   '$1unified-training-1'
 );
 if(kind==='tutorial')source=source.replace(
-  /((?:play12-(?:onboarding|round-board|coach|i18n)\.js|tutorial-layout\.css)\?v=)[^"']+/g,
+  /((?:play12-(?:onboarding|round-board|coach|i18n)\.js|tutorial-layout\.(?:js|css))\?v=)[^"']+/g,
   '$1spotlight-loop-1'
 );
 document.open();document.write(source);document.close();

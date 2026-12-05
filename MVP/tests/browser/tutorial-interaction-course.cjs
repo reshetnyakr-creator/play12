@@ -140,8 +140,10 @@ await p.waitForFunction(()=>{
   const bounds=id=>document.getElementById(id).getBoundingClientRect();
   const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
   const c=card.getBoundingClientRect(), controls=bounds('round-range-controls'), range=frame.getBoundingClientRect();
+  const zone=frame.closest('.training-zone').getBoundingClientRect();
+  const visibleInZone=r=>r.left>=0 && r.right<=innerWidth && r.top>=zone.top-1 && r.bottom<=zone.bottom+1;
   return card.classList.contains('has-dismiss-timer') && !frame.hidden &&
-    range.width>0 && controls.left>=0 && controls.right<=innerWidth &&
+    range.width>0 && visibleInZone(controls) && visibleInZone(range) &&
     !intersects(c,controls) && !intersects(c,range) &&
     document.querySelectorAll('.mvp-coach-spotlight mask g rect').length>=2;
 },null,{timeout:5000});
