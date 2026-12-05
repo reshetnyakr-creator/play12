@@ -597,7 +597,7 @@
           this.playline.style.setProperty("--main-control-scale", String(controlScale));
         }
         this.stage.style.setProperty('--mvp-score-start',`${shellPadding+(this.tempoNavigator?navigatorWidth:0)}px`);
-        this.stage.style.setProperty('--mvp-score-width',`${scoreWidth}px`);
+        this.stage.style.setProperty('--mvp-score-width',`${scoreWidth + lessonGutter}px`);
         this.stage.style.setProperty('--mvp-progress-rail-width',`${progressRailWidth}px`);
         document.documentElement?.style.setProperty('--mvp-unified-board-width', `${unifiedBoardWidth}px`);
         this.playline.style.setProperty("--mvp-note-field-width", `${noteFieldWidth}px`);

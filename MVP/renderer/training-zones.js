@@ -97,7 +97,8 @@ function create({runtime,root,playbackHost,pianoHost,footer,zones,helpers}){
     root.style.setProperty('--training-library-height','');
     return;
   }
-  const bottom=doc.getElementById('playline').getBoundingClientRect().bottom;
+  const lessonScroll=runtime.playback.tutorialProgress ? center.scrollTop : 0;
+  const bottom=doc.getElementById('playline').getBoundingClientRect().bottom+lessonScroll;
   const top=library.getBoundingClientRect().top;
   root.style.setProperty('--training-library-height',Math.max(64,bottom-top)+'px');
  }

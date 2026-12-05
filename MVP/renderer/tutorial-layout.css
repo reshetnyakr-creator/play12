@@ -99,3 +99,7 @@ html[data-device-mode="phone-landscape"] .tutorial-main-aligned #onboarding-skip
 .tutorial-main-aligned .is-three-narrow .mvp-song-card {
   gap: 3px;
 }
+
+.tutorial-main-aligned .music-workspace .playback-score {
+  width: var(--mvp-score-width);
+}
