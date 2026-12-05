@@ -252,6 +252,19 @@ test('Unlocked steps navigate without progress loss; Continue chooses 3 after re
   h.node('progress2').handlers.click();assert.equal(h.root.dataset.onboardingStep,'CHOOSE_ZERO');h.node('progress3').handlers.click();assert.equal(h.root.dataset.onboardingStep,'TRY_IT_YOURSELF');
   assert.equal(h.values.get('play12.zero_note.midi'),'26');assert.equal(h.values.get('play12.zero_note.pitch_class'),'2');
 });
+test('Recalibrating MIDI returns to the current exercise without changing the guide',()=>{
+  let begin=0;
+  const midi={enable(){},beginCalibration(){begin++;},currentStatus:{status:'connected'}};
+  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-setup',roundUnlocked:true,
+    highestUnlockedStep:5,midiVerified:true,inputMode:'midi'},midi);
+  h.controller.continueSession();
+  h.window.dispatchEvent({type:'play12:manual-recalibrate'});
+  assert.equal(begin,1);
+  assert.equal(h.controller.getState().onboardingStep,'MIDI_CONNECT');
+  h.node('#onboarding-midi-calibration-continue').handlers.click();
+  assert.equal(h.controller.getState().onboardingStep,'TRY_IT_YOURSELF');
+  assert.equal(h.controller.getState().practiceGuideStage,'round-setup');
+});
 test('Returning verified MIDI checks current availability and reconnects without tutorial',()=>{
   let listener, calls=0;
   const midi={currentStatus:{status:'no-input'},enable(){calls++;listener({status:'no-input'});},addStatusListener(fn){listener=fn;return ()=>{};}};
@@ -629,6 +642,23 @@ test('Function transport commands follow button availability through Pre-count, 
 });
 function roundFixture(h){h.c.practiceEvents=h.c.rounds.map(r=>({start:r.start,events:[{hand:'R',midi:72}],matchedPitches:new Set(),candidateStartedAt:null,completed:false}));}
 function creditRound(h,round){const r=h.c.rounds[round-1],notes=h.c.practiceEvents.filter(e=>e.start>=r.start&&e.start<r.end);for(const e of notes)h.window.dispatchEvent({type:'play12:practice-event-complete',detail:{round,position:e.start,roundComplete:e===notes.at(-1),expectedCount:notes.length,source:'user'}});}
+test('Five failed 3–6 passes suggest slowing down without changing BPM or crediting the task',()=>{
+  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-practice',roundUnlocked:true,
+    metronomeUnlocked:true,practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true,highestUnlockedStep:5,inputMode:'demo'});
+  h.c.rounds=Array.from({length:8},(_,i)=>({start:i,end:i+1}));
+  h.c.loopInput.checked=true;h.c.loopStartInput.value='2';h.c.loopEndInput.value='5';
+  h.controller.continueSession();
+  const bpm=h.c.clock.bpm;
+  for(let i=0;i<5;i++){
+    h.window.dispatchEvent({type:'play12:musical-attempt-start',detail:{position:2}});
+    h.window.dispatchEvent({type:'play12:practice-wrong-input',detail:{expectedStart:2}});
+    h.window.dispatchEvent({type:'play12:practice-loop-complete',detail:{practice:true,from:2,to:5}});
+  }
+  assert.match(h.node('#onboarding-listen-prompt').innerHTML,/Try slowing down/);
+  assert.equal(h.c.clock.bpm,bpm);
+  assert.equal(h.controller.getState().roundPasses,0);
+  assert(!h.controller.getState().successes['round-song']);
+});
 test('Round training ignores Count-in, starts at music, and invalidates wrong input',()=>{
   const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-practice',roundUnlocked:true,metronomeUnlocked:true,practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true,highestUnlockedStep:5,inputMode:'demo'});
   h.c.rounds=Array.from({length:9},(_,i)=>({start:i,end:i+1,beatQuarters:1,beats:4,measureQuarters:4}));h.controller.continueSession();roundFixture(h);

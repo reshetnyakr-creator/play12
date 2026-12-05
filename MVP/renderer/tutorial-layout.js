@@ -53,12 +53,14 @@ function create({runtime,root}){
   const midiPanel=G.Play12TrainingShell.mountMidiPanel(pianoHost,{rangeAction,action});
   const ru=G.Play12I18n?.isRu?.();
   const midi=runtime.midiDiagnostic;
+  rangeAction.addEventListener('click',()=>G.dispatchEvent(new CustomEvent('play12:manual-recalibrate')));
   const toggleMidi=()=>midi?.currentStatus?.status==='connected' ? midi.disconnect() : midi?.enable({reacquire:true});
   action.addEventListener('click',toggleMidi);
   narrowAction.addEventListener('click',toggleMidi);
   function updateStatus() {
    const status=midi?.currentStatus?.status||'no-input';
    const connected=status==='connected';
+   rangeAction.disabled=!connected;
    action.disabled=narrowAction.disabled=!midi || status==='requesting' || status==='unavailable';
    midiPanel.panel.dataset.connected=String(connected);
    label.dataset.midiStatus=status;

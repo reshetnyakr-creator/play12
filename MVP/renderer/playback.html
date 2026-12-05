@@ -610,12 +610,15 @@
         window.dispatchEvent(new CustomEvent('play12:zero-ui-candidate'));
       };
       const beginZeroSelection = () => {
+        const guide=tutorialMode?window.play12Onboarding?.getState():null;
+        const prepared=guide?.onboardingStep==='CHOOSE_ZERO' && guide.preparedZero;
         if (window.play12Playback.practiceEnabled()) window.play12Playback.requestPause();
         choosingZero = true;
         zeroChooser.dataset.choosingZero = 'true';
         zeroChooser.hidden = false;
         waitForZero();
         window.dispatchEvent(new CustomEvent('play12:zero-ui-open'));
+        if(prepared)previewZero(window.play12Playback.runtimeZeroNote,'mouse');
       };
       window.play12Playback.addNoteListener(event => {
         if (event.type === 'note-on' && event.velocity > 0) previewZero(event.midiNote, event.source);

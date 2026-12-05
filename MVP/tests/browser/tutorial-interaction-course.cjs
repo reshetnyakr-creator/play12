@@ -5,6 +5,8 @@ const base=process.env.PLAY12_TEST_BASE_URL||'http://127.0.0.1:8768',out=process
 const key=async midi=>{const l=p.locator(`.piano-key[data-midi="${midi}"]`),r=await l.boundingBox();await l.click({position:{x:r.width/2,y:r.height*.9}});};
 const geometry=async()=>{const a=await p.evaluate(()=>({piano:document.getElementById('piano-view').getBoundingClientRect().toJSON(),w:innerWidth,h:innerHeight,scroll:document.documentElement.scrollWidth}));assert(a.piano.x>=-1&&a.piano.right<=a.w+1&&a.piano.bottom<=a.h+1&&a.scroll<=a.w,JSON.stringify(a));return a;};
 const explore = process.env.PLAY12_TEST_EXPLORE === '1';
+const wrongRange = process.env.PLAY12_TEST_WRONG_RANGE === '1';
+const interrupt = process.env.PLAY12_TEST_INTERRUPT === '1';
 const targetOnly = process.env.PLAY12_TEST_TARGET_ONLY === '1';
 const skipMusic = process.env.PLAY12_TEST_SKIP_MUSIC === '1';
 const isEnglish = process.env.PLAY12_TEST_LOCALE === 'en';
@@ -102,7 +104,7 @@ if(explore){
   await p.locator('#practice-board-mode').click();
   await p.locator('#practice-left-hand').click();
   await p.locator('#round-loop-toggle').click();
-  await selectRange(3,6);
+  await selectRange(wrongRange?2:3,wrongRange?5:6);
   await shot('01-early-practice');
   await zone(1);
   await p.locator('#playback-grid').click();
@@ -114,7 +116,7 @@ if(explore){
   assert.equal((await state()).onboardingStep,'LISTEN_AND_CONTROL');
   assert(!(await state()).successes['zero-confirmed']);
   assert(explored.practice.practiceModeEnabled && !explored.practice.practiceLeftHandEnabled && explored.metronome);
-  assert.deepEqual([explored.loop.from,explored.loop.to,explored.loop.loop],[3,6,true]);
+  assert.deepEqual([explored.loop.from,explored.loop.to,explored.loop.loop],wrongRange?[2,5,true]:[3,6,true]);
 }
 await p.keyboard.press('p');await p.waitForFunction(()=>play12Onboarding.getState().successes?.['listen-play']);assert(await p.locator('#round-ok12').isVisible());checks.push('native P -> actual musical start -> OK12');await p.waitForFunction(()=>play12Playback.clock.position>5);await p.locator('#pause').click();await p.waitForFunction(()=>play12Onboarding.getState().pauseLearned);await p.locator('#play').click();await p.waitForFunction(()=>play12Onboarding.getState().onboardingStep==='CHOOSE_ZERO',null,{timeout:45000});await noMarks();
 assert.equal((await state()).zeroSetupStage,'intro');assert(!await p.locator('#zero-chooser').isVisible());await p.waitForFunction(()=>{
@@ -129,7 +131,7 @@ assert.equal((await state()).zeroSetupStage,'intro');assert(!await p.locator('#z
   return coach.dataset.target==='choose-zero' && coach.classList.contains('has-dismiss-timer') &&
     includesCenter('onboarding-choose-zero') && !includesCenter('onboarding-skip');
 },null,{timeout:5000});
-await skipButton.click({trial:true});await shot('02-zero-intro');await p.waitForFunction(()=>play12Onboarding.getState().zeroSetupStage==='button');await shot('02-zero-button');await p.locator('#onboarding-choose-zero').click();await shot('02-zero-keyboard');await key(explore?62:60);await shot('02-zero-confirm');assert(await p.evaluate(()=>{const r=document.getElementById('use-zero').getBoundingClientRect();return !!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).closest('#use-zero');}));await p.locator('#use-zero').click();assert((await state()).successes['zero-confirmed']);await p.waitForTimeout(1000);await p.locator('#cards-ready').click();await key(await p.evaluate(()=>play12Playback.pianoView.midiForCard('1',2)));await key(await p.evaluate(()=>play12Playback.pianoView.midiForCard('2',3)));await guide('practice-info');await geometry();
+await skipButton.click({trial:true});await shot('02-zero-intro');await p.waitForFunction(()=>play12Onboarding.getState().zeroSetupStage==='button');await shot('02-zero-button');await p.locator('#onboarding-choose-zero').click();await shot('02-zero-keyboard');if(explore)await p.waitForFunction(()=>play12Onboarding.getState().zeroSetupStage==='confirm');else await key(60);await shot('02-zero-confirm');assert(await p.evaluate(()=>{const r=document.getElementById('use-zero').getBoundingClientRect();return !!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).closest('#use-zero');}));await p.locator('#use-zero').click();assert((await state()).successes['zero-confirmed']);await p.waitForTimeout(1000);await p.locator('#cards-ready').click();await key(await p.evaluate(()=>play12Playback.pianoView.midiForCard('1',2)));await key(await p.evaluate(()=>play12Playback.pianoView.midiForCard('2',3)));await guide('practice-info');await geometry();
 const practice=async()=>p.evaluate(()=>play12Playback.getPracticeSettings());
 if(explore){
   const retained=await earlySettings();
@@ -137,7 +139,7 @@ if(explore){
   assert.equal(retained.zero,explored.zero);
   assert.equal(retained.grid,explored.grid);
   assert.deepEqual(retained.practice,explored.practice);
-  assert.deepEqual([retained.loop.from,retained.loop.to,retained.loop.loop],[3,6,true]);
+  assert.deepEqual([retained.loop.from,retained.loop.to,retained.loop.loop],wrongRange?[2,5,true]:[3,6,true]);
   await shot('03-preconfigured-spotlight');
   await guide('ready');
   assert(!(await state()).successes['practice-song']);
@@ -215,7 +217,7 @@ assert.equal(await p.locator('#round-to').innerText(),'6');
 assert.deepEqual(await p.locator('[data-lesson-boundary]').evaluateAll(nodes=>nodes.map(n=>n.dataset.round)),['3','6']);
 const displayedSetup=await rangeSetup();
 await shot('05-range-demo');
-if(explore){
+if(explore && !wrongRange){
   await guide('round-practice');
   assert.deepEqual([(await rangeSetup()).from,(await rangeSetup()).to,(await rangeSetup()).loop],[3,6,true]);
   assert(!(await state()).successes['round-song']);
@@ -227,6 +229,31 @@ if(explore){
   if(!(await rangeSetup()).loop)await p.locator('#round-loop-toggle').click();
   await selectRange(3,6);
 }
-assert.equal((await rangeSetup()).precount,false);await guide('round-practice');await shot('05-round-practice');if (skipMusic) await skipTask('rounds','final-instruction');
+assert.equal((await rangeSetup()).precount,false);await guide('round-practice');await shot('05-round-practice');
+if(interrupt){
+  const start = async () => {
+    await zone(1);
+    await p.locator('#play').click();
+    await p.waitForFunction(()=>play12Playback.waitingForInput || play12Playback.clock.running);
+  };
+  const stillIncomplete = async () => {
+    assert.equal((await state()).onboardingStep,'TRY_IT_YOURSELF');
+    assert(!(await state()).successes['round-song']);
+  };
+  await start();await p.locator('#pause').click();await stillIncomplete();
+  await start();await p.locator('#restart').click();await stillIncomplete();
+  await start();await zone(2);await p.locator('#practice-left-hand').click();await stillIncomplete();
+  await p.locator('#practice-left-hand').click();
+  await start();await zone(2);await p.locator('#practice-board-mode').click();await stillIncomplete();
+  await p.locator('#practice-board-mode').click();
+  await start();await zone(2);await p.locator('#round-to-minus').click();await guide('round-setup');await stillIncomplete();
+  await p.locator('#round-to-plus').click();await guide('round-practice');
+  await start();await zone(2);await p.locator('#round-loop-toggle').click();await guide('round-setup');await stillIncomplete();
+  await p.locator('#round-loop-toggle').click();await guide('round-practice');
+  await start();await zone(1);await p.locator('#tempo-navigator button').first().click();await stillIncomplete();
+  await p.locator('#pause').click();
+  checks.push('Pause, Restart, changed hand, Practice, range, Loop and BPM preserve an uncompleted round task');
+}
+if (skipMusic) await skipTask('rounds','final-instruction');
 else { await perform('final-instruction');assert.equal((await state()).roundPasses,1);checks.push('one completed pass of rounds 3–6'); }await shot('06-final-instruction');if(targetOnly){assert.deepEqual(errors,[]);console.log(checks);await b.close();return;}await guide('final-practice');if (skipMusic) await skipTask('final','completed');
 else await perform('completed');assert((await state()).onboardingCompleted);await shot('06-complete');const completed=await state();for(const id of ['practice-song','metronome-on','round-song','final-song'])assert.equal(Boolean(completed.successes[id]), !skipMusic || id === 'metronome-on');assert.deepEqual(errors,[]);fs.writeFileSync(out+'/course.json',JSON.stringify({checks,errors,completed,geometry:await geometry(),input:'native browser mouse, keyboard and emulated touch on screen piano; no hardware'},null,2));console.log(checks);await b.close();})().catch(e=>{console.error(e);process.exit(1)});

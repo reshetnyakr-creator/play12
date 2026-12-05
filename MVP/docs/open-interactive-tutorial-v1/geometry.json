@@ -1,0 +1,502 @@
+[
+  {
+    "width": 1440,
+    "height": 900,
+    "isWide": true,
+    "available": [
+      [
+        "play",
+        true
+      ],
+      [
+        "pause",
+        true
+      ],
+      [
+        "restart",
+        true
+      ],
+      [
+        "onboarding-choose-zero",
+        true
+      ],
+      [
+        "playback-grid",
+        true
+      ],
+      [
+        "round-navigator",
+        true
+      ],
+      [
+        "tempo-navigator",
+        true
+      ],
+      [
+        "tempo-metronome",
+        true
+      ],
+      [
+        "practice-loop-board",
+        true
+      ],
+      [
+        "round-range-controls",
+        true
+      ],
+      [
+        "round-range-reset",
+        true
+      ],
+      [
+        "round-precount-toggle",
+        true
+      ],
+      [
+        "piano-view",
+        true
+      ]
+    ],
+    "skip": {
+      "x": 1269.015625,
+      "y": 70.1875,
+      "width": 127.78125,
+      "height": 42,
+      "top": 70.1875,
+      "right": 1396.796875,
+      "bottom": 112.1875,
+      "left": 1269.015625
+    },
+    "field": {
+      "x": 496.78125,
+      "y": 70.1875,
+      "width": 446.421875,
+      "height": 651.625,
+      "top": 70.1875,
+      "right": 943.203125,
+      "bottom": 721.8125,
+      "left": 496.78125
+    },
+    "skill": {
+      "x": 950.390625,
+      "y": 70.1875,
+      "width": 446.40625,
+      "height": 536.4375,
+      "top": 70.1875,
+      "right": 1396.796875,
+      "bottom": 606.625,
+      "left": 950.390625
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 63,
+      "top": 0,
+      "right": 1440,
+      "bottom": 63,
+      "left": 0
+    },
+    "mainMatches": true
+  },
+  {
+    "width": 1180,
+    "height": 820,
+    "isWide": true,
+    "available": [
+      [
+        "play",
+        true
+      ],
+      [
+        "pause",
+        true
+      ],
+      [
+        "restart",
+        true
+      ],
+      [
+        "onboarding-choose-zero",
+        true
+      ],
+      [
+        "playback-grid",
+        true
+      ],
+      [
+        "round-navigator",
+        true
+      ],
+      [
+        "tempo-navigator",
+        true
+      ],
+      [
+        "tempo-metronome",
+        true
+      ],
+      [
+        "practice-loop-board",
+        true
+      ],
+      [
+        "round-range-controls",
+        true
+      ],
+      [
+        "round-range-reset",
+        true
+      ],
+      [
+        "round-precount-toggle",
+        true
+      ],
+      [
+        "piano-view",
+        true
+      ]
+    ],
+    "skip": {
+      "x": 1016.828125,
+      "y": 63.28125,
+      "width": 127.78125,
+      "height": 42,
+      "top": 63.28125,
+      "right": 1144.609375,
+      "bottom": 105.28125,
+      "left": 1016.828125
+    },
+    "field": {
+      "x": 407.09375,
+      "y": 63.28125,
+      "width": 365.8125,
+      "height": 554.015625,
+      "top": 63.28125,
+      "right": 772.90625,
+      "bottom": 617.296875,
+      "left": 407.09375
+    },
+    "skill": {
+      "x": 778.796875,
+      "y": 63.28125,
+      "width": 365.8125,
+      "height": 449.734375,
+      "top": 63.28125,
+      "right": 1144.609375,
+      "bottom": 513.015625,
+      "left": 778.796875
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1180,
+      "height": 57.390625,
+      "top": 0,
+      "right": 1180,
+      "bottom": 57.390625,
+      "left": 0
+    },
+    "mainMatches": true
+  },
+  {
+    "width": 820,
+    "height": 1180,
+    "isWide": false,
+    "available": [
+      [
+        "play",
+        true
+      ],
+      [
+        "pause",
+        true
+      ],
+      [
+        "restart",
+        true
+      ],
+      [
+        "onboarding-choose-zero",
+        true
+      ],
+      [
+        "playback-grid",
+        true
+      ],
+      [
+        "round-navigator",
+        true
+      ],
+      [
+        "tempo-navigator",
+        true
+      ],
+      [
+        "tempo-metronome",
+        true
+      ],
+      [
+        "practice-loop-board",
+        true
+      ],
+      [
+        "round-range-controls",
+        true
+      ],
+      [
+        "round-range-reset",
+        true
+      ],
+      [
+        "round-precount-toggle",
+        true
+      ],
+      [
+        "piano-view",
+        true
+      ]
+    ],
+    "skip": {
+      "x": 680.21875,
+      "y": 87,
+      "width": 127.78125,
+      "height": 42,
+      "top": 87,
+      "right": 808,
+      "bottom": 129,
+      "left": 680.21875
+    },
+    "field": {
+      "x": 12,
+      "y": 85,
+      "width": 796,
+      "height": 716,
+      "top": 85,
+      "right": 808,
+      "bottom": 801,
+      "left": 12
+    },
+    "skill": {
+      "x": 993.25,
+      "y": 85,
+      "width": 425.5,
+      "height": 100,
+      "top": 85,
+      "right": 1418.75,
+      "bottom": 185,
+      "left": 993.25
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 820,
+      "height": 81,
+      "top": 0,
+      "right": 820,
+      "bottom": 81,
+      "left": 0
+    },
+    "mainMatches": true
+  },
+  {
+    "width": 375,
+    "height": 667,
+    "isWide": false,
+    "available": [
+      [
+        "play",
+        true
+      ],
+      [
+        "pause",
+        true
+      ],
+      [
+        "restart",
+        true
+      ],
+      [
+        "onboarding-choose-zero",
+        true
+      ],
+      [
+        "playback-grid",
+        true
+      ],
+      [
+        "round-navigator",
+        true
+      ],
+      [
+        "tempo-navigator",
+        true
+      ],
+      [
+        "tempo-metronome",
+        true
+      ],
+      [
+        "practice-loop-board",
+        true
+      ],
+      [
+        "round-range-controls",
+        true
+      ],
+      [
+        "round-range-reset",
+        true
+      ],
+      [
+        "round-precount-toggle",
+        true
+      ],
+      [
+        "piano-view",
+        true
+      ]
+    ],
+    "skip": {
+      "x": 244.21875,
+      "y": 70,
+      "width": 127.78125,
+      "height": 42,
+      "top": 70,
+      "right": 372,
+      "bottom": 112,
+      "left": 244.21875
+    },
+    "field": {
+      "x": 3,
+      "y": 68,
+      "width": 369,
+      "height": 387.953125,
+      "top": 68,
+      "right": 372,
+      "bottom": 455.953125,
+      "left": 3
+    },
+    "skill": {
+      "x": 372,
+      "y": 68,
+      "width": 369,
+      "height": 100,
+      "top": 68,
+      "right": 741,
+      "bottom": 168,
+      "left": 372
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 375,
+      "height": 64,
+      "top": 0,
+      "right": 375,
+      "bottom": 64,
+      "left": 0
+    },
+    "mainMatches": true
+  },
+  {
+    "width": 667,
+    "height": 375,
+    "isWide": false,
+    "available": [
+      [
+        "play",
+        true
+      ],
+      [
+        "pause",
+        true
+      ],
+      [
+        "restart",
+        true
+      ],
+      [
+        "onboarding-choose-zero",
+        true
+      ],
+      [
+        "playback-grid",
+        true
+      ],
+      [
+        "round-navigator",
+        true
+      ],
+      [
+        "tempo-navigator",
+        true
+      ],
+      [
+        "tempo-metronome",
+        true
+      ],
+      [
+        "practice-loop-board",
+        true
+      ],
+      [
+        "round-range-controls",
+        true
+      ],
+      [
+        "round-range-reset",
+        true
+      ],
+      [
+        "round-precount-toggle",
+        true
+      ],
+      [
+        "piano-view",
+        true
+      ]
+    ],
+    "skip": {
+      "x": 527.21875,
+      "y": 70,
+      "width": 127.78125,
+      "height": 42,
+      "top": 70,
+      "right": 655,
+      "bottom": 112,
+      "left": 527.21875
+    },
+    "field": {
+      "x": 12,
+      "y": 68,
+      "width": 643,
+      "height": 126,
+      "top": 68,
+      "right": 655,
+      "bottom": 194,
+      "left": 12
+    },
+    "skill": {
+      "x": 763.75,
+      "y": 276,
+      "width": 425.5,
+      "height": 100,
+      "top": 276,
+      "right": 1189.25,
+      "bottom": 376,
+      "left": 763.75
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 667,
+      "height": 64,
+      "top": 0,
+      "right": 667,
+      "bottom": 64,
+      "left": 0
+    },
+    "mainMatches": true
+  }
+]

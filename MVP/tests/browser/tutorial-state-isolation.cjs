@@ -39,7 +39,7 @@ fs.mkdirSync(out,{recursive:true});
   assert(mainBefore.practice.practiceModeEnabled&&!mainBefore.practice.practiceLeftHandEnabled);
   assert(mainBefore.round.loop&&mainBefore.round.precount&&mainBefore.round.to>mainBefore.round.from);
   const mainStorage=()=>page.evaluate(()=>({
-   local:Object.fromEntries(Object.entries(localStorage).filter(([k])=>!k.startsWith('play12.tutorial.')&&!k.startsWith('play12.onboarding.')&&k!=='play12.session.exists.v1')),
+   local:Object.fromEntries(Object.entries(localStorage).filter(([k])=>!k.startsWith('play12.tutorial.')&&!k.startsWith('play12.onboarding.')&&k!=='play12.session.exists.v1'&&k!=='play12.display-grid.v1:tutorial')),
    session:Object.fromEntries(Object.entries(sessionStorage).filter(([k])=>k.startsWith('play12.main.')&&!k.includes('locale-state')))
   }));
   // Calibrating hardware is outside this test. A sentinel verifies that starting over
@@ -57,6 +57,29 @@ fs.mkdirSync(out,{recursive:true});
   assert.equal(initial.practice.practiceRightHandEnabled,true);assert.equal(initial.practice.oneSkillMode,false);
   await page.screenshot({path:out+'/tutorial-initial-en.png'});
   assert.deepEqual(await mainStorage(),savedMain);
+  await page.locator('#tempo-navigator button').first().click();
+  await click('tempo-metronome');
+  await click('practice-board-mode');
+  await click('practice-left-hand');
+  await click('round-loop-toggle');
+  await click('round-to-plus');
+  await click('round-precount-toggle');
+  await click('playback-grid');
+  const explored=await snapshot();
+  const grid=await page.locator('#playback-grid').innerText();
+  await page.reload();
+  await page.waitForFunction(()=>window.play12Onboarding&&window.play12Playback);
+  await click('onboarding-continue');
+  assert.equal((await snapshot()).offset,explored.offset);
+  assert.deepEqual((await snapshot()).practice,explored.practice);
+  assert.deepEqual((await snapshot()).round,explored.round);
+  await page.locator('[data-play12-language="ru"]').click();
+  await page.waitForFunction(()=>document.documentElement.lang==='ru'&&window.play12Onboarding?.getState().onboardingStep==='LISTEN_AND_CONTROL');
+  assert.equal(await page.locator('#playback-grid').innerText(),grid);
+  assert.equal((await snapshot()).offset,explored.offset);
+  assert.deepEqual((await snapshot()).practice,explored.practice);
+  assert.deepEqual((await snapshot()).round,explored.round);
+  assert.deepEqual(await mainStorage(),savedMain);
   await page.goto(main);
   await page.waitForFunction(()=>window.play12MainController?.document && document.querySelector('.training-three-zones'));
   const reopened=await snapshot();
@@ -66,6 +89,6 @@ fs.mkdirSync(out,{recursive:true});
   assert.deepEqual(reopened.practice,mainBefore.practice);
   assert.equal(reopened.metronome,mainBefore.metronome);
   fs.writeFileSync(out+'/state-isolation.json',JSON.stringify({mainBefore,initial,reopened},null,2));
-  console.log('Tutorial starts with defaults and Main transport preferences survive entry and exit');
+  console.log('Tutorial starts with defaults and Main preferences survive Tutorial exploration, reload and language switch');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

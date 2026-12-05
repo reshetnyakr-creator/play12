@@ -23,6 +23,7 @@
   ]);
 
   const isStep = value => STEPS.includes(value);
+  const WORKSPACE_STEPS = new Set(['LISTEN_AND_CONTROL','CHOOSE_ZERO','TRY_IT_YOURSELF','ONBOARDING_COMPLETE']);
 
   const retiredRoundStages = new Set(['round-nav', 'round-go4', 'round-loop-info', 'round-loop', 'round-range', 'round-precount-info', 'round-precount']);
   const roundDemoCopy = 'You can practise a section of the piece in a loop by setting the first and last rounds.';
@@ -39,6 +40,7 @@
         lastSessionExists: true,
         highestUnlockedStep: Math.max(1, Math.min(6, Number(value.highestUnlockedStep) || 1)),
         midiVerified: value.midiVerified === true,
+        midiReturnStep: WORKSPACE_STEPS.has(value.midiReturnStep) ? value.midiReturnStep : null,
         inputMode: value.inputMode === 'midi' || value.inputMode === 'demo' ? value.inputMode : null,
         midiUsbGuideSeen: value.midiUsbGuideSeen === true,
         metronomeSuccessFeedback: value.metronomeSuccessFeedback === true || retiredRoundStages.has(value.practiceGuideStage) || ['metronome-tempo','metronome-play','metronome-playing','round-info','round-setup','round-practice','final-instruction','final-practice','completed'].includes(value.practiceGuideStage),
@@ -46,6 +48,7 @@
         pauseLearned: value.pauseLearned === true,
         listenFragmentCompleted: value.listenFragmentCompleted === true,
         chooseZeroCompleted: value.chooseZeroCompleted === true,
+        preparedZero: value.preparedZero === true,
         cardsSetupCompleted: value.cardsSetupCompleted === true || value.zeroChangeHintShown === true ||
           (value.cardsSetupCompleted === undefined && value.onboardingStep === 'TRY_IT_YOURSELF' && value.practiceGuideStage !== 'cards'),
         zeroSetupStage: ['intro', 'button', 'select', 'confirm', 'cards', 'verify-yellow', 'verify-green'].includes(value.zeroSetupStage) ? value.zeroSetupStage
@@ -302,6 +305,10 @@
         requestAnimationFrame(syncOverlayGeometry);
       } else if (state.onboardingStep === 'TRY_IT_YOURSELF') {
         syncPracticeGuide();
+      } else if (state.onboardingStep === 'LISTEN_AND_CONTROL') {
+        syncListenCopy();
+      } else if (state.onboardingStep === 'CHOOSE_ZERO') {
+        syncZeroGuide();
       }
     };
 
@@ -430,7 +437,7 @@
         if (number === activeStep && !state.onboardingCompleted) element.setAttribute('aria-current', 'step');
         else element.removeAttribute('aria-current');
       }
-      const workspace = ['LISTEN_AND_CONTROL','CHOOSE_ZERO','TRY_IT_YOURSELF','ONBOARDING_COMPLETE'].includes(state.onboardingStep);
+      const workspace = WORKSPACE_STEPS.has(state.onboardingStep);
       for (const element of [onboardingChooseZero, practiceBoard, document.getElementById('metronome-board'),
         runtime?.playback?.tempoNavigator?.root, document.getElementById('round-loop-board'),
         document.getElementById('practice-loop-board')]) if (element) element.hidden = !workspace;
@@ -669,7 +676,8 @@
         if (!state.inputMode || !runtime?.midiDiagnostic?.getCalibration?.()?.verified) {
           state.inputMode = 'demo'; runtime?.pianoView?.setRange?.(21,108);
         }
-        navigateStep(1);
+        if (state.midiReturnStep) advanceToListen();
+        else navigateStep(1);
       } else if (state.onboardingStep === 'LISTEN_AND_CONTROL') {
         const stage = state.listenGuideStage || (state.pauseLearned ? 'continue' : state.playLearned ? 'pause' : 'initial');
         if (stage === 'initial' || stage === 'pause') {
@@ -693,6 +701,7 @@
       resumeRequested = true;
       // Preserve an already enabled metronome; state-based tasks may credit it.
       if (state.onboardingCompleted) { state.onboardingStep = 'ONBOARDING_COMPLETE'; showStep('ONBOARDING_COMPLETE'); }
+      else if (state.midiReturnStep && state.onboardingStep === 'MIDI_CONNECT') showStep('MIDI_CONNECT');
       else if (highestUnlocked() > activeProgressStep() && !(state.onboardingStep==='CHOOSE_ZERO'&&state.zeroSetupStage)) navigateStep(highestUnlocked());
       else if (['LISTEN_AND_CONTROL', 'CHOOSE_ZERO', 'TRY_IT_YOURSELF'].includes(state.onboardingStep)) {
         restorePracticeSettings();
@@ -741,9 +750,10 @@
 
     const advanceToListen = () => {
       if (!state.midiVerified && state.inputMode !== 'demo') return;
-      state = { ...state, onboardingStep: 'LISTEN_AND_CONTROL' };
+      const destination=state.midiReturnStep || 'LISTEN_AND_CONTROL';
+      state = { ...state, onboardingStep: destination, midiReturnStep:null };
       saveState(storage, state);
-      showStep('LISTEN_AND_CONTROL');
+      showStep(destination);
     };
 
     const beginMidiCalibration = () => {
@@ -833,7 +843,7 @@
       returnAfterZero = null;
       global.dispatchEvent(new CustomEvent('play12:choose-zero-close'));
       clearHints();
-      if (confirmed) state.chooseZeroCompleted = true;
+      if (confirmed) { state.chooseZeroCompleted = true; state.preparedZero=false; }
       state.highestUnlockedStep = Math.max(state.highestUnlockedStep||1,3);
       if (context.destination === 'practice') {
         state.practiceGuideStage = context.practiceGuideStage || 'free';
@@ -852,6 +862,12 @@
     };
     const handleZeroConfirmed = () => {
       if(returnAfterZero?.destination==='ordinary'){
+        if(visibleStep==='LISTEN_AND_CONTROL'){state.preparedZero=true;saveState(storage,state);}
+        if(practiceSongAttempt || metronomeAttempt.active || roundTraining.started || finalAttempt.active){
+          practiceSongAttempt=false;metronomeAttempt.active=false;visualAttempt.active=false;
+          invalidateRoundTraining();finalAttempt={active:false,valid:false,successfulRounds:new Set()};
+          runtime.playback.pauseImmediate();
+        }
         global.dispatchEvent(new CustomEvent('play12:choose-zero-close'));return;
       }
       finishZero(true);rewardSuccess('zero-confirmed',null,true);
@@ -1073,7 +1089,10 @@
       leftHandButton.classList.toggle('is-guided', stage === 'hand');
       if(stage==='practice-info')panelInfo('practice','This is the Practice panel. Here you can choose which hand to practise with: right, left, or both.','practice-loop-board','enable');
       else if (stage === 'enable') showActionCoach(t('Now turn on Practice.'), 'practice-board-mode');
-      else if (stage === 'hand') showActionCoach(t('Let’s play with your right hand. Turn off Left Hand.'), 'practice-left-hand');
+      else if (stage === 'hand') {
+        const [copy, target] = guideAttemptConditions(stage, settings);
+        showActionCoach(t(copy), target);
+      }
       else if (stage === 'explain') showCoach(`${t('Watch the Note Field and play the keys it shows you')}<br><small>${t('The music will wait until you press the right key')}</small>`, 'explain', false, advancePracticeInstruction);
       else if (['ready','playing','metronome-play','metronome-playing','round-practice','final-practice'].includes(stage) &&
           guideAttemptConditions(stage, settings)) {
@@ -1362,7 +1381,10 @@
         else if (event.type === 'verify-retry') showMidiState('function-retry');
         else if (event.type === 'complete') showMidiState('calibration-complete');
         else if (['range-changed','device-changed'].includes(event.type)) {
-          if (state.inputMode === 'midi') { state.onboardingStep = 'MIDI_CONNECT'; saveState(storage, state); showStep('MIDI_CONNECT'); showMidiState('recalibrate'); }
+          if (state.inputMode === 'midi') {
+            if (WORKSPACE_STEPS.has(state.onboardingStep)) state.midiReturnStep=state.onboardingStep;
+            state.onboardingStep='MIDI_CONNECT';saveState(storage,state);showStep('MIDI_CONNECT');showMidiState('recalibrate');
+          }
         }
       }) || null;
       removePlaybackStateListener = runtime.playback?.addStateListener?.(snapshot => {
@@ -1492,6 +1514,7 @@
     root.querySelector('#onboarding-midi-recalibrate').addEventListener('click', () => runtime?.midiDiagnostic?.retryCalibration());
     root.querySelector('#onboarding-midi-keep-range').addEventListener('click', () => { runtime?.midiDiagnostic?.keepCurrentRange(); advanceToListen(); });
     global.addEventListener('play12:manual-recalibrate', () => {
+      if (WORKSPACE_STEPS.has(state.onboardingStep)) state.midiReturnStep=state.onboardingStep;
       state.onboardingStep = 'MIDI_CONNECT'; state.inputMode = 'midi'; saveState(storage, state);
       showStep('MIDI_CONNECT'); runtime?.midiDiagnostic?.beginCalibration();
     });

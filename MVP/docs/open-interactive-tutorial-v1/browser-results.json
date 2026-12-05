@@ -1,0 +1,307 @@
+{
+  "standard": [
+    {
+      "locale": "en",
+      "width": 1180,
+      "height": 820,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+        "real saved progress resumed after reload",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "en",
+      "width": 1440,
+      "height": 900,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+        "real saved progress resumed after reload",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "en",
+      "width": 375,
+      "height": 667,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+        "real saved progress resumed after reload",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "en",
+      "width": 667,
+      "height": 375,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+        "real saved progress resumed after reload",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "en",
+      "width": 820,
+      "height": 1180,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+        "real saved progress resumed after reload",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "ru",
+      "width": 1180,
+      "height": 820,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+        "real saved progress resumed after reload",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "ru",
+      "width": 1440,
+      "height": 900,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+        "real saved progress resumed after reload",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "ru",
+      "width": 375,
+      "height": 667,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+        "real saved progress resumed after reload",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "ru",
+      "width": 667,
+      "height": 375,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+        "real saved progress resumed after reload",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "ru",
+      "width": 820,
+      "height": 1180,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "Practice introduction displays Off with both hands On, Loop and Pre-count Off",
+        "real saved progress resumed after reload",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    }
+  ],
+  "exploration": [
+    {
+      "locale": "en",
+      "width": 1180,
+      "height": 820,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "en",
+      "width": 1440,
+      "height": 900,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "en",
+      "width": 375,
+      "height": 667,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "en",
+      "width": 667,
+      "height": 375,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "en",
+      "width": 820,
+      "height": 1180,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "ru",
+      "width": 1180,
+      "height": 820,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "ru",
+      "width": 1440,
+      "height": 900,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "Pause, Restart, changed hand, Practice, range, Loop and BPM preserve an uncompleted round task",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "ru",
+      "width": 375,
+      "height": 667,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "ru",
+      "width": 667,
+      "height": 375,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    },
+    {
+      "locale": "ru",
+      "width": 820,
+      "height": 1180,
+      "checks": [
+        "native P -> actual musical start -> OK12",
+        "real on-screen piano -> metronome-info",
+        "real on-screen piano -> round-info",
+        "metronome completed after five accepted actions, before whole-song end",
+        "real on-screen piano -> final-instruction",
+        "one completed pass of rounds 3\u20136",
+        "real on-screen piano -> completed"
+      ]
+    }
+  ]
+}
