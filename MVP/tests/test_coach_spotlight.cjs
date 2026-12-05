@@ -92,3 +92,10 @@ test('The confirmation dialog does not avoid a button inside itself', () => {
   assert.equal(card.style['--mvp-coach-y'], '180px');
   h.coach.stop();
 });
+
+test('A timed demonstration can retain its Spotlight for the full explanation', () => {
+  const h = fixture();
+  h.coach.show(new Element(), [new Element()], null, null, null, 6000);
+  assert.equal(h.root.children[0].style['--mvp-spotlight-duration'], '6000ms');
+  assert.equal([...h.timers.values()][0].delay, 6000);
+});

@@ -27,9 +27,10 @@
       overlay.style.display = 'none';
       pulse?.classList.remove('is-coach-pulsing'); pulse = null;
     }
-    function show(card, targets = [], pulseTarget = null, cardAnchor = null, onReveal = null) {
+    function show(card, targets = [], pulseTarget = null, cardAnchor = null, onReveal = null, duration = 5000) {
       stop(); owner = card; pulse = pulseTarget;
       overlay.style.display = 'block';
+      overlay.style.setProperty('--mvp-spotlight-duration', `${duration}ms`);
       overlay.classList.remove('is-active'); void overlay.getBoundingClientRect();
       overlay.classList.add('is-active');
       if (pulse) { void pulse.getBoundingClientRect(); pulse.classList.add('is-coach-pulsing'); }
@@ -84,7 +85,7 @@
           else card.style.setProperty('--mvp-coach-y',`${Math.max(top+height/2,Math.min(bottom-height/2,preferred))}px`);
         }
         if (!timer) {
-          timer = global.setTimeout(() => stop(), 5000);
+          timer = global.setTimeout(() => stop(), duration);
           onReveal?.();
         }
         frame = global.requestAnimationFrame(update);

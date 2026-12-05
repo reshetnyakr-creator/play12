@@ -22,7 +22,7 @@ body.tutorial-main-aligned{background:#faf9fc}
 .tutorial-main-aligned .mvp-listen-complete-action{position:fixed;bottom:calc(var(--training-footer-height,260px) + 16px);right:24px;z-index:10005}
 .tutorial-main-aligned .tutorial-portal{z-index:10004}
 .tutorial-main-aligned #zero-chooser:not([hidden]){display:block!important}
-.tutorial-main-aligned .mvp-coach-spotlight{z-index:10002}
+.tutorial-main-aligned .mvp-coach-spotlight{z-index:10002;animation-duration:var(--mvp-spotlight-duration, 5s)}
 .tutorial-main-aligned .mvp-listen-coach,.tutorial-main-aligned #zero-chooser{position:fixed;left:50%;top:var(--mvp-coach-y,35vh);bottom:auto;transform:translate(-50%,-50%);max-width:calc(100vw - 32px);box-sizing:border-box}
 .tutorial-main-aligned .mvp-ok12-toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:10006;pointer-events:none}
 .tutorial-main-aligned .mvp-completion-card,.tutorial-main-aligned .mvp-midi-reconnect{position:fixed;left:50%;top:35%;transform:translate(-50%,-50%);max-width:calc(100vw - 32px)}
@@ -102,4 +102,17 @@ html[data-device-mode="phone-landscape"] .tutorial-main-aligned #onboarding-skip
 
 .tutorial-main-aligned .music-workspace .playback-score {
   width: var(--mvp-score-width);
+}
+
+/* Skip stays clickable under the pointer-transparent Spotlight. */
+.tutorial-main-aligned:has(#onboarding-listen-coach[data-target="choose-zero"].has-dismiss-timer:not([hidden])) > #onboarding-skip {
+  z-index: 10001;
+}
+
+.tutorial-main-aligned [data-lesson-range] #round-playhead {
+  visibility: hidden;
+}
+
+.tutorial-main-aligned [data-lesson-boundary] {
+  background: radial-gradient(circle closest-side, #cef932 82%, #9ebb33 88%, #e0e1dd 94%);
 }

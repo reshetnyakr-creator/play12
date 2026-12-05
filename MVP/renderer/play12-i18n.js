@@ -94,6 +94,8 @@
     'Round 5 is inside the passage.':'Раунд 5 входит в этот фрагмент.',
     'The circle marked 3 is the From boundary.':'Круг с номером 3 обозначает границу «От».',
     'The circle marked 6 is the To boundary.':'Круг с номером 6 обозначает границу «До».',
+    'You can practise a section of the piece in a loop by setting the first and last rounds.':'Можно тренировать отдельный фрагмент композиции в цикле, задав начальный и конечный раунды.',
+    'Select rounds 3 to 6 and play this section once.':'Выбери раунды с 3-го по 6-й и сыграй этот фрагмент один раз.',
     'Set From to Round 3':'Установи «От» на раунд 3',
     'Set To to Round 6':'Установи «До» на раунд 6',
     'Loop lets you practise the selected rounds several times in a row.':'Повтор позволяет тренировать выбранные раунды несколько раз подряд.',

@@ -2,7 +2,7 @@
 (async function(){'use strict';const P=Play12Routes,lang=document.documentElement.lang==='ru'?'ru':'en',kind=P.kind(location.pathname);window.__PLAY12_LOCALE__=lang;window.__PLAY12_MAIN__=kind==='main';if(kind==='tutorial'&&sessionStorage.getItem('play12.tutorial.locale-resume')==='true'){window.__PLAY12_TUTORIAL_LOCALE_RESUME__=true;sessionStorage.removeItem('play12.tutorial.locale-resume');}
 const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=reject;document.head.append(s);});
 if(kind==='main'){await load('/MVP/editor/core.js?v=refine-14');await load('/MVP/main/data.js?v=en-routes-1');const q=new URLSearchParams(location.search);if(!q.has('composition')){const id=Play12MainData.workspace().activeId;if(id&&await Play12Editor.Store.get(id)){q.set('composition',id);history.replaceState(null,'',location.pathname+'?'+q+location.hash);}}}
-const endpoint=kind==='import'?'/MVP/import/page.html':'/MVP/renderer/playback.html';const response=await fetch(endpoint+(kind==='import'?'?v=design-v1':'?v=unified-training-1'));if(!response.ok)throw Error('HTTP '+response.status);let source=await response.text();
+const endpoint=kind==='import'?'/MVP/import/page.html':'/MVP/renderer/playback.html';const response=await fetch(endpoint+(kind==='import'?'?v=design-v1':'?v='+(kind==='tutorial'?'spotlight-loop-1':'unified-training-1')));if(!response.ok)throw Error('HTTP '+response.status);let source=await response.text();
 const base=kind==='import'?'/MVP/import/':'/MVP/renderer/';source=source.replace(/<html lang="[^"]+">/,'<html lang="'+lang+'">').replace('<head>','<head><link rel="canonical" href="https://play12.pro'+P.path(kind,lang)+'"><meta name="robots" content="noindex"><base href="'+base+'"><script>window.__PLAY12_LOCALE__="'+lang+'";window.__PLAY12_MAIN__='+String(kind==='main')+';<\/script><script src="/MVP/routes.js?v=en-routes-1"><\/script><script src="/MVP/ui-locale.js?v=import-workflow-1"><\/script>');
 if(kind==='tutorial')source=source.replace(/(play12-(?:i18n|onboarding|round-board)\.js)\?v=stage23[35]/g,'$1?v=stage236');
 if(kind==='tutorial')source=source
@@ -16,6 +16,10 @@ if(kind==='main')source=source.replace('../editor/core.js?v=stage242','../editor
 if(kind==='main'||kind==='tutorial')source=source.replace(
   /((?:\bplay12-(?:playback\.(?:js|css)|renderer\.js|round-navigator\.js|coach\.js|onboarding\.(?:js|css)|i18n\.js)|web-midi-diagnostic\.js|training-zones\.js|tutorial-layout\.(?:js|css)|main\.css)\?v=)[^"']+/g,
   '$1unified-training-1'
+);
+if(kind==='tutorial')source=source.replace(
+  /((?:play12-(?:onboarding|round-board|coach|i18n)\.js|tutorial-layout\.css)\?v=)[^"']+/g,
+  '$1spotlight-loop-1'
 );
 document.open();document.write(source);document.close();
 })().catch(e=>{document.body.textContent=(document.documentElement.lang==='ru'?'Не удалось открыть Play12: ':'Could not open Play12: ')+e.message;});

@@ -170,7 +170,10 @@ function onboarding(saved=null, midiDiagnostic=null, layoutSpy=null) {
   node('#round-ok12').hidden=true;
   const controller=window.Play12Onboarding.create({root,startButton:node('start'),continueButton:node('continue'),storage});
   const pianoView={mount:null,ranges:[],setRange(left,right){this.ranges.push([left,right]);},syncContainer(){}};
-  c.roundBoard={root:node('#round-loop-board'),successes:new Set(),passes:0,update(){},pulse(){},controlState(){return {currentRound:Math.max(1,c.rounds.findIndex(r=>c.clock.position>=r.start&&c.clock.position<r.end)+1),from:Number(c.loopStartInput.value)+1,to:Number(c.loopEndInput.value)+1,loop:c.loopInput.checked,precount:c.countInInput.checked};},setTraining(active,passes,options={}){this.active=active;this.root.classList.toggle('is-training',active);this.passes=passes;this.taskRounds=options.rounds||[];if(!active)this.successes.clear();},setPasses(passes){this.passes=passes;},setRoundSuccess(round,on){on?this.successes.add(round):this.successes.delete(round);},clearTrainingSuccess(){this.successes.clear();},pulseCompleteChain(){this.pulses=(this.pulses||0)+1;}};
+  c.roundBoard={root:node('#round-loop-board'),successes:new Set(),passes:0,update(){},pulse(){},
+    showLessonRange(from,to){this.lessonRange=from==null?null:[from,to];},
+    startLessonRange(){this.showLessonRange();c.loopInput.checked=true;c.loopStartInput.value='0';c.loopEndInput.value='1';},
+    controlState(){return {currentRound:Math.max(1,c.rounds.findIndex(r=>c.clock.position>=r.start&&c.clock.position<r.end)+1),from:Number(c.loopStartInput.value)+1,to:Number(c.loopEndInput.value)+1,loop:c.loopInput.checked,precount:c.countInInput.checked};},setTraining(active,passes,options={}){this.active=active;this.root.classList.toggle('is-training',active);this.passes=passes;this.taskRounds=options.rounds||[];if(!active)this.successes.clear();},setPasses(passes){this.passes=passes;},setRoundSuccess(round,on){on?this.successes.add(round):this.successes.delete(round);},clearTrainingSuccess(){this.successes.clear();},pulseCompleteChain(){this.pulses=(this.pulses||0)+1;}};
   c.setPracticeTimingStrict=strict=>{c.practiceTimingStrict=strict!==false;};
   c.stage.parentElement=node('home');controller.connectRuntime({playback:c,noteEvents:c,stage:c.stage,midiDiagnostic,pianoView});
   return {controller,c,node,root,values,window,timers,keydown,pianoView,documentListeners};
@@ -590,29 +593,29 @@ test('Restart returns to From and begins clean pre-count while retaining tempo/s
   const {c}=make([['R',72,4]],24,true);twoRounds(c);c.loopStartInput.value='1';c.loopEndInput.value='1';configure(c);c.setMetronome(true);c.countInInput.checked=true;c.restart();await new Promise(r=>setImmediate(r));
   assert.equal(c.countIn.selected,4);assert.equal(c.countIn.plan.measures,2);assert.equal(c.clock.bpm,60);assert(c.metronomeInput.checked);assert.equal(c.expectedPracticeEvent.start,4);
 });
-test('Round tutorial requires exact Round 4, Loop, range 3–6 and Pre-count actions',()=>{
-  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-go4',roundUnlocked:true,metronomeUnlocked:true,highestUnlockedStep:5,inputMode:'demo'});h.controller.continueSession();
+test('A single Round & Loop preview leaves the real range unchanged and requires the learner to set it',()=>{
+  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-info',roundUnlocked:true,metronomeUnlocked:true,highestUnlockedStep:5,inputMode:'demo'});
   h.c.rounds=Array.from({length:8},(_,i)=>({start:i,end:i+1}));
-  const finishOk=()=>{expire(h,950);};
-  h.window.dispatchEvent({type:'play12:round-control',detail:{action:'navigate',currentRound:3,from:1,to:2,loop:false,precount:false}});assert.equal(h.controller.getState().practiceGuideStage,'round-go4');
-  h.c.clock.pause(3);h.window.dispatchEvent({type:'play12:round-control',detail:{action:'navigate',currentRound:4,from:1,to:2,loop:false,precount:false}});finishOk();assert.equal(h.controller.getState().practiceGuideStage,'round-loop-info');
-  h.c.loopInput.checked=true;h.window.dispatchEvent({type:'play12:round-control',detail:{action:'loop-on',currentRound:4,from:1,to:2,loop:true,precount:false}});finishOk();assert.equal(h.controller.getState().practiceGuideStage,'round-range');
-  h.window.dispatchEvent({type:'play12:round-control',detail:{action:'range',currentRound:2,from:3,to:5,loop:true,precount:false}});assert.equal(h.controller.getState().practiceGuideStage,'round-range');
-  h.c.loopStartInput.value='2';h.c.loopEndInput.value='5';h.window.dispatchEvent({type:'play12:round-control',detail:{action:'range',currentRound:2,from:3,to:6,loop:true,precount:false}});finishOk();assert.equal(h.controller.getState().practiceGuideStage,'round-precount-info');
-  h.node('#onboarding-skip').handlers.click();h.c.countInInput.checked=true;h.window.dispatchEvent({type:'play12:round-control',detail:{action:'precount',currentRound:2,from:3,to:6,loop:true,precount:true}});finishOk();
-  assert.equal(h.controller.getState().practiceGuideStage,'round-practice');assert(h.c.practiceEnabled());assert.equal(h.c.practiceSettings.practiceLeftHandEnabled,false);assert.equal(h.c.loopInput.checked,true);assert.equal(h.c.loopStartInput.value,'2');assert.equal(h.c.loopEndInput.value,'5');assert.equal(h.c.countInInput.checked,true,'practice preserves the user pre-count setting instead of forcing it');
-});
-test('Function Round commands reach Round 4 through the same semantic tutorial event',()=>{
-  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-go4',roundUnlocked:true,metronomeUnlocked:true,highestUnlockedStep:5,inputMode:'midi'});h.controller.continueSession();
-  h.c.roundBoard.navigate=direction=>{
-    h.c.moveRound(direction);
-    const currentRound=Math.max(1,h.c.rounds.findIndex(round=>h.c.clock.position>=round.start&&h.c.clock.position<round.end)+1);
-    h.window.dispatchEvent({type:'play12:round-control',detail:{action:'navigate',currentRound,from:1,to:2,loop:false,precount:false}});
-  };
-  assert.equal(h.c.runCommand('next-round'),true);assert.equal(h.c.runCommand('next-round'),true);assert.equal(h.c.runCommand('next-round'),true);
-  assert.equal(h.c.clock.position,3);assert.equal([...h.timers.values()].filter(value=>value.delay===950).length,1);
-  assert.equal(h.c.runCommand('previous-round'),true);assert.equal(h.c.clock.position,2);
-  const ok=[...h.timers.values()].find(value=>value.delay===950);ok.fn();assert.equal(h.controller.getState().practiceGuideStage,'round-loop-info');
+  h.c.loopStartInput.value='1';h.c.loopEndInput.value='3';
+  h.controller.continueSession();
+  assert.deepEqual(h.c.roundBoard.lessonRange,[3,6]);
+  assert.equal(h.c.roundBoard.controlState().from,2);
+  assert.equal(h.c.roundBoard.controlState().to,4);
+  const action=(detail)=>h.window.dispatchEvent({type:'play12:round-control',detail});
+  action({action:'range',loop:true,from:3,to:6});
+  assert.equal(h.controller.getState().practiceGuideStage,'round-info');
+  expire(h,6000);
+  assert.equal(h.controller.getState().practiceGuideStage,'round-setup');
+  assert.equal(h.c.roundBoard.lessonRange,null);
+  assert.equal(h.c.roundBoard.controlState().from,1);
+  assert.equal(h.c.roundBoard.controlState().to,2);
+  action({action:'range',loop:true,from:3,to:5});
+  assert.equal(h.controller.getState().practiceGuideStage,'round-setup');
+  h.c.loopStartInput.value='2';h.c.loopEndInput.value='5';
+  action({action:'range',loop:true,from:3,to:6});
+  assert.equal(h.controller.getState().practiceGuideStage,'round-practice');
+  assert.equal(h.c.countInInput.checked,false);
+  assert.equal(h.c.clock.position,2);
 });
 test('Function transport commands follow button availability through Pre-count, Pause and Restart',async()=>{
   const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-practice',roundUnlocked:true,metronomeUnlocked:true,practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true,highestUnlockedStep:5,inputMode:'midi'});
@@ -620,21 +623,6 @@ test('Function transport commands follow button availability through Pre-count, 
   assert.equal(h.root.dataset.playbackShortcutsEnabled,'true');assert.equal(h.c.runCommand('play'),true);await new Promise(resolve=>setImmediate(resolve));assert(h.c.countIn);
   assert.equal(h.c.runCommand('play'),false);assert.equal(h.c.runCommand('pause'),true);assert.equal(h.c.countIn,null);
   assert.equal(h.c.runCommand('restart'),true);await new Promise(resolve=>setImmediate(resolve));assert(h.c.countIn,'Restart uses the same UI path and starts configured Pre-count');
-});
-test('An already enabled Loop is accepted, and range training waits for the correct boundaries',()=>{
- const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-loop',roundUnlocked:true,metronomeUnlocked:true,highestUnlockedStep:5,inputMode:'demo'});
- h.c.loopInput.checked=true;h.c.loopStartInput.value='1';h.c.loopEndInput.value='3';h.c.countInInput.checked=true;
- h.controller.continueSession();
- const action=detail=>h.window.dispatchEvent({type:'play12:round-control',detail});
- assert.equal(h.node('#round-ok12').hidden,false);
- expire(h,950);
- assert.equal(h.controller.getState().practiceGuideStage,'round-range');
- action({action:'range',loop:true,from:1,to:4});assert.equal(h.controller.getState().practiceGuideStage,'round-range');
- action({action:'range',loop:true,from:3,to:6});expire(h,950);
- assert.equal(h.controller.getState().practiceGuideStage,'round-precount-info');
- h.node('#onboarding-skip').handlers.click();
- action({action:'precount',precount:true});expire(h,950);
- assert.equal(h.controller.getState().practiceGuideStage,'round-practice');
 });
 function roundFixture(h){h.c.practiceEvents=h.c.rounds.map(r=>({start:r.start,events:[{hand:'R',midi:72}],matchedPitches:new Set(),candidateStartedAt:null,completed:false}));}
 function creditRound(h,round){const r=h.c.rounds[round-1],notes=h.c.practiceEvents.filter(e=>e.start>=r.start&&e.start<r.end);for(const e of notes)h.window.dispatchEvent({type:'play12:practice-event-complete',detail:{round,position:e.start,roundComplete:e===notes.at(-1),expectedCount:notes.length,source:'user'}});}
@@ -877,11 +865,13 @@ test('Restored Practice settings alone do not credit an unfinished task',()=>{
 test('credited actual states advance after reload without another OK12 or toggle',()=>{
  const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'enable',introducedPanels:{practice:true},successes:{'practice-enable':true,'practice-hand':true},highestUnlockedStep:3,inputMode:'demo',practiceModeEnabled:true,practiceLeftHandEnabled:false,practiceRightHandEnabled:true});h.controller.continueSession();assert.equal(h.controller.getState().practiceGuideStage,'ready');assert.equal(h.node('#round-ok12').hidden,true);assert.equal(h.timers.size,0);
 });
-test('An already selected Round 4 does not credit the navigation task',()=>{
- const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage:'round-go4',highestUnlockedStep:5,inputMode:'demo',metronomeUnlocked:true,roundUnlocked:true});
- h.c.clock.pause(3);h.controller.continueSession();assert(!h.controller.getState().successes['round-go4']);
- h.window.dispatchEvent({type:'play12:round-control',detail:{action:'navigate',currentRound:4}});
- expire(h,950);assert.equal(h.controller.getState().practiceGuideStage,'round-loop-info');
+test('Saved progress in the retired round instructions resumes at the single demonstration',()=>{
+  for(const practiceGuideStage of ['round-go4','round-loop','round-precount']){
+    const h=onboarding({onboardingStep:'TRY_IT_YOURSELF',practiceGuideStage,highestUnlockedStep:5,inputMode:'demo',metronomeUnlocked:true,roundUnlocked:true});
+    h.controller.continueSession();
+    assert.equal(h.controller.getState().practiceGuideStage,'round-info');
+    assert.deepEqual(h.c.roundBoard.lessonRange,[3,6]);
+  }
 });
 test('first user Play intent rewards actual start only; programmatic playback and repeat events do not',async()=>{
  const h=onboarding();h.controller.startNew();h.node('#onboarding-demo').handlers.click();await h.c.play();assert(!h.controller.getState().successes['listen-play']);h.c.pauseImmediate(0);

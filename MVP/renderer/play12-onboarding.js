@@ -24,6 +24,10 @@
 
   const isStep = value => STEPS.includes(value);
 
+  const retiredRoundStages = new Set(['round-nav', 'round-go4', 'round-loop-info', 'round-loop', 'round-range', 'round-precount-info', 'round-precount']);
+  const roundDemoCopy = 'You can practise a section of the piece in a loop by setting the first and last rounds.';
+  const roundTaskCopy = 'Select rounds 3 to 6 and play this section once.';
+
   function readSavedState(storage) {
     try {
       const value = JSON.parse(storage.getItem(STORAGE_KEYS.state));
@@ -37,7 +41,7 @@
         midiVerified: value.midiVerified === true,
         inputMode: value.inputMode === 'midi' || value.inputMode === 'demo' ? value.inputMode : null,
         midiUsbGuideSeen: value.midiUsbGuideSeen === true,
-        metronomeSuccessFeedback: value.metronomeSuccessFeedback === true || ['metronome-tempo','metronome-play','metronome-playing','round-info','round-go4','round-loop-info','round-loop','round-range','round-precount-info','round-precount','round-practice','final-instruction','final-practice','completed'].includes(value.practiceGuideStage),
+        metronomeSuccessFeedback: value.metronomeSuccessFeedback === true || retiredRoundStages.has(value.practiceGuideStage) || ['metronome-tempo','metronome-play','metronome-playing','round-info','round-setup','round-practice','final-instruction','final-practice','completed'].includes(value.practiceGuideStage),
         playLearned: value.playLearned === true,
         pauseLearned: value.pauseLearned === true,
         listenFragmentCompleted: value.listenFragmentCompleted === true,
@@ -56,7 +60,7 @@
         successes: {...(!value.successes&&value.metronomeSuccessFeedback?{'metronome-on':true}:{}),...(value.successes||{}),...(!value.successes&&value.playLearned?{'listen-play':true}:{}),...(!value.successes&&value.chooseZeroCompleted?{'zero-confirmed':true}:{})},
         introducedPanels: value.introducedPanels||{},
         roundPasses: Math.max(0,Math.min(2,Number(value.roundPasses)||0)),
-        practiceGuideStage: ['practice-info','metronome-info','enable', 'hand', 'explain', 'ready', 'playing', 'metronome-on', 'metronome-tempo', 'metronome-play', 'metronome-playing', 'round-info', 'round-go4', 'round-loop-info', 'round-loop', 'round-range', 'round-precount-info', 'round-precount', 'round-practice', 'round-nav', 'final-instruction', 'final-practice', 'completed', 'free'].includes(value.practiceGuideStage) ? value.practiceGuideStage : value.practiceGuideStage === 'complete' ? 'free' : 'enable'
+        practiceGuideStage: retiredRoundStages.has(value.practiceGuideStage) ? 'round-info' : ['practice-info','metronome-info','enable', 'hand', 'explain', 'ready', 'playing', 'metronome-on', 'metronome-tempo', 'metronome-play', 'metronome-playing', 'round-info', 'round-setup', 'round-practice', 'final-instruction', 'final-practice', 'completed', 'free'].includes(value.practiceGuideStage) ? value.practiceGuideStage : value.practiceGuideStage === 'complete' ? 'free' : 'enable'
       };
     } catch (_) {
       return null;
@@ -139,7 +143,6 @@
       chooseZeroCompleted: false,
       cardsSetupCompleted: false, zeroSetupStage: null
     };
-    if (state.practiceGuideStage === 'round-nav') state.practiceGuideStage = 'round-info';
     let runtime = null, practiceBindingDispose=null, alignedLayout=null;
     let pianoHome = null;
     let stageHome = null;
@@ -162,24 +165,20 @@
       if (instruction === 'verify-cards') return [piano?.querySelector('.piano-visible-card-region'), piano];
       if (instruction === 'cards') return [piano?.querySelector('.piano-visible-card-region')];
       if (instruction === 'tempo-decrease') return [element('tempo-navigator')?.querySelector('button:last-child')];
-      if (instruction === 'round-range') {
-        const controls = element('round-range-controls');
-        const settings = runtime?.playback?.roundBoard?.controlState();
-        return [controls?.querySelector(settings?.from === trainingFrom ? '.round-stepper:last-child' : '.round-stepper:first-child') || controls];
-      }
-      if (instruction === 'range-field') {
-        return trainingRounds.flatMap(round => [...runtime.playback.svg.querySelectorAll(`[data-round-field="${round}"]`)]);
-      }
-      if (instruction === 'range-boundary') {
-        return [runtime.playback.svg.querySelector(`[data-round-marker="${rangeDemoRound}"]`)];
+      if (instruction === 'round-range') return [element('round-range-controls')];
+      if (instruction === 'round-demo') {
+        const svg = runtime.playback.svg;
+        return [element('round-loop-frame'), element('round-range-controls'),
+          ...trainingRounds.flatMap(round => [...svg.querySelectorAll(`[data-round-field="${round}"]`)]),
+          ...[trainingFrom, trainingTo].map(round => svg.querySelector(`[data-round-marker="${round}"]`))];
       }
       if (instruction === 'explain' || instruction === 'final-explain') return [element('play12-score'), piano];
       return instruction ? [element(instruction)] : [];
     };
-    const spotlightHint = (element, instruction, pulse = false, onReveal = null) => {
+    const spotlightHint = (element, instruction, pulse = false, onReveal = null, duration) => {
       alignedLayout?.reveal(targetsFor(instruction).find(Boolean));
       if (!element.hidden) spotlight.show(element, () => targetsFor(instruction), pulse ? runtime?.pianoView?.mount : null,
-        document.getElementById('play12-score'), onReveal);
+        document.getElementById('play12-score'), onReveal, duration);
     };
     let returnAfterZero = null;
     let skippingInstruction = false;
@@ -212,19 +211,22 @@
     const clearHints = () => {
       for (const element of [listenCoach, document.getElementById('zero-chooser')]) if (element) hideHint(element);
       spotlight.stop();
+      runtime?.playback?.roundBoard?.showLessonRange?.();
     };
     const showCoach = (text, control = null, pulse = false, afterDismiss = null) => {
       if (!text) { hideHint(listenCoach); return; }
-      const key = `${state.onboardingStep}:${text}`;
+      const key = `${state.onboardingStep}:${text}${text === t(roundTaskCopy) ? ':' + control : ''}`;
       if (hintKeys.get(listenCoach) === key) return;
       if (dismissedHints.has(key)) { hideHint(listenCoach); return; }
       listenCoach.classList.toggle('tutorial-coach-centered', control === 'final-explain');
       listenCoach.dataset.copy = text;
-      listenCoach.dataset.rangeFocus = ['range-field','range-boundary','round-range'].includes(control) ? control : '';
+      listenCoach.dataset.target = control || '';
+      listenCoach.dataset.rangeFocus = ['round-demo','round-range'].includes(control) ? control : '';
       listenPrompt.innerHTML = text;
       const deferTimer = Boolean(afterDismiss && alignedLayout);
       showHint(listenCoach, key, afterDismiss, deferTimer);
-      spotlightHint(listenCoach, control, pulse, deferTimer ? () => armHintTimer(listenCoach, afterDismiss) : null);
+      const duration = control === 'round-demo' || (control === 'choose-zero' && afterDismiss) ? INFO_CARD_DURATION_MS : undefined;
+      spotlightHint(listenCoach, control, pulse, deferTimer ? () => armHintTimer(listenCoach, afterDismiss) : null, duration);
       void listenCoach.offsetWidth;
       listenCoach.classList.add('is-entering');
     };
@@ -869,7 +871,7 @@
       finishZero(true);rewardSuccess('zero-confirmed',null,true);
     };
     const syncZeroGuide = () => {
-      if(state.zeroSetupStage==='intro')showCoach(t('You can choose your own starting point — your 0. You can change it later.'),null,false,()=>{state.zeroSetupStage='button';saveState(storage,state);syncZeroGuide();});
+      if(state.zeroSetupStage==='intro')showCoach(t('You can choose your own starting point — your 0. You can change it later.'),'choose-zero',false,()=>{state.zeroSetupStage='button';saveState(storage,state);syncZeroGuide();});
       else if(state.zeroSetupStage==='button')showActionCoach(t('Press 0 to choose your starting point.'),'choose-zero');
     };
 
@@ -955,7 +957,6 @@
     const panelInfo = (panel,text,target,next) => showCoach(t(text),target,false,()=>{state.introducedPanels ||= {};state.introducedPanels[panel]=true;setGuideStage(next);});
     const setRoundGuideStage = next => {
       state.practiceGuideStage = next;
-      if (next === 'round-range') rangeDemoPhase = -1;
       state.metronomeUnlocked = true; state.roundUnlocked = true;
       state.highestUnlockedStep = Math.max(state.highestUnlockedStep || 1, 5);
       syncProgress(); saveState(storage, state); syncPracticeGuide();
@@ -963,8 +964,16 @@
     const trainingRounds = [3, 4, 5, 6];
     const trainingFrom = trainingRounds[0];
     const trainingTo = trainingRounds.at(-1);
-    let rangeDemoPhase = -1, rangeDemoRound = trainingFrom, rangeDemoSlides = [];
-    const completeRoundControlTask = next => rewardSuccess(({'round-loop-info':'round-go4','round-range':'round-loop','round-precount-info':'round-range'})[next]||next,() => setRoundGuideStage(next));
+    const beginRoundSetup = () => {
+      clearHints();
+      dismissedHints.delete(`${state.onboardingStep}:${t(roundTaskCopy)}:round-range`);
+      dismissedHints.delete(`${state.onboardingStep}:${t(roundTaskCopy)}:play`);
+      state.introducedPanels ||= {};
+      state.introducedPanels.rounds = true;
+      state.practiceGuideStage = 'round-setup';
+      runtime.playback.roundBoard.startLessonRange();
+      setRoundGuideStage('round-setup');
+    };
     const prepareRoundPractice = () => {
       clearRoundTraining();
       state.practiceGuideStage = 'round-practice';
@@ -1020,10 +1029,11 @@
     const advancePracticeInstruction = (skipped = false) => {
       if (skipped && state.practiceGuideStage === 'final-practice') { completeTutorial(); return; }
       if (state.practiceGuideStage === 'final-instruction') { beginFinalPractice(); return; }
+      if (state.practiceGuideStage === 'round-info') { beginRoundSetup(); return; }
       clearHints();
       if(state.practiceGuideStage==='practice-info'){state.introducedPanels ||= {};state.introducedPanels.practice=true;}
       if(state.practiceGuideStage==='metronome-info'){state.introducedPanels ||= {};state.introducedPanels.metronome=true;}
-      const next = {'practice-info':'enable','metronome-info':'metronome-tempo',enable: 'hand', hand: 'ready', explain: 'ready', ready: 'playing', playing: state.introducedPanels?.metronome?'metronome-on':'metronome-info', 'metronome-playing': 'round-info', 'metronome-on': 'metronome-play', 'metronome-tempo': 'metronome-on', 'metronome-play': 'round-info', 'round-info':'round-go4', 'round-go4':'round-loop-info', 'round-loop-info':'round-loop', 'round-loop':'round-range', 'round-range':'round-precount-info', 'round-precount-info':'round-precount', 'round-precount':'round-practice'};
+      const next = {'practice-info':'enable','metronome-info':'metronome-tempo',enable: 'hand', hand: 'ready', explain: 'ready', ready: 'playing', playing: state.introducedPanels?.metronome?'metronome-on':'metronome-info', 'metronome-playing': 'round-info', 'metronome-on': 'metronome-play', 'metronome-tempo': 'metronome-on', 'metronome-play': 'round-info', 'round-setup':'final-instruction'};
       const freeNext = state.metronomeUnlocked ? (state.roundUnlocked ? 'free' : 'round-info') : 'metronome-on';
       if (skipped && state.practiceGuideStage === 'ready') state.practiceGuideStage = 'playing';
       state.practiceGuideStage = skipped && state.practiceGuideStage === 'round-practice' ? 'final-instruction'
@@ -1041,38 +1051,6 @@
         practiceModeEnabled: state.practiceModeEnabled === true,
         practiceLeftHandEnabled: state.practiceLeftHandEnabled !== false,
         practiceRightHandEnabled: state.practiceRightHandEnabled !== false
-      });
-    };
-
-    const explainRange = () => {
-      if (alignedLayout && rangeDemoPhase < 0) {
-        const shortLandscape = global.matchMedia?.('(max-height: 440px) and (orientation: landscape)').matches;
-        rangeDemoSlides = [
-          [trainingFrom, 'range-field', 'Rounds 3–6 form one consecutive passage. The passage starts at Round 3.'],
-          ...(shortLandscape ? [
-            [4, 'range-field', 'Round 4 is inside the passage.'],
-            [5, 'range-field', 'Round 5 is inside the passage.']
-          ] : []),
-          [trainingTo, 'range-field', 'Rounds 3–6 form one consecutive passage. The passage ends at Round 6.'],
-          [trainingFrom, 'range-boundary', 'The circle marked 3 is the From boundary.'],
-          [trainingTo, 'range-boundary', 'The circle marked 6 is the To boundary.']
-        ];
-        rangeDemoPhase = 0;
-        runtime.playback.seek(runtime.playback.rounds[trainingFrom - 1].start);
-      }
-      const moment = alignedLayout && rangeDemoSlides[rangeDemoPhase];
-      if (!moment) {
-        const fromSet = runtime.playback.roundBoard?.controlState().from === trainingFrom;
-        showActionCoach(t(fromSet ? 'Set To to Round 6' : 'Set From to Round 3'), 'round-range');
-        return;
-      }
-      const [round,target,copy] = moment;
-      rangeDemoRound = round;
-      showCoach(t(copy), target, false, () => {
-        if (state.practiceGuideStage !== 'round-range') return;
-        const next = rangeDemoSlides[++rangeDemoPhase];
-        if (next) runtime.playback.seek(runtime.playback.rounds[next[0] - 1].start);
-        syncPracticeGuide();
       });
     };
 
@@ -1112,22 +1090,17 @@
       else if (stage === 'metronome-on') showActionCoach(t('Try turning on the metronome.'), 'tempo-metronome');
       else if (stage === 'metronome-tempo') showActionCoach(t('Change the tempo using the arrow buttons or drag the panel up and down. Up to play faster, down to play slower.'),'tempo-navigator');
       else if (stage === 'metronome-play') showActionCoach(`${t('Try playing five notes in a row with the metronome.')}<br>${t('Press Play')}`, 'play');
-      else if (stage === 'round-info') showCoach(`<strong>${t('Round Navigation')}</strong><br>${t('Use the arrows to move between rounds. Drag the panel up or down to quickly navigate through the piece. Tap the round number to jump directly to a specific section.')}`, 'round-navigator', false, () => {state.introducedPanels ||= {};state.introducedPanels.rounds=true;setGuideStage('round-go4');});
-      else if (stage === 'round-go4') showActionCoach(`${t('Choose the section you want to practise.')}<br>${t('Go to Round 4')}`, 'round-navigator');
-      else if (stage === 'round-loop-info' || stage === 'round-loop') {
-        if (runtime.playback.roundBoard?.controlState().loop)
-          completeRoundControlTask('round-range');
-        else showCoach(`${t('Loop lets you practise the selected rounds several times in a row.')}<br><br>${t('Try turning Loop on.')}`, 'round-loop-toggle');
+      else if (stage === 'round-info') {
+        runtime.playback.roundBoard.showLessonRange(trainingFrom, trainingTo);
+        showCoach(t(roundDemoCopy), 'round-demo', false, beginRoundSetup);
       }
-      else if (stage === 'round-range') explainRange();
-      else if (stage === 'round-precount-info') showCoach(t('Pre-count gives you a moment to get ready before each attempt.'), 'round-precount-toggle', false, () => setRoundGuideStage('round-precount'));
-      else if (stage === 'round-precount') showActionCoach(t('Turn on Pre-count'), 'round-precount-toggle');
+      else if (stage === 'round-setup') showActionCoach(t(roundTaskCopy), 'round-range');
       else if (stage === 'round-practice') {
         if (roundTraining.showTempoHelp) {
           showCoach(`${t('Try slowing down.')}<br><br>${t('It will be easier to play correctly at a slower tempo.')}`,
             'tempo-decrease', false, () => { roundTraining.showTempoHelp = false; syncPracticeGuide(); });
         } else if (roundTraining.started || roundTraining.feedbackPending) showCoach('');
-        else showActionCoach(`${t('Play Rounds 3–6 correctly once')}<br><small>${t("Press Play when you're ready.")}</small>`, 'play');
+        else showActionCoach(t(roundTaskCopy), 'play');
       }
       else if (stage === 'final-instruction') showCoach(`${t('Now try to play the whole melody with your right hand from beginning to end.')}<br><br>${t('Take your time. If you lose your place, try again.')}`, 'final-explain', false, beginFinalPractice);
       else showCoach('');
@@ -1194,14 +1167,19 @@
       if (state.onboardingStep !== 'TRY_IT_YOURSELF' || returnAfterZero) return;
       const detail = event.detail || {};
       const stage=state.practiceGuideStage;
-      if(stage==='round-go4'&&detail.action==='navigate'&&detail.currentRound===4)completeRoundControlTask('round-loop-info');
-      if((stage==='round-loop-info'||stage==='round-loop')&&detail.action==='loop-on'&&detail.loop)completeRoundControlTask('round-range');
-      if(stage==='round-range'&&detail.action==='range'&&detail.loop&&detail.from===trainingFrom&&detail.to===trainingTo)completeRoundControlTask('round-precount-info');
-      if((stage==='round-precount-info'||stage==='round-precount')&&detail.action==='precount'&&detail.precount)rewardSuccess('round-precount',prepareRoundPractice);
+      if (stage === 'round-setup' && detail.action === 'range' && detail.loop &&
+          detail.from === trainingFrom && detail.to === trainingTo) { prepareRoundPractice(); return; }
       if(['metronome-play','metronome-playing'].includes(state.practiceGuideStage)){resetMetronomeSeries();metronomeAttempt.active=false;}
       if (state.practiceGuideStage === 'round-practice' && ['navigate', 'range', 'loop-off'].includes(event.detail.action)) {
         roundTraining.attemptInFlight = false;
         invalidateRoundTraining();
+        if (detail.action !== 'navigate' && (detail.from !== trainingFrom || detail.to !== trainingTo || !detail.loop)) {
+          clearRoundTraining();
+          dismissedHints.delete(`${state.onboardingStep}:${t(roundTaskCopy)}:round-range`);
+          dismissedHints.delete(`${state.onboardingStep}:${t(roundTaskCopy)}:play`);
+          if (!detail.loop) beginRoundSetup();
+          else setRoundGuideStage('round-setup');
+        }
         return;
       }
       if (state.practiceGuideStage === 'final-practice' && event.detail.action === 'navigate') {

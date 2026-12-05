@@ -64,6 +64,7 @@
       const h=control.getBoundingClientRect().height;
       if(h>0)root.style.setProperty('--round-mini-height',`${h}px`);
     };
+    let lessonRange = null;
     const update=position=>{
       if(!Number.isFinite(position))return;
       syncGeometry();
@@ -89,12 +90,13 @@
         stripPosition=pcIndex+elapsed/(count.endsAt-count.startedAt);
         root.dataset.precountVisible='true';
       }else{pc.remove();root.dataset.precountVisible='false';}
+      if (lessonRange) stripPosition = (lessonRange.from + lessonRange.to + 1) / 2;
       strip.style.transform=`translateX(${stripOffset(timeline.clientWidth,stripPosition,width)}px)`;
       root.dataset.stripPosition=String(stripPosition);
-      const from=Number(c.loopStartInput.value),to=Number(c.loopEndInput.value);
+      const from=lessonRange?.from ?? Number(c.loopStartInput.value),to=lessonRange?.to ?? Number(c.loopEndInput.value);
       element('round-from').textContent=String(from+1);element('round-to').textContent=String(to+1);
       loop.setAttribute('aria-pressed',String(c.loopInput.checked));precount.setAttribute('aria-pressed',String(c.countInInput.checked));
-      frame.hidden=!c.loopInput.checked;frame.style.left=`${(from+(pcIndex>=0&&pcIndex<=from?pcUnits:0))*width}px`;frame.style.width=`${(to-from+1+(pcIndex>from&&pcIndex<=to?pcUnits:0))*width}px`;
+      frame.hidden=!lessonRange&&!c.loopInput.checked;frame.style.left=`${(from+(pcIndex>=0&&pcIndex<=from?pcUnits:0))*width}px`;frame.style.width=`${(to-from+1+(pcIndex>from&&pcIndex<=to?pcUnits:0))*width}px`;
       element('round-from-minus').disabled=(!policy&&!c.loopInput.checked)||from===0;
       element('round-from-plus').disabled=(!policy&&!c.loopInput.checked)||from>=Math.max(0,total-(policy?1:2));
       element('round-to-minus').disabled=(!policy&&!c.loopInput.checked)||to<=from+(policy?0:1);
@@ -148,6 +150,29 @@
       c.pauseImmediate(0);update(0);
     };
     const blocks=()=>[...strip.querySelectorAll('.round-mini-block[data-round]')];
+    const showLessonRange = (first, last) => {
+      if (!tutorial || (first == null && !lessonRange) || (lessonRange?.from === first - 1 && lessonRange?.to === last - 1)) return;
+      lessonRange = first == null ? null : {from:first - 1,to:last - 1};
+      root.toggleAttribute('data-lesson-range', Boolean(lessonRange));
+      root.inert = Boolean(lessonRange);
+      for (const block of blocks()) {
+        const number = Number(block.dataset.round);
+        block.toggleAttribute('data-lesson-boundary', Boolean(lessonRange) && (number === first || number === last));
+      }
+      update(c.clock.position);
+    };
+    const startLessonRange = () => {
+      if (!tutorial) return;
+      showLessonRange();
+      policy.clear();
+      policy.manual();
+      c.loopInput.checked = true;
+      c.loopInput.dispatchEvent(new Event('change'));
+      c.pauseImmediate(c.rounds[0].start);
+      update(c.clock.position);
+      publish('lesson-setup');
+    };
+
     let taskRounds=[],successfulRounds=new Set(),showingTrack=false,trainingActive=false;
     const usesNumberMarkers=()=>global.__PLAY12_MAIN__===true&&
       document.documentElement.dataset.deviceMode==='desktop'&&
@@ -183,7 +208,7 @@
     const setPasses=passes=>{root.dataset.trainingPasses=String(passes);};
     const syncSuccess=()=>{for(const number of successfulRounds)applySuccess(number,true,false);};
     update(c.clock.position);
-    return {root,suggestRepeatAtPause(position){update(position);},notifyNavigation(){publish('navigate');},update(position){update(position);syncSuccess();},navigate,pulse,reset,syncGeometry,setTraining,syncProgressPresentation,setPasses,setRoundSuccess,clearTrainingSuccess,pulseCompleteChain,controlState,taskRounds:()=>[...taskRounds],successfulRounds:()=>[...successfulRounds]};
+    return {root,showLessonRange,startLessonRange,suggestRepeatAtPause(position){update(position);},notifyNavigation(){publish('navigate');},update(position){update(position);syncSuccess();},navigate,pulse,reset,syncGeometry,setTraining,syncProgressPresentation,setPasses,setRoundSuccess,clearTrainingSuccess,pulseCompleteChain,controlState,taskRounds:()=>[...taskRounds],successfulRounds:()=>[...successfulRounds]};
   }
   global.Play12RoundBoard={create,roundIndex,stripOffset,ribbonFor,normalizeRange,editRange,createRepeatPolicy,mainRange};
 })(window);
