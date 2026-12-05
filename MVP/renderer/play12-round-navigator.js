@@ -55,26 +55,11 @@
     stage.append(root);
     stage.classList.add(tempo?'has-tempo-navigator':'has-round-navigator');
 
-    const reference=tempo&&!global.__PLAY12_MAIN__?doc.createElement('span'):null;
-    if(reference){
-      reference.className='tempo-author-reference';
-      reference.setAttribute('aria-hidden','true');
-      root.append(reference);
-    }
     let index=-1,travel=0,gesture=null,frame=0,blocked=false,author=null,original=false,label=null,positionForOutline=null;
-    const smooth=()=>!tempo&&global.__PLAY12_MAIN__&&global.Play12Responsive?.state==="desktop";
+    const smooth=()=>!tempo&&(playback.controller?.tutorialProgress || (global.__PLAY12_MAIN__ && global.Play12Responsive?.state==="desktop"));
     let musicalPosition=playback.clock.position, arrowMotion;
     const steps=()=>smooth()?rounds.length:last;
     const offset=i=>last?travel*i/steps():0;
-    function placeReference(){
-      if(!reference||author===null)return;
-      const anchor=indexAt(rounds,Math.round(author));
-      reference.textContent=String(author);
-      reference.style.setProperty('--tempo-reference-offset',`${offset(index)-offset(anchor)}px`);
-      reference.hidden=original && index===anchor;
-      reference.dataset.beside=String(Math.abs(offset(index)-offset(anchor))<root.offsetHeight/2+5);
-      number.dataset.authorTempo=String(original);
-    }
     function update(position,source=author,atSource=original){
       if(empty)return;
       const rounded=tempo?clamp(Math.round(position),bpmMin,bpmMax):position;
@@ -88,7 +73,7 @@
       if(index===current&&author===source&&original===atSource&&label===nextLabel&&!exactPositionChanged)return;
       if (tempo) {
         positionForOutline=position;
-        if (global.__PLAY12_MAIN__) {
+        if (playback.controller) {
           const controller = playback.controller;
           const scoreTempo = controller.clock.originalBpm / (controller.tempoDisplayUnit ?? 1);
           number.dataset.matchesScoreTempo = String(Math.abs(position - scoreTempo) < 1e-7);
@@ -104,7 +89,6 @@
       previous.disabled=index===0;
       next.disabled=index===last;
       if(!smooth())root.style.setProperty('--round-nav-offset',`${offset(index)}px`);
-      placeReference();
     }
     function layout(){
       const bar=stage.getBoundingClientRect(),grab=doc.getElementById('playback-grid')?.getBoundingClientRect();

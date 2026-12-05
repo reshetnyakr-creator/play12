@@ -936,6 +936,9 @@
       this.bpmMinus?.addEventListener('click', () => this.adjustBpm(-10));
       this.bpmPlus?.addEventListener('click', () => this.adjustBpm(10));
       this.metronomeButton?.addEventListener('click', () => this.setMetronome(!this.metronomeInput.checked));
+      if (this.metronomeButton) document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && this.metronomeInput.checked) this.setMetronome(false);
+      });
       document.addEventListener("click", () => {
         if ((this.clock.running || this.countIn || this.waitingForInput || this.metronomeInput.checked) && this.audioContext.state !== "running") this.unlockAudio();
       }, { capture: true });

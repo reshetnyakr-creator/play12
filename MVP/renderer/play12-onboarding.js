@@ -775,8 +775,8 @@
     };
 
     const showCardsSetup = () => {
-      const manual = isRu() ? '/ru/manual.html#chapter2' : '/manual.html#chapter2';
-      showCoach(`${t('Set up your Play12 cards')}<br><small>${t('Place the cards on your piano to match the layout you see here')}</small><a href="${manual}" target="_blank" rel="noopener">${t('How to place the Play12 cards')}</a>`, 'cards', true);
+      const cards = isRu() ? '/ru/cards.html' : '/cards.html';
+      showCoach(`${t('Set up your Play12 cards')}<br><small>${t('Place the cards on your piano to match the layout you see here')}</small><a class="mvp-button mvp-button-secondary" href="${cards}" target="_blank" rel="noopener">${t('How to place the Play12 cards')}</a>`, 'cards', true);
       keepCoachUntilAction();
       cardsReady.textContent = t('Ready');
       cardsReady.hidden = false;
@@ -1259,14 +1259,14 @@
       removeCalibrationListener?.();
       removePlaybackStateListener?.();
       removeNoteListener = runtime.noteEvents?.addNoteListener?.(event => {
-        if (state.zeroSetupStage?.startsWith('verify-') && event.source === 'mouse') {
+        if (state.onboardingStep === 'CHOOSE_ZERO' && state.zeroSetupStage?.startsWith('verify-')) {
           acceptCardVerificationInput(event);
           return;
         }
         if (state.onboardingStep === 'MIDI_CONNECT' && midiConnectState === 'test' &&
             event.type === 'note-on' && event.source === 'midi' && event.velocity > 0) verifyMidi();
       }) || null;
-      removeMidiInputInterceptor = runtime.midiDiagnostic?.addInputInterceptor?.(acceptCardVerificationInput) || null;
+      removeMidiInputInterceptor = runtime.midiDiagnostic?.addInputInterceptor?.(() => state.onboardingStep === 'CHOOSE_ZERO' && state.zeroSetupStage?.startsWith('verify-') ? 'musical' : false) || null;
       removeMidiStatusListener = runtime.midiDiagnostic?.addStatusListener?.(event => {
         if (state.inputMode === 'midi' && state.onboardingStep !== 'MIDI_CONNECT' && event.status === 'no-input') {
           recoveringMidi = true;

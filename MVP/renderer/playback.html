@@ -430,7 +430,7 @@
       const repetitionSegments = score ? Play12Repetitions.detect(score) : null;
       const mainLandscape = () => mainMode && matchMedia('(min-width: 1024px) and (orientation: landscape)').matches &&
         !['phone-landscape','phone-portrait','tablet-portrait'].includes(window.Play12Responsive?.state);
-      let rightMarkers = mainLandscape();
+      let rightMarkers = tutorialMode || mainLandscape();
       const render = resolution => emptyMain ? Play12Renderer.renderEmpty(scoreRoot, {
         roundMarkerPlacement:rightMarkers ? "right-top" : "left-top"
       }) : Play12Renderer[savedCompositionId && mainMode ? "renderWindowed" : "render"](score, scoreRoot, {

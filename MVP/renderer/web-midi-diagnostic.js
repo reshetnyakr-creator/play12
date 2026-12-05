@@ -111,8 +111,9 @@
 
     interceptInput(message, source, token) {
       for (const listener of this.inputInterceptors) {
-        if (listener({ type: message.noteOn ? "note-on" : "note-off", midiNote: message.note,
-          velocity: message.velocity, source, token }) === true) return true;
+        const result = listener({ type: message.noteOn ? "note-on" : "note-off", midiNote: message.note,
+          velocity: message.velocity, source, token });
+        if (result === true || result === "musical") return result;
       }
       return false;
     }
@@ -370,16 +371,18 @@
       if (!range?.verified) return false;
       const message = { note, noteOn, velocity: noteOn ? 100 : 0, channel: range.channel };
       const token = `mouse:${pointerId}:${note}`;
-      return this.interceptInput(message, "mouse", token) || this.routeCommand(message, { id: range.inputId }, token);
+      const interception = this.interceptInput(message, "mouse", token);
+      return interception === "musical" ? false : interception || this.routeCommand(message, { id: range.inputId }, token);
     }
 
     handleMessage(event, input) {
       const message = parseMessage(event.data);
       if (!message) return;
       const token = `${input.id}:${message.channel}:${message.note}`;
+      const interception = this.calibrationMode === null ? this.interceptInput(message, "midi", token) : false;
       const consumed = this.calibrationMode !== null
         ? this.captureCalibration(message, input)
-        : this.interceptInput(message, "midi", token) || this.routeCommand(message, input, token);
+        : interception === "musical" ? false : interception || this.routeCommand(message, input, token);
       if (!consumed && message.noteOn) {
         this.activeMidiTokens.set(token, message.note);
         this.activeMidiNotes.add(message.note);

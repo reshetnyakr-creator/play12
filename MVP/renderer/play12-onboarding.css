@@ -1296,3 +1296,7 @@ html[lang="ru"] .mvp-control-row .mvp-practice-board button{font-size:10px !impo
 
 
 #onboarding-skip:disabled { visibility:hidden; }
+
+/* Button links retain the shared keyboard focus treatment. */
+a.mvp-button:is(:link,:visited,:hover,:focus) { text-decoration: none; }
+#onboarding-listen-prompt a.mvp-button { margin-top: 12px; }
