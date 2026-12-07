@@ -17,7 +17,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
       if (n.lock!=null && n.lock!==n.finger) conflicts.push({id:n.id,code:'LOCK_CONFLICT',lockedFinger:n.lock});
     }
     if (conflicts.length) return {status:'REJECTED',reasons:conflicts};
-    return inspect(state, records, held, layer);
+    return inspect(state, records, held, layer,true);
   }
 
   function decision(structureId, candidate, result) {
@@ -69,7 +69,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
     if (lockConflict) return {status:'REJECTED',reasons:[{id:lockConflict.id,
       code:blocked.get(lockConflict.id)??'LOCK_CONFLICT',lockedFinger:lockConflict.lock}]};
     for (const records of placements(layer,held,blocked,fixed,true)) {
-      const move = inspect(state,records,held,layer);
+      const move = inspect(state,records,held,layer,true);
       const result = tryMove({...move,decisions:choice?.decisions});
       if (result.status==='APPLIED' || result.status==='BUDGET') return result;
       if (result.status==='UNRESOLVED') unresolved ??= result;

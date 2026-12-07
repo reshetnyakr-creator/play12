@@ -51,8 +51,9 @@ function positionAndTransition(state, picked, held, layer, hand, options) {
     (t.applicability==='UNKNOWN' && options.mode!=='strict'));
   if (!viable.length) {
     const unknown = transitions.filter(t=>t.applicability==='UNKNOWN');
-    return {reason:unknown.length ? (unknown.some(t=>t.reasons.includes('UNKNOWN_TIME'))?'UNKNOWN_TIME':'UNKNOWN_GEOMETRY')
-      : 'NO_FEASIBLE_PATH',unresolved:Boolean(unknown.length),transitions};
+    const unmodelled = transitions.every(t=>t.reasons.includes('STRUCTURAL_CRITERIA'));
+    return {shape,reach,change,reason:unknown.length ? (unknown.some(t=>t.reasons.includes('UNKNOWN_TIME'))?'UNKNOWN_TIME':'UNKNOWN_GEOMETRY')
+      : unmodelled?'TRANSITION_UNMODELLED':'NO_FEASIBLE_PATH',unresolved:Boolean(unknown.length)||unmodelled,transitions};
   }
   const pass = viable.some(t=>t.applicability==='PASS');
   const preferred = options.preferenceProfile?.preferredSkills??[];
@@ -94,7 +95,7 @@ export function searchHand(contacts, blocked, options) {
   const lockedContacts = contacts.filter(n=>n.lock!=null&&!blocked.has(n.id));
   const futureLocks = new Map(lockedContacts.length ? layers.map(layer=>[layer,lockedContacts.filter(lock=>
     lock.start.cmp(layer[0].start)>0 && layer.some(n=>n.end.cmp(lock.start)>0))]) : []);
-  function inspect(state,records,held,layer) {
+  function inspect(state,records,held,layer,library=false) {
     if (visited>=limit) return {status:'BUDGET',reasons:[{at:String(layer[0].start),code:'SEARCH_BUDGET'}]};
     visited++;
     const picked = records.filter(n=>n.finger!=null);
@@ -106,11 +107,17 @@ export function searchHand(contacts, blocked, options) {
     const physical = picked.length ? assessPose(layer[0].hand,[...held,...picked],options.handProfile) : {};
     if (physical.reason) return {status:'REJECTED',reasons:[{at:String(layer[0].start),code:physical.reason,
       held:held.map(n=>({id:n.id,finger:n.finger,key:n.key}))}]};
-    const motion = positionAndTransition(state,picked,held,layer,layer[0].hand,options);
+    let motion = positionAndTransition(state,picked,held,layer,layer[0].hand,options);
+    const reasons = [];
+    if (library && motion.reason==='TRANSITION_UNMODELLED' && options.mode!=='strict') {
+      reasons.push({at:String(layer[0].start),code:motion.reason,from:state.last?.id,to:picked[0]?.id});
+      motion = {...motion,reason:null,unknown:1};
+    }
     if (motion.reason) return {status:motion.unresolved?'UNRESOLVED':'REJECTED',
       reasons:[{at:String(layer[0].start),code:motion.reason,from:state.last?.id,to:picked[0]?.id,transitions:motion.transitions}]};
     if (physical.unknown && options.mode==='strict') return {status:'UNRESOLVED',reasons:[{at:String(layer[0].start),code:'UNKNOWN_GEOMETRY'}]};
-    return {status:'APPLIED',records,picked,physical,motion,position:{active:[...held,...picked],shape:motion.shape,
+    if (library && physical.unknown) reasons.push({at:String(layer[0].start),code:'UNKNOWN_GEOMETRY'});
+    return {status:'APPLIED',reasons,records,picked,physical,motion,position:{active:[...held,...picked],shape:motion.shape,
       reach:motion.reach,last:picked.at(-1)??state.last}};
   }
   const prioritize = libraryPriority({layers,structures,placements,inspect,blocked});
@@ -212,7 +219,7 @@ export function searchHand(contacts, blocked, options) {
   }
   for (const layer of layers.slice(index)) for (const note of layer) results.push({
     contact:note,finger:null,reasonCode:blocked.get(note.id)??stoppedReason});
-  return {results,libraryDecisions:[...libraryDecisions,...stopDecisions],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,
+  return {results,libraryDecisions:[...libraryDecisions,...stopDecisions.map(d=>d.status==='APPLIED'?{...d,status:'FEASIBLE_UNCOMMITTED'}:d)],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,
     structures:{chords:[...structures.chords].map(([id,c])=>({id,matches:c.length})),arpeggios:structures.arps},
     search:{visited,pruned,peak,truncatedAt}};
 }

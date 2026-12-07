@@ -317,3 +317,11 @@ test('a rejected incoming transition can disqualify only the chord primary',()=>
   assert.deepEqual(chord.map(d=>d.status),['REJECTED','APPLIED']);
   assert(chord[0].reasons[0].transitions.some(t=>t.reasons.includes('GEOMETRY_REJECTED')));
 });
+
+test('lack of a modelled transition does not reject a complete library candidate',()=>{
+  const chord=[note('low',60,1),note('mid',64,1),note('high',67,1)];
+  const r=run([note('hold',55,0,2),note('previous',57,0),...chord],{hold:4,previous:1});
+  assert.deepEqual(vector(r,chord),[1,3,5]);
+  assert.equal(decisions(r,'chord')[0].status,'APPLIED');
+  assert(decisions(r,'chord')[0].reasons.some(reason=>reason.code==='TRANSITION_UNMODELLED'));
+});

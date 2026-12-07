@@ -9,7 +9,9 @@ const v2 = '2.0.1-experimental';
 
 async function importScore(page,prefix,query) {
   await page.goto(base+prefix+'/MVP/import/'+query);
-  await page.locator('.import-help-dialog button').click();
+  const help = page.locator('.import-help-dialog button');
+  await help.waitFor({state:'attached'});
+  if (await help.isVisible()) await help.click();
   await page.locator('#file').setInputFiles({name:'fixture.musicxml',mimeType:'application/xml',buffer:xml});
   await page.locator('#engine-source').click();
   await page.locator('#save').click();
@@ -24,6 +26,48 @@ async function assertRenderedFingers(page,expected) {
     return nodes.length>0 && nodes.every(node=>
       (node.dataset.finger ? +node.dataset.finger : null)===(assignments[node.dataset.eventId]??null));
   },expected);
+}
+
+async function verifyTranspose(page,workerPaths,doc,delta) {
+  const workerCount = workerPaths.length;
+  const transposed = await page.evaluate(async delta=>{
+    const controller=play12MainController;
+    const {calculateExperimental}=await import('/MVP/experimental/fingering-v2/adapter.mjs');
+    const score=Play12Editor.clone(controller.document.score);
+    for (const note of Play12Editor.events(score)) note.pitch.midi+=delta;
+    const expected=calculateExperimental(Play12Editor,score,controller.document.manual).assignments;
+    controller.playback.setRuntimeZeroNote(controller.playback.referenceZeroNote+delta);
+    dispatchEvent(new Event('play12:zero-confirmed'));
+    return expected;
+  },delta);
+  await page.getByRole('button',{name:'Recalculate fingering',exact:true}).click();
+  await assertRenderedFingers(page,transposed);
+  assert.deepEqual(workerPaths.slice(workerCount),['/MVP/experimental/fingering-v2/worker.mjs']);
+  assert.deepEqual(await page.evaluate(()=>play12MainController.document.run.assignments),doc.run.assignments);
+  await page.evaluate(()=>{
+    play12MainController.playback.setRuntimeZeroNote(play12MainController.playback.referenceZeroNote);
+    dispatchEvent(new Event('play12:zero-confirmed'));
+  });
+  await assertRenderedFingers(page,doc.run.assignments);
+}
+
+async function checkClocksDiagnostics(page,workerPaths,path) {
+  const imported=JSON.parse(fs.readFileSync(path,'utf8')).document;
+  const doc=await page.evaluate(async original=>{
+    const {calculateExperimental}=await import('/MVP/experimental/fingering-v2/adapter.mjs');
+    const run=calculateExperimental(Play12Editor,original.score,original.manual);
+    const updated={...original,id:crypto.randomUUID(),run,runs:[run],userId:Play12MainData.profile().userId};
+    await Play12Editor.Store.put(updated);
+    return updated;
+  },imported);
+  assert.equal(doc.run.assigned,195);
+  assert.deepEqual(['P1.m4.e5','P1.m4.e6','P1.m4.e7'].map(id=>doc.run.assignments[id]),[5,3,1]);
+  assert.equal(doc.run.diagnostics.L.libraryDecisions.filter(d=>d.status==='APPLIED'&&d.structureId.startsWith('chord:')).length,11);
+  await page.goto(base+'/MVP/main/?composition='+doc.id);
+  await page.waitForFunction(id=>window.play12MainController?.document?.id===id,doc.id);
+  await assertRenderedFingers(page,doc.run.assignments);
+  await verifyTranspose(page,workerPaths,doc,-4);
+  console.log('Clocks diagnostics: approved chord, rendering, v2 transposition and reset passed');
 }
 
 async function run() {
@@ -60,30 +104,12 @@ async function run() {
         assert.equal(repeated.id,doc.id);
         assert.notEqual(repeated.id,oldId);
 
-        const workerCount = workerPaths.length;
-        const delta = 4;
-        const transposed = await page.evaluate(async delta=>{
-          const controller=play12MainController;
-          const {calculateExperimental}=await import('/MVP/experimental/fingering-v2/adapter.mjs');
-          const score=Play12Editor.clone(controller.document.score);
-          for (const note of Play12Editor.events(score)) note.pitch.midi+=delta;
-          const expected=calculateExperimental(Play12Editor,score,controller.document.manual).assignments;
-          controller.playback.setRuntimeZeroNote(controller.playback.referenceZeroNote+delta);
-          dispatchEvent(new Event('play12:zero-confirmed'));
-          return expected;
-        },delta);
-        await page.getByRole('button',{name:'Recalculate fingering',exact:true}).click();
-        await assertRenderedFingers(page,transposed);
-        assert.deepEqual(workerPaths.slice(workerCount),['/MVP/experimental/fingering-v2/worker.mjs']);
-        assert.deepEqual(await page.evaluate(()=>play12MainController.document.run.assignments),doc.run.assignments);
-        await page.evaluate(()=>{
-          play12MainController.playback.setRuntimeZeroNote(play12MainController.playback.referenceZeroNote);
-          dispatchEvent(new Event('play12:zero-confirmed'));
-        });
-        await assertRenderedFingers(page,doc.run.assignments);
+        await verifyTranspose(page,workerPaths,doc,4);
         const legacyAgain = await importScore(page,prefix,'');
         assert.equal(legacyAgain.run.version,'1.2.2');
         assert.notEqual(legacyAgain.id,doc.id);
+        if (process.env.PLAY12_TEST_CLOCKS_DIAGNOSTICS)
+          await checkClocksDiagnostics(page,workerPaths,process.env.PLAY12_TEST_CLOCKS_DIAGNOSTICS);
       }
       assert.deepEqual(errors,[]);
       console.log(prefix||'/en',v2,'import, storage and rendered fingers passed');
