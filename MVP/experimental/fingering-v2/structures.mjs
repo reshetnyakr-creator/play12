@@ -24,12 +24,17 @@ function templates(notes, {row,phase,direction}) {
     if (fingers?.length >= 3) variants.push({fingers,rank,provenance,offset});
   };
   const full = direction===1 ? row.up : row.down;
-  if (phase===0 && size===7) add(full,0,row.provenance);
+  if (phase===0 && size<=7) add(full.slice(0,size),0,row.provenance);
   // Only the interior of a two-octave template has neither a start nor an end fingering.
   if (size<=5) for (let offset=1;offset+size<=6;offset++) {
     if (mod(offset*direction)===phase) add(full.slice(offset,offset+size),1,row.provenance);
   }
   if (direction===1) add(Array.from({length:size},(_,i)=>row.cycle[(phase+i)%3]),1,row.provenance);
+  else {
+    const interior = full.slice(1,6);
+    if (interior[0]===interior[3] && interior[1]===interior[4])
+      add(Array.from({length:size},(_,i)=>interior[mod(-phase+i-1)]),1,row.provenance);
+  }
   for (const a of row.alternatives) {
     if (phase===0) add((direction===1?a.start:a.down)?.slice(0,size),2,a.provenance);
     if (direction===1 && a.cycle) add(Array.from({length:Math.min(size,3)},(_,i)=>a.cycle[(phase+i)%3]),2,a.provenance);
@@ -49,7 +54,7 @@ export function layersFor(contacts) {
 }
 
 export function structuresFor(layers) {
-  const chords = new Map(), arps = [], suggestions = new Map(), chains = new Map();
+  const chords = new Map(), arps = new Map(), suggestions = new Map(), chains = new Map();
   for (const notes of layers) {
     if (notes.length>1) chords.set(notes[0].id,lookupChord(notes[0].hand,notes.map(n=>n.key)));
     const streams = new Map();
@@ -78,19 +83,22 @@ export function structuresFor(layers) {
       // Count only maximal monotone runs in each stream, while exposing phase candidates.
       const prev = chain[start-1];
       if (prev && prev.end.cmp(notes[0].start)===0 && notes[0].key-prev.key===match.step(-1)) continue;
-      const id = 'arp:'+notes[0].id+':'+match.row.id;
-      const candidates = templates(notes,match);
-      arps.push({id, ids:notes.map(n=>n.id), length:notes.length, phase:match.phase,
+      const id = 'arp:'+notes[0].id+':'+notes.at(-1).id+':'+match.direction;
+      const candidates = templates(notes,match).map((candidate,index)=>({...candidate,variant:id+':'+match.row.id+'#'+index}));
+      const segment = arps.get(id);
+      if (segment) segment.candidates.push(...candidates);
+      else arps.set(id,{id, ids:notes.map(n=>n.id), length:notes.length,
         direction:match.direction, confidence:notes.length===3?'CANDIDATE':'CYCLE_MATCH', candidates});
       for (const c of candidates) c.fingers.forEach((finger,index)=>{
         const note = notes[index+c.offset];
         if (!note) return;
         if (!suggestions.has(note.id)) suggestions.set(note.id,[]);
-        suggestions.get(note.id).push({id,finger,rank:c.rank,provenance:c.provenance});
+        suggestions.get(note.id).push({id,finger,rank:c.rank,provenance:c.provenance,variant:c.variant,
+          first:index===0,last:index===c.fingers.length-1});
       });
     }
   }
-  return {chords,arps,suggestions};
+  return {chords,arps:[...arps.values()],suggestions};
 }
 
 // Non-overlapping windows are selected deterministically after discovering
@@ -109,13 +117,16 @@ export function patternsFor(layers) {
   for (const [key, offsets] of occurrences) {
     const clean = [];
     for (const offset of offsets) {
-      if ([0,1,2].some(i=>occupied.has(offset+i) || (clean.length && offset<clean.at(-1)+3))) continue;
+      if (clean.length && offset<clean.at(-1)+3 || [0,1,2].some(i=>occupied.has(offset+i))) continue;
       clean.push(offset);
     }
     if (clean.length<2) continue;
     clean.forEach((offset,occurrence)=>[0,1,2].forEach(phase=>{
       occupied.add(offset+phase);
-      chosen.set(offset+phase,{key,phase,occurrence,count:clean.length});
+      const first = layers[offset][0], last = layers[offset+2][0];
+      const boundary = (layer,at) => layer?.map(n=>[n.key,String(n.start.sub(at)),String(n.end.sub(at))]);
+      chosen.set(offset+phase,{key,phase,occurrence,count:clean.length,
+        entry:boundary(layers[offset-1],first.start),exit:boundary(layers[offset+3],last.start)});
     }));
   }
   return chosen;

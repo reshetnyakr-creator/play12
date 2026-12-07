@@ -25,6 +25,8 @@ export function normalize(editor, score, locks={}) {
       } catch {
         if (!rejected.has(event.id)) rejected.set(event.id,'INVALID_INPUT');
       }
+      if ((event.substitution || ['E08','substitution','finger_substitution'].includes(event.technique)) &&
+          !Object.hasOwn(cleanLocks,event.id) && !rejected.has(event.id)) rejected.set(event.id,'UNSUPPORTED_TR');
       if (!event.editor_supported && !Object.hasOwn(cleanLocks,event.id) && !rejected.has(event.id))
         rejected.set(event.id,'INVALID_INPUT');
       return !rejected.has(event.id);
@@ -62,7 +64,7 @@ function resolvePhysicalKeyConflicts(contacts,blocked) {
     for (const p of held) {
       const wrongKey = p.key===c.key && p.hand!==c.hand;
       const fixedFinger = p.hand===c.hand && p.lock!=null && p.lock===c.lock;
-      if (!wrongKey && !fixedFinger) continue;
+      if (!wrongKey && !fixedFinger || blocked.has(p.id)) continue;
       if (p.lock!=null && c.lock!=null) {
         blocked.set(p.id,'LOCK_CONFLICT');
         blocked.set(c.id,'LOCK_CONFLICT');
@@ -133,7 +135,7 @@ export function calculateExperimental(editor,score,locks={},options={}) {
       // The manual overlay belongs to the editor. An inconsistent lock is
       // reported as a failed automatic assignment and remains in doc.manual.
       assignments[id]=finger;
-      details[id]={finger,reasonCode,groupId,candidateId:evidence?.provenance?.rowId,
+      details[id]={finger,reasonCode,groupId,candidateId:evidence?.variant??evidence?.provenance?.rowId??(finger==null?null:'calculated:'+finger),
         structureId:evidence?.structureId,confidence,evidence};
     }
   }

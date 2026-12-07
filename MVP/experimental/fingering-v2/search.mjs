@@ -8,24 +8,22 @@ const compareCost = (a,b) => {
   return 0;
 };
 
-function placements(layer, held, blocked) {
+function* placements(layer, held, blocked) {
   const available = fingers.filter(f=>!held.some(c=>c.finger===f));
-  const result = [];
-  function visit(index, used, picked) {
-    if (index===layer.length) { result.push(picked); return; }
+  function* visit(index, used, picked) {
+    if (index===layer.length) { yield picked; return; }
     const note = layer[index];
     const occupied = held.some(c=>c.key===note.key) || picked.some(c=>c.key===note.key && c.finger!=null);
     if (!blocked.has(note.id) && !occupied) for (const finger of available) {
       if (!used.includes(finger) && (note.lock==null || note.lock===finger) &&
           !layer.slice(index+1).some(later=>later.lock===finger && !blocked.has(later.id))) {
-        visit(index+1,[...used,finger],[...picked,{...note,finger}]);
+        yield* visit(index+1,[...used,finger],[...picked,{...note,finger}]);
       }
     }
-    visit(index+1,used,[...picked,{...note,finger:null,reason:blocked.get(note.id) ??
-      (note.lock!=null?'LOCK_CONFLICT':occupied||!available.length?'ACTIVE_CONTACT_CONFLICT':null)}]);
+    yield* visit(index+1,used,[...picked,{...note,finger:null,reason:blocked.get(note.id) ??
+      (note.lock!=null?'LOCK_CONFLICT':occupied||available.every(f=>used.includes(f))?'ACTIVE_CONTACT_CONFLICT':null)}]);
   }
-  visit(0,[],[]);
-  return result;
+  yield* visit(0,[],[]);
 }
 
 function positionAndTransition(state, picked, held, layer, hand, options) {
@@ -61,10 +59,16 @@ function localEvidence(state, notes, picked, held, structures) {
     picked.length===notes.length && candidate.fingers.every((f,i)=>f===picked[i].finger));
   const context = [...held];
   if (!context.length && state.last) context.push(state.last);
+  const activeArps = new Set(state.activeArps);
+  for (const note of notes) for (const c of structures.suggestions.get(note.id)??[]) {
+    const actual = picked.find(p=>p.id===note.id)?.finger;
+    if (c.first && c.finger===actual) activeArps.add(c.variant);
+    if (c.finger!==actual) activeArps.delete(c.variant);
+  }
   const evidence = picked.map((note,index)=>{
     if (chord) return {kind:'chord',rank:chord.rank,provenance:chord.provenance,structureId:'chord:'+notes[0].id};
-    const arp = structures.suggestions.get(note.id)?.filter(c=>c.finger===note.finger).sort((a,b)=>a.rank-b.rank)[0];
-    if (arp) return {kind:'arpeggio',rank:arp.rank,provenance:arp.provenance,structureId:arp.id};
+    const arp = structures.suggestions.get(note.id)?.filter(c=>activeArps.has(c.variant)).sort((a,b)=>a.rank-b.rank)[0];
+    if (arp) return {kind:'arpeggio',rank:arp.rank,provenance:arp.provenance,structureId:arp.id,variant:arp.variant};
     const prior = picked[index-1]??context[0];
     if (!prior || prior.key===note.key) return {kind:'calculated',rank:0};
     const ascending = prior.key<note.key;
@@ -74,7 +78,9 @@ function localEvidence(state, notes, picked, held, structures) {
     return candidate ? {kind:'interval',rank:candidate.P97cost??0,provenance:candidate.provenance}
       : {kind:'calculated',rank:0};
   });
-  return {evidence, libraryMiss:evidence.filter(e=>e.kind==='calculated').length,
+  for (const note of notes) for (const c of structures.suggestions.get(note.id)??[])
+    if (c.last) activeArps.delete(c.variant);
+  return {evidence, activeArps, libraryMiss:evidence.filter(e=>e.kind==='calculated').length,
     libraryRank:evidence.reduce((sum,e)=>sum+e.rank,0)};
 }
 
@@ -86,7 +92,7 @@ export function searchHand(contacts, blocked, options) {
   if (!Number.isInteger(width) || width<1) throw Error('Invalid beam width');
   const limit = options.maxStates ?? 1_000_000;
   if (!Number.isInteger(limit) || limit<1) throw Error('Invalid state budget');
-  let beam = [{cost:[0,0,0,0,0,0,0,0],active:[],shape:[],patterns:new Map(),group:0}];
+  let beam = [{cost:[0,0,0,0,0,0,0,0],active:[],shape:[],patterns:new Map(),activeArps:new Set(),group:0}];
   let visited=0, pruned=0, peak=1, truncatedAt=null, index=0;
   for (;index<layers.length;index++) {
     const layer = layers[index];
@@ -104,7 +110,7 @@ export function searchHand(contacts, blocked, options) {
         if (failure) {diagnostics.add(failure);continue;}
         const motion = positionAndTransition(state,picked,held,layer,layer[0].hand,options);
         if (motion.reason) {diagnostics.add(motion.reason);continue;}
-        const {evidence,libraryMiss,libraryRank} = localEvidence(state,layer,picked,held,structures);
+        const {evidence,activeArps,libraryMiss,libraryRank} = localEvidence(state,layer,picked,held,structures);
         const signature = records.map(n=>n.finger??0).join('');
         const patternKey = pattern && pattern.key+'#'+pattern.phase;
         const expected = patternKey && state.patterns.get(patternKey);
@@ -119,7 +125,7 @@ export function searchHand(contacts, blocked, options) {
           Number(different),physical.discomfort??0,motion.unknown,Number(motion.change),libraryMiss,libraryRank]
           .map((value,i)=>value+state.cost[i]);
         next.push({cost,active:[...held,...picked],shape:motion.shape,reach:motion.reach,
-          last:picked.at(-1)??state.last,patterns:registeredPatterns,group,prev:state,
+          last:picked.at(-1)??state.last,patterns:registeredPatterns,activeArps,group,prev:state,
           records,picked,evidence,motion,physical,pattern,different});
       }
     }
@@ -133,7 +139,7 @@ export function searchHand(contacts, blocked, options) {
       const seen = new Set();
       distinct = next.filter(state=>{
         const key = JSON.stringify([state.active.map(c=>[c.id,c.finger]),state.shape.map(c=>[c.key,c.finger]),
-          state.last?.id,state.last?.finger,[...state.patterns]]);
+          state.last?.id,state.last?.finger,[...state.patterns],[...state.activeArps]]);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
@@ -154,14 +160,14 @@ export function searchHand(contacts, blocked, options) {
       .find(code=>state.diagnostics.has(code));
     let i=0;
     for (const note of state.records) results.push({contact:note,finger:note.finger, groupId:note.finger==null?null:groupId,
-      reasonCode:note.finger==null ? note.reason??diagnostic??(pruned?'SEARCH_BUDGET':'NO_FEASIBLE_PATH') : null,
+      reasonCode:note.finger==null ? note.reason??(state.active.length===5?'ACTIVE_CONTACT_CONFLICT':diagnostic??'NO_FEASIBLE_PATH') : null,
       confidence:note.finger==null ? null : state.physical.unknown||state.motion.unknown?'UNKNOWN':'MODEL_PASS',
       evidence:note.finger==null ? null : state.evidence[i++]});
     if (state.motion.selected) transitions.push({at:String(state.records[0].start),groupId,
       from:state.prev.last.id,to:state.picked[0].id,selected:state.motion.selected,alternatives:state.motion.transitions});
     if (state.pattern) patternOccurrences.push({at:state.records[0].id,key:state.pattern.key,phase:state.pattern.phase,
-      occurrence:state.pattern.occurrence,signature:state.records.map(n=>n.finger??0).join('')});
-    if (state.different) patternExceptions.push({at:state.records[0].id,reason:'SHARED_PATH_NOT_RETAINED'});
+      occurrence:state.pattern.occurrence,entry:state.pattern.entry,exit:state.pattern.exit,signature:state.records.map(n=>n.finger??0).join('')});
+    if (state.different) patternExceptions.push({at:state.records[0].id,reason:state.records.some(n=>n.lock!=null)?'MANUAL_OR_CONTEXT_CONFLICT':'SHARED_PATH_NOT_RETAINED'});
   }
   for (const layer of layers.slice(index)) for (const note of layer) results.push({
     contact:note,finger:null,reasonCode:blocked.get(note.id)??'SEARCH_BUDGET'});

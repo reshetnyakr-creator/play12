@@ -6,7 +6,7 @@ import manifest from './data/manifest.json' with {type:'json'};
 export const pitchClass = key => ((key % 12) + 12) % 12;
 const code = value => '0123456789XY'.indexOf(value);
 const pitches = cell => cell.split(/\s*[–-]\s*/).map(code);
-const sequence = cell => cell?.match(/[1-5](?:[–-][1-5])+/ )?.[0]?.split(/[–-]/).map(Number);
+const sequence = cell => cell?.match(/[1-5](?:[–-][1-5])+/)?.[0]?.split(/[–-]/).map(Number);
 const pairs = cell => [...(cell ?? '').matchAll(/[1-5]–[1-5]/g)].map(match => match[0]);
 const chordKey = (hand, keys) => JSON.stringify([hand, keys.map(pitchClass), keys.map(k => k - keys[0])]);
 const provenance = (lib, sheet, row, source, status) => ({
