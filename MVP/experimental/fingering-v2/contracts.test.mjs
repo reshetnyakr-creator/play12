@@ -229,3 +229,91 @@ test('T30 exhaustive oracle, bounded beam and explicit budget',()=>{
   assert.equal(limited.search_status,'budget_exhausted');
   assert(Object.values(limited.unassignedReasons).includes('SEARCH_BUDGET'));
 });
+
+const triad = () => [note('low',60,0),note('mid',64,0),note('high',67,0)];
+const decisions = (r,kind)=>r.diagnostics.R.libraryDecisions.filter(d=>d.structureId.startsWith(kind+':'));
+const vector = (r,notes)=>notes.map(n=>r.assignments[n.id]);
+
+test('the chord primary wins over calculated comfortable placements and unknown is accepted',()=>{
+  const notes=triad();
+  const handProfile={assessPair:({low,high})=>low.finger===1&&high.finger===5?'UNKNOWN':'PRACTICAL'};
+  const r=run(notes,{}, {handProfile});
+  assert.deepEqual(vector(r,notes),[1,3,5]);
+  assert.equal(decisions(r,'chord')[0].status,'APPLIED');
+  assert.equal(r.details.low.confidence,'UNKNOWN');
+  assert.equal(r.details.low.evidence.kind,'chord');
+});
+test('a lock disqualifies the chord primary and the approved alternative is used',()=>{
+  const notes=[note('low',64,0),note('mid',67,0),note('high',72,0)];
+  const r=run(notes,{mid:3});
+  assert.deepEqual(vector(r,notes),[1,3,5]);
+  const chord=decisions(r,'chord');
+  assert.deepEqual(chord.map(d=>d.status),['REJECTED','APPLIED']);
+  assert.deepEqual(chord[0].fingers,[1,2,5]);
+  assert.equal(chord[0].reasons[0].code,'LOCK_CONFLICT');
+  assert.equal(chord.at(-1).rank,1);
+});
+test('hard rejection allows a chord fallback and includes its cause',()=>{
+  const notes=triad();
+  const r=run(notes,{}, {handProfile:{assessPair:({low,high})=>low.finger===1&&high.finger===5?'FORBIDDEN':'PASS'}});
+  assert.equal(r.assigned,3);
+  assert(r.details.low.evidence.kind!=='chord');
+  const chord=decisions(r,'chord');
+  assert(chord.length>0 && chord.every(d=>d.status==='REJECTED'));
+  assert.equal(chord[0].reasons[0].code,'HAND_LIMIT');
+});
+test('held contacts reject a library fingering with the occupying ID and finger',()=>{
+  const notes=triad().map(n=>({...n,editor_onset_q:'1'}));
+  const r=run([note('hold',55,0,2),...notes],{hold:1});
+  const rejected=decisions(r,'chord')[0];
+  assert.equal(rejected.status,'REJECTED');
+  assert.equal(rejected.reasons[0].code,'ACTIVE_CONTACT_CONFLICT');
+  assert.deepEqual(rejected.reasons[0].held,[{id:'hold',finger:1,key:55}]);
+  assert.equal(r.assignments.hold,1);
+});
+test('strict uncertainty withholds a chord and cannot select a fallback',()=>{
+  const r=run(triad(),{}, {mode:'strict',handProfile:{}});
+  assert.equal(r.assigned,0);
+  assert.equal(r.unassignedReasons.low,'UNKNOWN_GEOMETRY');
+  assert.deepEqual(decisions(r,'chord').map(d=>d.status),['UNRESOLVED']);
+});
+test('a complete arpeggio preserves the primary across its entire segment at beam 1',()=>{
+  const notes=seq([60,64,67,72]);
+  const r=run(notes,{}, {beamWidth:1});
+  assert.deepEqual(vector(r,notes),[1,2,3,1]);
+  assert(notes.every(n=>r.details[n.id].evidence.kind==='arpeggio'));
+  assert.equal(new Set(notes.map(n=>r.details[n.id].candidateId)).size,1);
+  assert.deepEqual(decisions(r,'arp').map(d=>d.status),['APPLIED']);
+});
+test('a future manual finger rules out the arpeggio primary before its first note',()=>{
+  const notes=seq([60,64,67,72]);
+  const r=run(notes,{n3:4});
+  assert.deepEqual(vector(r,notes),[4,1,2,4]);
+  const arp=decisions(r,'arp');
+  assert.equal(arp[0].status,'REJECTED');
+  assert(arp[0].reasons.some(reason=>reason.code==='LOCK_CONFLICT' && reason.id==='n3'));
+  assert.equal(arp.at(-1).status,'APPLIED');
+});
+test('arpeggio fallback requires rejection of every available candidate',()=>{
+  const r=run(seq([60,64,67,72]),{n0:5});
+  assert.equal(r.assigned,4);
+  assert.equal(r.assignments.n0,5);
+  assert(decisions(r,'arp').length>1);
+  assert(decisions(r,'arp').every(d=>d.status==='REJECTED'));
+});
+test('budget expiration within an arpeggio is inconclusive and assigns no prefix',()=>{
+  const r=run(seq([60,64,67,72]),{}, {maxStates:2});
+  assert.equal(r.assigned,0);
+  assert.equal(r.search_status,'budget_exhausted');
+  assert.deepEqual(decisions(r,'arp').map(d=>d.status),['BUDGET']);
+  assert(Object.values(r.unassignedReasons).every(r=>r==='SEARCH_BUDGET'));
+});
+
+test('a rejected incoming transition can disqualify only the chord primary',()=>{
+  const notes=[note('previous',65,0),note('low',64,1),note('mid',67,1),note('high',72,1)];
+  const r=run(notes,{previous:2},{handProfile:{assessTransition:()=>({geometry:false})}});
+  assert.deepEqual(vector(r,notes),[2,1,3,5]);
+  const chord=decisions(r,'chord');
+  assert.deepEqual(chord.map(d=>d.status),['REJECTED','APPLIED']);
+  assert(chord[0].reasons[0].transitions.some(t=>t.reasons.includes('GEOMETRY_REJECTED')));
+});

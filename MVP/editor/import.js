@@ -131,7 +131,7 @@ function explainEmpty(run){
 function calculate(score){
   return new Promise((resolve,reject)=>{
     const experimental=new URLSearchParams(location.search).get('fingering')==='experimental-v2';
-    const worker=experimental ? new Worker('/MVP/experimental/fingering-v2/worker.mjs',{type:'module'}) :
+    const worker=experimental ? new Worker('/MVP/experimental/fingering-v2/worker.mjs?v=2.0.1',{type:'module'}) :
       new Worker('/MVP/editor/worker.js?v=1.2.2');
     const finish=(error,result)=>{
       clearTimeout(timer);
@@ -179,7 +179,8 @@ if(!title){
 busy=true;
 $('back').disabled=$('edit-composition-title').disabled=true;
 titleInput.readOnly=true;
-try{$('save').disabled=true;if(!doc&&!await prepare()){$('save').disabled=false;return;}doc.title=title;message(t('Сохранение…'));doc.userId=Play12MainData.profile().userId;const existing=await Play12MainData.findImport(doc.sourceHash,doc.mode,selection,selection.length===journal.import.parts.length);if(existing&&!E.sameScoreTiming(existing.score,doc.score,true)){
+try{$('save').disabled=true;if(!doc&&!await prepare()){$('save').disabled=false;return;}doc.title=title;message(t('Сохранение…'));doc.userId=Play12MainData.profile().userId;const existing=await Play12MainData.findImport(doc.sourceHash,doc.mode,selection,selection.length===journal.import.parts.length,
+  doc.run.profile?.id==='experimental-v2'?doc.run.version:null);if(existing&&!E.sameScoreTiming(existing.score,doc.score,true)){
   if(confirm(copy('Распознанное музыкальное время изменилось. Сохранить новую версию отдельной мелодией? Существующая версия и ручная аппликатура сохранятся.',
     'The imported musical timing has changed. Save the new version as a separate melody? The existing melody and manual fingering will be kept.'))){
     doc.parentId=existing.id;

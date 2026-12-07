@@ -112,6 +112,8 @@ for (const doc of selected.values()) {
       summary[hand]={...review(run,notes,contacts,patterns,recognition,locks),groups:diag.groups.length,
         transitionChoices:tally(diag.transitions.map(t=>t.selected.TR)),positionChanges:tally(diag.transitions.map(t=>t.selected.PC)),
         transitionEvidence:tally(diag.transitions.map(t=>t.selected.applicability)),patternExceptions:diag.patternExceptions.length,
+        libraryDecisions:tally(diag.libraryDecisions?.map(d=>d.status)??[]),
+        libraryRejectionReasons:tally(diag.libraryDecisions?.filter(d=>d.status==='REJECTED').flatMap(d=>d.reasons.map(reason=>reason.code))??[]),
         evidence:tally(notes.filter(n=>run.details[n.id]?.finger).map(n=>run.details[n.id].evidence?.kind)),search:diag.search};
       for (const n of notes) {
         const a=incumbent.assignments[n.id]??null,b=run.assignments[n.id]??null;

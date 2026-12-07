@@ -9,8 +9,9 @@ function activate(id,explicit=false,now=Date.now()){const state=workspace();if(e
 function ordered(docs,state=workspace()){return docs.slice().sort((a,b)=>Number(b.id===state.activeId)-Number(a.id===state.activeId)||(state.opened[b.id]||0)-(state.opened[a.id]||0)||a.id.localeCompare(b.id));}
 function addActivity(ms){if(!Number.isFinite(ms)||ms<=0)return workspace();const state=workspace();state.practiceMs=(state.practiceMs||0)+Math.min(ms,5000);return persist(state);}
 function forget(id){const state=workspace();if(state.activeId===id)state.activeId=null;delete state.opened[id];persist(state);}
-async function findImport(sourceHash,mode,partIds=null,allParts=false){
+async function findImport(sourceHash,mode,partIds=null,allParts=false,engineVersion=null){
   return (await list()).find(d=>d.sourceHash===sourceHash&&d.mode===mode&&
+    (mode!=='engine'||(engineVersion ? d.run?.version===engineVersion : d.run?.profile?.id!=='experimental-v2'))&&
     (d.partIds ? JSON.stringify(d.partIds)===JSON.stringify(partIds) : !partIds||allParts))||null;
 }
 async function remove(id){return new Promise((resolve,reject)=>{const r=indexedDB.open('play12-editor',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('compositions','readwrite');tx.objectStore('compositions').delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onabort=tx.onerror=()=>{db.close();reject(tx.error||Error('Не удалось удалить мелодию'));};};});}

@@ -1,7 +1,7 @@
 import {searchHand} from './search.mjs';
 import {authorHand, isFinger, assessPose} from './model.mjs';
 
-export const VERSION = '2.0.0-experimental';
+export const VERSION = '2.0.1-experimental';
 
 export function normalize(editor, score, locks={}) {
   const sources = new Map(), rejected = new Map(), cleanLocks = Object.create(null);
