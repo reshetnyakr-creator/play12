@@ -1,4 +1,4 @@
-import {lookupInterval} from './libraries.mjs';
+import {intervalPair} from './libraries.mjs';
 import {assessPose, evaluateTransition} from './model.mjs';
 import {layersFor, patternsFor, structuresFor} from './structures.mjs';
 
@@ -38,8 +38,8 @@ function positionAndTransition(state, picked, held, layer, hand, options) {
   const next = picked[0];
   const crossing = (next.key-old.key)*(next.finger-old.finger)*(hand==='L'?-1:1)<0;
   if (!change && !crossing) return {shape,reach,change,transitions:[],unknown:0};
-  const free = layer[0].start.sub(old.end);
-  const time = {quarters:String(free),seconds:options.secondsBetween?.(old.end,layer[0].start)};
+  const origin = held.some(c=>c.id===old.id) ? old.start : old.end;
+  const time = {quarters:String(layer[0].start.sub(origin)),seconds:options.secondsBetween?.(origin,layer[0].start)};
   const transitions = evaluateTransition({contact:old,reach:state.reach},
     {contact:next,reach,change},held,time,{assessTransition:options.handProfile?.assessTransition,
       skills:options.skillProfile});
@@ -59,7 +59,7 @@ function localEvidence(state, notes, picked, held, structures) {
     picked.length===notes.length && candidate.fingers.every((f,i)=>f===picked[i].finger));
   const context = [...held];
   if (!context.length && state.last) context.push(state.last);
-  const activeArps = new Set(state.activeArps);
+  const activeArps = structures.suggestions.size ? new Set(state.activeArps) : state.activeArps;
   for (const note of notes) for (const c of structures.suggestions.get(note.id)??[]) {
     const actual = picked.find(p=>p.id===note.id)?.finger;
     if (c.first && c.finger===actual) activeArps.add(c.variant);
@@ -74,7 +74,7 @@ function localEvidence(state, notes, picked, held, structures) {
     const ascending = prior.key<note.key;
     const [low,high] = ascending ? [prior,note] : [note,prior];
     const mode = context.includes(prior) && !held.includes(prior) ? (ascending?'up':'down') : 'static';
-    const candidate = lookupInterval(note.hand,low.key,high.key,mode,low.finger,high.finger)[0];
+    const candidate = intervalPair(note.hand,low.key,high.key,mode,low.finger,high.finger);
     return candidate ? {kind:'interval',rank:candidate.P97cost??0,provenance:candidate.provenance}
       : {kind:'calculated',rank:0};
   });

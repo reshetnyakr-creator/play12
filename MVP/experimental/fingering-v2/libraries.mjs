@@ -63,13 +63,20 @@ for (const sheet of interval.sheets) for (const row of sheet.rows) {
       rank:rank < 0 || rank === 3 ? 'OUTSIDE_MODEL' : 'P'+(rank+1), handEvidence:row[5+i],
       confidence:'UNKNOWN', provenance:provenance(interval,sheet,row,'P97 v0.2',row[26]), geometry:row[4]});
   });
-  intervalIndex.set([sheet.hand, Number(row[1]), code(row[2])].join(':'),
-    {candidates, order:{static:pairs(row[15]),up:pairs(row[20]),down:pairs(row[21])}});
+  const ordered = Object.fromEntries([['static',15],['up',20],['down',21]].map(([mode,column])=>
+    [mode,pairs(row[column]).map(pair=>candidates.get(pair))]));
+  const indexed = Object.fromEntries(Object.entries(ordered).map(([mode,list])=>
+    [mode,new Map(list.map(candidate=>[candidate.pair[0]*10+candidate.pair[1],candidate]))]));
+  intervalIndex.set([sheet.hand, Number(row[1]), code(row[2])].join(':'),{ordered,indexed});
 }
 export function lookupInterval(hand, lower, upper, mode='static', fixedLower, fixedUpper, availableLower, availableUpper) {
   const entry = intervalIndex.get([hand, upper-lower, pitchClass(lower)].join(':'));
-  if (!entry || !entry.order[mode]) return [];
-  return entry.order[mode].map(pair => entry.candidates.get(pair)).filter(({pair:[a,b]}) =>
+  if (!entry?.ordered[mode]) return [];
+  return entry.ordered[mode].filter(({pair:[a,b]}) =>
     (fixedLower == null || fixedLower === a) && (fixedUpper == null || fixedUpper === b) &&
     (!availableLower || availableLower.includes(a)) && (!availableUpper || availableUpper.includes(b)));
+}
+
+export function intervalPair(hand, lower, upper, mode, a, b) {
+  return intervalIndex.get([hand,upper-lower,pitchClass(lower)].join(':'))?.indexed[mode]?.get(a*10+b);
 }

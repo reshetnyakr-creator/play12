@@ -130,7 +130,9 @@ function explainEmpty(run){
 }
 function calculate(score){
   return new Promise((resolve,reject)=>{
-    const worker=new URLSearchParams(location.search).get('fingering')==='experimental-v2' ? new Worker('/MVP/experimental/fingering-v2/worker.mjs',{type:'module'}) : new Worker('/MVP/editor/worker.js?v=1.2.2');
+    const experimental=new URLSearchParams(location.search).get('fingering')==='experimental-v2';
+    const worker=experimental ? new Worker('/MVP/experimental/fingering-v2/worker.mjs',{type:'module'}) :
+      new Worker('/MVP/editor/worker.js?v=1.2.2');
     const finish=(error,result)=>{
       clearTimeout(timer);
       worker.terminate();
@@ -138,7 +140,7 @@ function calculate(score){
       else resolve(result);
     };
     const workerError=detail=>Error(copy('Внутренняя ошибка Fingering Engine. ','Internal Fingering Engine error. ')+detail);
-    const timer=setTimeout(()=>finish(Error(t('Превышено время расчёта'))),25000);
+    const timer=setTimeout(()=>finish(Error(t('Превышено время расчёта'))),experimental?120000:25000);
     worker.onmessage=({data})=>data.error?finish(workerError(data.error)):finish(null,data.run);
     worker.onerror=e=>finish(workerError(e.message));
     worker.postMessage({score,config,locks:{},detailed:developer});
