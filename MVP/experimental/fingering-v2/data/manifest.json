@@ -1,0 +1,21 @@
+{
+  "workbook": "1iKdPpLzNa6Hhd05PVLBbp-dKPi9i57JB7zw9OUms8Kg",
+  "sourceModified": "2026-12-07T10:35:08.876Z",
+  "libraries": {
+    "chord": {
+      "version": "1.0",
+      "count": 480,
+      "sha256": "14f26cf884a5903bd8aef396bee4c5585d36c4650a361651046dfdf7e124fa38"
+    },
+    "arpeggio": {
+      "version": "1.0",
+      "count": 144,
+      "sha256": "5badad822de73ce4dbe3302fefee42ddfd9486ad84bc95783b9e7e6b3d5ec2e0"
+    },
+    "interval": {
+      "version": "0.2",
+      "count": 288,
+      "sha256": "731f64974ed867b819f9bbd857b45e8e035b62ba8f0ecfe5e9ae17dddd773e18"
+    }
+  }
+}
