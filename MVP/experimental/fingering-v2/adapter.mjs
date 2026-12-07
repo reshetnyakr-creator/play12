@@ -150,4 +150,3 @@ export function calculateExperimental(editor,score,locks={},options={}) {
     unassignedReasons:Object.fromEntries(Object.entries(details).filter(([,d])=>d.finger==null).map(([id,d])=>[id,d.reasonCode])),
     elapsed_ms:performance.now()-start};
 }
-
