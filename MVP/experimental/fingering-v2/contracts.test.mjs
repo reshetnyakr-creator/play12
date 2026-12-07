@@ -325,3 +325,62 @@ test('lack of a modelled transition does not reject a complete library candidate
   assert.equal(decisions(r,'chord')[0].status,'APPLIED');
   assert(decisions(r,'chord')[0].reasons.some(reason=>reason.code==='TRANSITION_UNMODELLED'));
 });
+
+test('a single compact triad and its repeated incomplete tail share the approved key mapping',()=>{
+  const keys=[67,64,60,67,64,60,67,64];
+  const notes=seq(keys);
+  assert.equal(run(notes.slice(0,3)).details.n0.evidence.kind,'broken-chord');
+  const result=run(notes);
+  assert.deepEqual(vector(result,notes),[5,3,1,5,3,1,5,3]);
+  assert.equal(result.diagnostics.R.structures.brokenChords[0].length,8);
+  assert(result.diagnostics.R.libraryDecisions.some(d=>d.kind==='broken-chord'&&d.provenance.rowId==='47-00-0'));
+});
+test('successive reversed-order broken shapes use their actual inversions across a measure boundary',()=>{
+  const notes=seq([67,60,64,67,60,64,72,64,67,72,64]);
+  const input=score(notes);
+  input.score.parts[0].measures=[{events:notes.slice(0,4)},{events:notes.slice(4)}];
+  const result=calculateExperimental(editor,input);
+  const structures=result.diagnostics.R.structures.brokenChords;
+  assert.deepEqual(structures.slice(0,2).map(s=>s.keys),[[60,64,67],[64,67,72]]);
+  assert.equal(result.details.n0.evidence.provenance.rowId,'47-00-0');
+  assert.equal(result.details.n6.evidence.provenance.rowId,'47-00-1');
+  assert.equal(result.assignments.n0,result.assignments.n3);
+});
+test('cross-register arpeggios retain the arpeggio library in both directions and on reversal',()=>{
+  for (const keys of [[60,64,67,72],[72,67,64,60],[60,64,67,72,67,64,60]]) {
+    const result=run(seq(keys));
+    assert.equal(result.diagnostics.R.structures.brokenChords.length,0);
+    assert(result.diagnostics.R.libraryDecisions.some(d=>d.kind==='arpeggio'&&d.status==='APPLIED'));
+    assert(result.diagnostics.R.structures.arpeggios.some(a=>a.continuous));
+  }
+});
+test('confirmed shape incompatibility closes the old group after release without rejecting the note',()=>{
+  const notes=seq([60,64]);
+  const r=run(notes,{n0:1,n1:2},{handProfile:{assessPair:()=> 'FORBIDDEN'},
+    diagnosticNoteIds:['n1']});
+  assert.equal(r.assigned,2);
+  assert.notEqual(r.details.n0.groupId,r.details.n1.groupId);
+  const trace=r.diagnostics.R.addressed.n1;
+  assert.equal(trace.candidates.length,5);
+  assert.equal(trace.candidates[1].position.reason,'HAND_LIMIT');
+  assert.equal(trace.candidates[1].active.reason,undefined);
+  assert.equal(trace.candidates[1].outcome,'SELECTED');
+});
+test('addressed diagnostics preserve standard assignments and distinguish beam limits',()=>{
+  const notes=seq([60,64,67,72]);
+  const normal=run(notes,{}, {beamWidth:1});
+  const traced=run(notes,{}, {beamWidth:1,diagnosticNoteIds:['n0']});
+  assert.deepEqual(normal.assignments,traced.assignments);
+  assert.equal(normal.diagnostics.R.addressed,undefined);
+  assert.equal(traced.diagnostics.R.addressed.n0.candidates.length,5);
+  const budget=run(notes,{}, {maxStates:2,diagnosticNoteIds:['n0']});
+  assert.equal(budget.diagnostics.R.addressed.n0.status,'SEARCH_BUDGET');
+});
+
+test('a fermata extension occupies its finger past the notated end',()=>{
+  const extended=note('a',60,0,1,{fermataPerformance:{attack:'0/1',end:'2/1',trail:true}});
+  const result=run([extended,note('b',64,1)],{a:1});
+  assert.equal(result.contacts.find(c=>c.id==='a').end,'2/1');
+  assert.equal(result.assignments.a,1);
+  assert.notEqual(result.assignments.b,1);
+});

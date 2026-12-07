@@ -5,7 +5,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.PLAY12_TEST_BASE_URL || 'http://127.0.0.1:8840';
 const xml = fs.readFileSync('MVP/tests/fixtures/piano-workspace.musicxml');
 const flag = '?fingering=experimental-v2';
-const v2 = '2.0.1-experimental';
+const v2 = '2.0.2-experimental';
 
 async function importScore(page,prefix,query) {
   await page.goto(base+prefix+'/MVP/import/'+query);

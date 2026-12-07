@@ -69,6 +69,8 @@ function review(run, notes, contacts, patterns, recognition, locks) {
     missing:tally(notes.filter(n=>!isFinger(run.assignments[n.id])).map(n=>run.unassignedReasons[n.id]??'NOT_REPORTED'))};
 }
 
+const referenceModule=process.env.PLAY12_FE201;
+const previous=referenceModule ? (await import(referenceModule)).calculateExperimental : null;
 const requestedWidths=(process.env.PLAY12_BEAMS??'32').split(',').map(Number);
 const requestedLimit=process.env.PLAY12_MAX_STATES==null?undefined:Number(process.env.PLAY12_MAX_STATES);
 const selected = new Map();
@@ -103,15 +105,20 @@ for (const doc of selected.values()) {
       executionGroups:native.executionGroups.filter(g=>g.hand===hand).length,
       positionLayers:native.positions.filter(p=>p.hand===hand).length, PC:null,TR:null};
   }
-  for (const beamWidth of requestedWidths) {
-    const run=calculateExperimental(editor,doc.score,locks,{beamWidth,maxStates:requestedLimit});
-    const summary={beamWidth,maxStates:requestedLimit??1000000,ms:Math.round(run.elapsed_ms),status:run.search_status,assignmentHash:sha(JSON.stringify(run.assignments))};
+  for (const engine of [previous,calculateExperimental].filter(Boolean)) for (const beamWidth of requestedWidths) {
+    const run=engine(editor,doc.score,locks,{beamWidth,maxStates:requestedLimit});
+    process.stderr.write(run.version+' beam '+beamWidth+' '+run.search_status+'\n');
+    const summary={version:run.version,beamWidth,maxStates:requestedLimit??1000000,ms:Math.round(run.elapsed_ms),status:run.search_status,assignmentHash:sha(JSON.stringify(run.assignments))};
     const examples={better:[],worse:[],different:[]};
     for (const [hand,{notes,contacts,patterns,recognition}] of Object.entries(reference)) {
       const diag=run.diagnostics[hand];
       summary[hand]={...review(run,notes,contacts,patterns,recognition,locks),groups:diag.groups.length,
         transitionChoices:tally(diag.transitions.map(t=>t.selected.TR)),positionChanges:tally(diag.transitions.map(t=>t.selected.PC)),
         transitionEvidence:tally(diag.transitions.map(t=>t.selected.applicability)),patternExceptions:diag.patternExceptions.length,
+        brokenChords:diag.structures.brokenChords?.length??0,
+        continuousArpeggios:diag.structures.arpeggios.filter(a=>a.continuous).length,
+        librarySelections:tally(diag.libraryDecisions.filter(d=>d.status==='APPLIED').map(d=>
+          (d.kind??d.structureId.split(':')[0])+':'+(d.rank===0?'primary':'alternate'))),
         libraryDecisions:tally(diag.libraryDecisions?.map(d=>d.status)??[]),
         libraryRejectionReasons:tally(diag.libraryDecisions?.filter(d=>d.status==='REJECTED').flatMap(d=>d.reasons.map(reason=>reason.code))??[]),
         evidence:tally(notes.filter(n=>run.details[n.id]?.finger).map(n=>run.details[n.id].evidence?.kind)),search:diag.search};

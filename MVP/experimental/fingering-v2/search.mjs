@@ -2,6 +2,7 @@ import {intervalPair} from './libraries.mjs';
 import {assessPose, evaluateTransition} from './model.mjs';
 import {layersFor, patternsFor, structuresFor} from './structures.mjs';
 
+import {positionFit, preparation, uniqueMapping} from './position.mjs';
 import {libraryPriority} from './priority.mjs';
 
 const fingers = [1,2,3,4,5];
@@ -32,16 +33,18 @@ function* placements(layer, held, blocked, required=noRequirements, preserveLock
 }
 
 function positionAndTransition(state, picked, held, layer, hand, options) {
-  const change = picked.some(note=>state.shape.some(c=>c.finger===note.finger && c.key!==note.key ||
-    c.key===note.key && c.finger!==note.finger));
-  const shape = [...(change ? held : state.shape),...picked].filter((c,i,all)=>
-    all.findIndex(x=>x.key===c.key && x.finger===c.finger)===i);
+  const proposed = uniqueMapping([...state.shape,...picked]);
+  const fit = positionFit(hand,proposed,options.handProfile);
+  // A genuinely occupied pose was checked separately. Released keys only
+  // describe the old shape and can never prohibit relocating it.
+  const change = picked.length>0 && fit.status==='REQUIRES_CHANGE' && state.shape.length>0;
+  const shape = change ? uniqueMapping([...held,...picked]) : proposed;
   const reach = options.handProfile?.reach?.({hand,shape});
   const old = state.last;
-  if (!old || !picked.length) return {shape,reach,change:false,transitions:[],unknown:0};
+  if (!old || !picked.length) return {fit,shape,reach,change:false,transitions:[],unknown:0};
   const next = picked[0];
   const crossing = (next.key-old.key)*(next.finger-old.finger)*(hand==='L'?-1:1)<0;
-  if (!change && !crossing) return {shape,reach,change,transitions:[],unknown:0};
+  if (!change && !crossing) return {fit,shape,reach,change,transitions:[],unknown:0};
   const origin = held.some(c=>c.id===old.id) ? old.start : old.end;
   const time = {quarters:String(layer[0].start.sub(origin)),seconds:options.secondsBetween?.(origin,layer[0].start)};
   const transitions = evaluateTransition({contact:old,reach:state.reach},
@@ -52,7 +55,7 @@ function positionAndTransition(state, picked, held, layer, hand, options) {
   if (!viable.length) {
     const unknown = transitions.filter(t=>t.applicability==='UNKNOWN');
     const unmodelled = transitions.every(t=>t.reasons.includes('STRUCTURAL_CRITERIA'));
-    return {shape,reach,change,reason:unknown.length ? (unknown.some(t=>t.reasons.includes('UNKNOWN_TIME'))?'UNKNOWN_TIME':'UNKNOWN_GEOMETRY')
+    return {fit,shape,reach,change,reason:unknown.length ? (unknown.some(t=>t.reasons.includes('UNKNOWN_TIME'))?'UNKNOWN_TIME':'UNKNOWN_GEOMETRY')
       : unmodelled?'TRANSITION_UNMODELLED':'NO_FEASIBLE_PATH',unresolved:Boolean(unknown.length)||unmodelled,transitions};
   }
   const pass = viable.some(t=>t.applicability==='PASS');
@@ -60,7 +63,7 @@ function positionAndTransition(state, picked, held, layer, hand, options) {
   const eligible = viable.filter(t=>t.applicability===(pass?'PASS':'UNKNOWN'));
   // Keep ties as alternatives. A neutral ID only serializes a tied display choice.
   const selected = eligible.find(t=>preferred.includes(t.TR)) ?? eligible[0];
-  return {shape,reach,change,transitions,selected,unknown:pass?0:1};
+  return {fit,shape,reach,change,transitions,selected,unknown:pass?0:1};
 }
 
 function localEvidence(state, picked, held, chord, marks) {
@@ -86,18 +89,40 @@ export function searchHand(contacts, blocked, options) {
   const layers = layersFor(contacts);
   const structures = structuresFor(layers);
   const patterns = patternsFor(layers);
+  const contactsById=new Map(contacts.map(n=>[n.id,n]));
+  const targets = new Map();
+  for (const segment of [...structures.broken,...structures.arps.filter(a=>a.continuous)]) {
+    const candidate=[...segment.candidates].sort((a,b)=>a.rank-b.rank)[0];
+    if (!candidate) continue;
+    const id=segment.ids[candidate.offset];
+    const pose=segment.ids.slice(candidate.offset,candidate.offset+candidate.fingers.length)
+      .map((id,i)=>({key:contactsById.get(id).key,finger:candidate.fingers[i]}));
+    targets.set(id,{id:segment.id,pose:uniqueMapping(pose),passing:segment.kind!=='broken-chord'});
+  }
+  for (const layer of layers) {
+    const chord=[...(structures.chords.get(layer[0].id)??[])].sort((a,b)=>a.rank-b.rank)[0];
+    if (chord) targets.set(layer[0].id,{id:'chord:'+layer[0].id,
+      pose:layer.map((note,i)=>({key:note.key,finger:chord.fingers[i]}))});
+  }
+  let nextTarget;
+  const future=layers.map(()=>null);
+  for (let i=layers.length-1;i>=0;i--) {
+    future[i]=nextTarget && nextTarget.index-i<=2 ? nextTarget : null;
+    const here=layers[i].map(n=>targets.get(n.id)).find(Boolean);
+    if (here) nextTarget={...here,index:i};
+  }
   const width = options.beamWidth ?? 32;
   if (!Number.isInteger(width) || width<1) throw Error('Invalid beam width');
   const limit = options.maxStates ?? 1_000_000;
   if (!Number.isInteger(limit) || limit<1) throw Error('Invalid state budget');
-  let beam = [{cost:Array(10).fill(0),active:[],shape:[],patterns:new Map(),plan:[],commitments:new Map(),arpEvidence:new Map(),group:0}];
+  let beam = [{cost:Array(12).fill(0),active:[],shape:[],patterns:new Map(),plan:[],commitments:new Map(),arpEvidence:new Map(),group:0}];
   let visited=0, pruned=0, peak=1, truncatedAt=null, index=0, stoppedReason=null, stopDecisions=[];
   const lockedContacts = contacts.filter(n=>n.lock!=null&&!blocked.has(n.id));
   const futureLocks = new Map(lockedContacts.length ? layers.map(layer=>[layer,lockedContacts.filter(lock=>
     lock.start.cmp(layer[0].start)>0 && layer.some(n=>n.end.cmp(lock.start)>0))]) : []);
-  function inspect(state,records,held,layer,library=false) {
-    if (visited>=limit) return {status:'BUDGET',reasons:[{at:String(layer[0].start),code:'SEARCH_BUDGET'}]};
-    visited++;
+  function inspect(state,records,held,layer,library=false,probe=false) {
+    if (!probe && visited>=limit) return {status:'BUDGET',reasons:[{at:String(layer[0].start),code:'SEARCH_BUDGET'}]};
+    if (!probe) visited++;
     const picked = records.filter(n=>n.finger!=null);
     for (const future of futureLocks.get(layer)??[]) {
       const conflict = picked.find(n=>n.end.cmp(future.start)>0 && (n.key===future.key || n.finger===future.lock));
@@ -109,17 +134,23 @@ export function searchHand(contacts, blocked, options) {
       held:held.map(n=>({id:n.id,finger:n.finger,key:n.key}))}]};
     let motion = positionAndTransition(state,picked,held,layer,layer[0].hand,options);
     const reasons = [];
-    if (library && motion.reason==='TRANSITION_UNMODELLED' && options.mode!=='strict') {
+    if (motion.reason==='TRANSITION_UNMODELLED' && options.mode!=='strict') {
       reasons.push({at:String(layer[0].start),code:motion.reason,from:state.last?.id,to:picked[0]?.id});
       motion = {...motion,reason:null,unknown:1};
     }
     if (motion.reason) return {status:motion.unresolved?'UNRESOLVED':'REJECTED',
       reasons:[{at:String(layer[0].start),code:motion.reason,from:state.last?.id,to:picked[0]?.id,transitions:motion.transitions}]};
-    if (physical.unknown && options.mode==='strict') return {status:'UNRESOLVED',reasons:[{at:String(layer[0].start),code:'UNKNOWN_GEOMETRY'}]};
+    if ((physical.unknown || motion.fit.status==='UNKNOWN') && options.mode==='strict') return {status:'UNRESOLVED',reasons:[{at:String(layer[0].start),code:'UNKNOWN_GEOMETRY'}]};
     if (library && physical.unknown) reasons.push({at:String(layer[0].start),code:'UNKNOWN_GEOMETRY'});
     return {status:'APPLIED',reasons,records,picked,physical,motion,position:{active:[...held,...picked],shape:motion.shape,
       reach:motion.reach,last:picked.at(-1)??state.last}};
   }
+  const traceIds = new Set((options.diagnosticNoteIds??[]).slice(0,12));
+  const traces = {};
+  const traceIndexes = new Map();
+  layers.forEach((layer,i)=>{
+    for (const n of layer) for (const id of n.ids) if (traceIds.has(id)) traceIndexes.set(id,i);
+  });
   const prioritize = libraryPriority({layers,structures,placements,inspect,blocked});
   for (;index<layers.length;index++) {
     const layer = layers[index];
@@ -143,6 +174,9 @@ export function searchHand(contacts, blocked, options) {
         if (checked.status==='BUDGET') {truncatedAt=index;stopDecisions=choice.attempts;break budget;}
         if (checked.status!=='APPLIED') {diagnostics.add(checked.reasons[0].code);continue;}
         const {picked,physical,motion,position} = checked;
+        const upcoming=future[index];
+        const prep=upcoming&&!upcoming.passing&&picked.length ?
+          preparation(layer[0].hand,position.shape,upcoming,options.handProfile) : {status:'NO_TARGET',cost:0};
         const {evidence,libraryMiss,libraryRank} = localEvidence(state,picked,held,choice.move?.evidence,choice.marks);
         const signature = records.map(n=>n.finger??0).join('');
         const patternKey = pattern && pattern.key+'#'+pattern.phase;
@@ -161,15 +195,20 @@ export function searchHand(contacts, blocked, options) {
           .map(d=>d.structureId)).size;
         const cost = [records.filter(n=>n.finger==null && n.lock!=null).length,
           fallbacks+unresolved.length,accepted.reduce((sum,d)=>sum+d.rank,0),records.length-picked.length,
-          Number(different),physical.discomfort??0,motion.unknown,Number(motion.change),libraryMiss,libraryRank]
+          Number(different),physical.discomfort??0,prep.cost,motion.fit.softStretch,motion.unknown,Number(motion.change),libraryMiss,libraryRank]
           .map((value,i)=>value+state.cost[i]);
         const marks = new Map(choice.marks);
         for (const n of records) marks.delete(n.id);
         next.push({cost,...position,patterns:registeredPatterns,plan:choice.plan,commitments:choice.commitments,
           arpEvidence:marks,attempts:choice.attempts,group,prev:state,records,picked,evidence,motion,physical,pattern,different,
-          omissionReasons:choice.marks});
+          omissionReasons:choice.marks,prep});
 
       }
+    }
+    if (traceIndexes.size) for (const [id,i] of traceIndexes) if (i===index) {
+      const contact=layer.find(n=>n.ids.includes(id));
+      traces[id]={contactId:contact.id, layer:index, candidates:fingers.map(f=>({finger:f,
+        found:next.filter(s=>s.records.find(n=>n.id===contact.id)?.finger===f).length}))};
     }
     if (truncatedAt!=null) {stoppedReason='SEARCH_BUDGET';break;}
     if (!next.length) {
@@ -194,6 +233,9 @@ export function searchHand(contacts, blocked, options) {
       pruned += Math.max(0,distinct.length-width);
       distinct = distinct.slice(0,width);
     }
+    if (traceIndexes.size) for (const [id,i] of traceIndexes) if (i===index)
+      for (const candidate of traces[id].candidates) candidate.retained=distinct.filter(s=>
+        s.records.find(n=>n.id===traces[id].contactId)?.finger===candidate.finger).length;
     for (const state of distinct) state.diagnostics = diagnostics;
     beam = distinct;
   }
@@ -201,7 +243,57 @@ export function searchHand(contacts, blocked, options) {
   for (let s=beam[0];s.prev;s=s.prev) route.push(s);
   route.reverse();
   const results=[],transitions=[],patternExceptions=[], patternOccurrences=[], libraryDecisions=[];
-  for (const state of route) {
+  const chosenDecisions = traceIndexes.size ? route.flatMap(state=>state.attempts) : [];
+  for (const [index,state] of route.entries()) {
+    for (const [id,i] of traceIndexes) if (i===index) {
+      const trace=traces[id], layer=layers[index];
+      const contact=layer.find(n=>n.id===trace.contactId);
+      const held=state.prev.active.filter(n=>n.end.cmp(contact.start)>0);
+      trace.selected=state.records.find(n=>n.id===contact.id)?.finger;
+      trace.ranking=state.cost.map((value,i)=>value-state.prev.cost[i]);
+      trace.rankingFields=['lockMiss','structureMiss','libraryRank','missing','patternChange','activeDiscomfort',
+        'preparation','positionStretch','unknownTransition','positionChange','intervalMiss','intervalRank'];
+      const evidence=state.picked.map((n,i)=>[n.id,state.evidence[i]]).find(([id])=>id===contact.id)?.[1];
+      trace.selectedEvidence=evidence;
+      trace.selectedReason=evidence?.structureId?'HIGHEST_ADMITTED_LIBRARY_PATH':'BEST_RETAINED_SEARCH_PATH';
+      trace.library=chosenDecisions.filter(d=>d.structureId===evidence?.structureId||state.attempts.includes(d));
+      trace.musicalStructure=structures.broken.find(s=>s.ids.includes(contact.id))??
+        structures.arps.find(s=>s.ids.includes(contact.id))??targets.get(layer[0].id)?.id??null;
+      for (const candidate of trace.candidates) {
+        const records=state.records.map(n=>n.id===contact.id?{...n,finger:candidate.finger}:n);
+        const checked=contact.lock!=null&&contact.lock!==candidate.finger?
+          {status:'REJECTED',reasons:[{code:'LOCK_CONFLICT'}]}:inspect(state.prev,records,held,layer,true,true);
+        const upcoming=future[index];
+        candidate.localStatus=checked.status;
+        candidate.assessmentScope='COUNTERFACTUAL_FROM_SELECTED_PREDECESSOR';
+        candidate.reasons=checked.reasons;
+        candidate.position=checked.motion?.fit;
+        candidate.incoming=checked.motion?.transitions;
+        candidate.active=checked.physical;
+        if (checked.position && upcoming) {
+          candidate.preparation=preparation(contact.hand,checked.position.shape,upcoming,options.handProfile);
+          const entry=layers[upcoming.index];
+          if (entry.every((n,j)=>upcoming.pose[j]?.key===n.key)) {
+            const onsetHeld=checked.position.active.filter(n=>n.end.cmp(entry[0].start)>0);
+            const outgoing=inspect(checked.position,entry.map((n,j)=>({...n,finger:upcoming.pose[j].finger})),
+              onsetHeld,entry,true,true);
+            candidate.outgoing={status:outgoing.status,reasons:outgoing.reasons,transition:outgoing.motion?.transitions,
+              position:outgoing.motion?.fit};
+          }
+        }
+        if (checked.position) {
+          const interval=localEvidence(state.prev,checked.picked,held,null,new Map());
+          candidate.criteria={activeDiscomfort:checked.physical.discomfort??0,
+            positionStretch:checked.motion.fit.softStretch,positionChange:Number(checked.motion.change),
+            unknownTransition:checked.motion.unknown,preparation:candidate.preparation?.cost??0,
+            intervalMiss:interval.libraryMiss,intervalRank:interval.libraryRank};
+        }
+        candidate.outcome=candidate.finger===trace.selected?'SELECTED':
+          candidate.found && !candidate.retained?'SEARCH_PRUNED':
+          candidate.retained?'OTHER_PATH_SELECTED':checked.status==='APPLIED' && evidence?.structureId?
+            'NOT_ON_ADMITTED_LIBRARY_PATH':checked.status;
+      }
+    }
     libraryDecisions.push(...state.attempts);
     const groupId = contacts[0].hand+':'+(state.group+1);
     const diagnostic = ['HAND_LIMIT','ACTIVE_CONTACT_CONFLICT','UNKNOWN_GEOMETRY','UNKNOWN_TIME']
@@ -209,7 +301,7 @@ export function searchHand(contacts, blocked, options) {
     let i=0;
     for (const note of state.records) results.push({contact:note,finger:note.finger, groupId:note.finger==null?null:groupId,
       reasonCode:note.finger==null ? state.omissionReasons.get(note.id)?.reasonCode??note.reason??(state.active.length===5?'ACTIVE_CONTACT_CONFLICT':diagnostic??'NO_FEASIBLE_PATH') : null,
-      confidence:note.finger==null ? null : state.physical.unknown||state.motion.unknown?'UNKNOWN':'MODEL_PASS',
+      confidence:note.finger==null ? null : state.physical.unknown||state.motion.unknown||state.motion.fit.status==='UNKNOWN'?'UNKNOWN':'MODEL_PASS',
       evidence:note.finger==null ? null : state.evidence[i++]});
     if (state.motion.selected) transitions.push({at:String(state.records[0].start),groupId,
       from:state.prev.last.id,to:state.picked[0].id,selected:state.motion.selected,alternatives:state.motion.transitions});
@@ -219,7 +311,9 @@ export function searchHand(contacts, blocked, options) {
   }
   for (const layer of layers.slice(index)) for (const note of layer) results.push({
     contact:note,finger:null,reasonCode:blocked.get(note.id)??stoppedReason});
-  return {results,libraryDecisions:[...libraryDecisions,...stopDecisions.map(d=>d.status==='APPLIED'?{...d,status:'FEASIBLE_UNCOMMITTED'}:d)],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,
-    structures:{chords:[...structures.chords].map(([id,c])=>({id,matches:c.length})),arpeggios:structures.arps},
+  for (const [id,index] of traceIndexes) if (index>=route.length)
+    traces[id]={...traces[id],status:truncatedAt!=null?'SEARCH_BUDGET':stoppedReason,layer:index};
+  return {results,...(traceIds.size?{addressed:traces}:{}),libraryDecisions:[...libraryDecisions,...stopDecisions.map(d=>d.status==='APPLIED'?{...d,status:'FEASIBLE_UNCOMMITTED'}:d)],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,
+    structures:{chords:[...structures.chords].map(([id,c])=>({id,matches:c.length})),arpeggios:structures.arps,brokenChords:structures.broken},
     search:{visited,pruned,peak,truncatedAt}};
 }

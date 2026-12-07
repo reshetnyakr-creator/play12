@@ -98,7 +98,51 @@ export function structuresFor(layers) {
       });
     }
   }
-  return {chords,arps:[...arps.values()],suggestions};
+  const passages = [...arps.values()];
+  const byId = new Map(layers.flat().map(n=>[n.id,n]));
+  for (const passage of passages) {
+    const registers = new Map();
+    passage.continuous = passage.ids.some(id=>{
+      const key = byId.get(id).key;
+      const pc = pitchClass(key);
+      if (registers.has(pc) && registers.get(pc)!==key) return true;
+      registers.set(pc,key);
+      return false;
+    });
+  }
+  const continuousIds = new Set(passages.filter(a=>a.continuous).flatMap(a=>a.ids));
+  const broken = [];
+  for (const chain of chains.values()) for (let start=0;start+2<chain.length;) {
+    const first = chain[start];
+    if (!first || continuousIds.has(first.id)) {start++;continue;}
+    const keys = new Set();
+    let end = start;
+    let best;
+    while (end<chain.length) {
+      const note = chain[end];
+      if (!note || continuousIds.has(note.id) ||
+          (end>start && chain[end-1].end.cmp(note.start)!==0)) break;
+      keys.add(note.key);
+      if (keys.size>4) break;
+      if (keys.size>=3) {
+        const shape = [...keys].sort((a,b)=>a-b);
+        const templates = lookupChord(first.hand,shape);
+        if (best && keys.size>best.shape.length && end-start+1>best.shape.length+1) break;
+        if (templates.length) best={end,shape,templates};
+        else if (best) break;
+      }
+      end++;
+    }
+    if (!best) {start++;continue;}
+    const notes = chain.slice(start,best.end+1);
+    const ids = notes.map(n=>n.id);
+    const id = 'broken:'+ids[0]+':'+ids.at(-1);
+    broken.push({id,ids,length:ids.length,keys:best.shape,kind:'broken-chord',candidates:
+      best.templates.map((c,i)=>({...c,offset:0,variant:id+':'+c.provenance.rowId+'#'+i,
+        fingers:notes.map(n=>c.fingers[best.shape.indexOf(n.key)])}))});
+    start=best.end+1;
+  }
+  return {chords,arps:passages,broken,suggestions};
 }
 
 // Non-overlapping windows are selected deterministically after discovering

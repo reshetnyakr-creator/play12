@@ -3,7 +3,10 @@
 export function libraryPriority({layers, structures, placements, inspect, blocked}) {
   const layerById = new Map(layers.flatMap((notes,index)=>notes.map(n=>[n.id,index])));
   const starts = new Map();
-  for (const segment of structures.arps) {
+  const brokenIds = new Set(structures.broken.flatMap(s=>s.ids));
+  const segments = [...structures.broken,...structures.arps.filter(a=>a.continuous ||
+    !a.ids.every(id=>brokenIds.has(id))).map(a=>({...a,kind:'arpeggio'}))];
+  for (const segment of segments) {
     const index = layerById.get(segment.ids[0]);
     if (!starts.has(index)) starts.set(index,[]);
     starts.get(index).push(segment);
@@ -21,7 +24,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
   }
 
   function decision(structureId, candidate, result) {
-    return {structureId,candidateId:candidate.variant??candidate.provenance.rowId,
+    return {structureId,kind:candidate.kind??(structureId.startsWith('broken:')?'broken-chord':structureId.startsWith('arp:')?'arpeggio':'chord'),candidateId:candidate.variant??candidate.provenance.rowId,
       rank:candidate.rank,fingers:candidate.fingers,provenance:candidate.provenance,
       status:result.status,reasons:result.reasons??[]};
   }
@@ -99,7 +102,11 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
     let marks = state.arpEvidence;
     const attempts = [];
     for (const segment of starts.get(index)??[]) {
-      for (const candidate of [...segment.candidates].sort((a,b)=>a.rank-b.rank)) {
+      if (segment.kind==='arpeggio' && segment.ids.some(id=>marks.get(id)?.kind==='broken-chord')) continue;
+      const candidates = segment.kind==='broken-chord' ? [...segment.candidates,...structures.arps
+        .filter(a=>!a.continuous && a.ids[0]===segment.ids[0] && a.ids.every((id,i)=>segment.ids[i]===id))
+        .flatMap(a=>a.candidates.map(c=>({...c,rank:c.rank+100,kind:'arpeggio'})))] : segment.candidates;
+      for (const candidate of [...candidates].sort((a,b)=>a.rank-b.rank)) {
         const ids = segment.ids.slice(candidate.offset,candidate.offset+candidate.fingers.length);
         const {required,conflict} = addRequirement(commitments,ids,candidate.fingers);
         const result = conflict ? {status:'REJECTED',reasons:[{id:conflict,code:'STRUCTURE_CONFLICT'}]} :
@@ -125,7 +132,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
           plan = result.plan;
           commitments = required;
           marks = new Map(marks);
-          for (const id of ids) marks.set(id,{kind:'arpeggio',rank:candidate.rank,
+          for (const id of ids) marks.set(id,{kind:candidate.kind??segment.kind,rank:candidate.rank,
             provenance:candidate.provenance,structureId:segment.id,variant:candidate.variant});
           break;
         }

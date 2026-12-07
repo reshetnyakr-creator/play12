@@ -156,7 +156,7 @@ async function updateZeroFingering(){
     }
     const manualSnapshot=JSON.stringify(current.manual);
     if(job!==zeroFingeringJob||current!==doc||delta!==controller.playback.transposeDelta)return;
-    const worker=experimental ? new Worker('/MVP/experimental/fingering-v2/worker.mjs?v=2.0.1',{type:'module'}) :
+    const worker=experimental ? new Worker('/MVP/experimental/fingering-v2/worker.mjs?v=2.0.2',{type:'module'}) :
       new Worker('/MVP/editor/worker.js?v=fingering-v12-test2');
     zeroFingeringWorker=worker;
     const run=await new Promise((resolve,reject)=>{

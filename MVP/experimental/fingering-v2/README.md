@@ -1,5 +1,7 @@
 # Play12 Fingering Engine v2.0 Experimental
 
+[Версия 2.0.2: проверка позиционных групп, Clocks и обновление на MacBook](FE-2.0.2-VERIFICATION.md).
+
 Прототип находится в ветке `feature/fingering-engine-v2-experimental`. Исходный `main` и точка отката `rollback/pre-fingering-engine-v2-experimental` указывают на `6c0fa2edbf83e6687cc87cde79fcbda52cd204bf`. Спецификация и реестр правил содержат принятые решения и границы экспериментальной реализации.
 
 - [Техническая спецификация](https://docs.google.com/document/d/1mzooNFQ_wZ-PMcl2igaXyl-djdsEL39Un764UpLIGH4/edit)

@@ -131,7 +131,7 @@ function explainEmpty(run){
 function calculate(score){
   return new Promise((resolve,reject)=>{
     const experimental=new URLSearchParams(location.search).get('fingering')==='experimental-v2';
-    const worker=experimental ? new Worker('/MVP/experimental/fingering-v2/worker.mjs?v=2.0.1',{type:'module'}) :
+    const worker=experimental ? new Worker('/MVP/experimental/fingering-v2/worker.mjs?v=2.0.2',{type:'module'}) :
       new Worker('/MVP/editor/worker.js?v=1.2.2');
     const finish=(error,result)=>{
       clearTimeout(timer);
