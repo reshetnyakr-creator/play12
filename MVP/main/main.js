@@ -59,7 +59,11 @@ identity.append(identityTitle,nameTextButton,time,element('small',t('Оранж�
 function action(label,icon,fn){const b=button(icon,fn);b.title=label;b.setAttribute('aria-label',label);b.className='main-icon-action';const paths={ [t('Тренироваться')]:'<rect x="2" y="5" width="20" height="14" rx="1"/><path d="M6 5v9h3V5m6 0v9h3V5M7 14v5m5-14v14m5-5v5"/>',[t('Редактировать')]:'<path d="m4 16-1 5 5-1L21 7l-4-4zM14 6l4 4"/>',[t('Удалить')]:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>'};b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[label]+'</svg>';b.append(element('span',label,{class:'main-action-label'}));return b;}
 
 const status=element('p','', {id:'main-status',role:'status','aria-live':'polite'}),tools=element('section',null,{class:'main-tools','aria-label':t('Управление мелодией')});center.prepend(tools,status);const empty=element('p',t('Добавьте мелодию или выберите её в списке.'),{class:'main-empty'});center.prepend(empty);$('playback-stage').hidden=true;
-const developer=element('details');developer.hidden=!dev;developer.append(element('summary',t('Диагностика')),button(t('Экспорт JSON'),()=>download('play12-main-diagnostics.json',{profile:D.profile(),document:doc,draft:doc&&localStorage.getItem('play12.main.draft:'+doc.id),effective:doc&&E.effective(doc),validation:doc&&E.validateDocument(doc),position:position(),fingeringRuntime:doc&&runtimeFingeringInfo.get(doc)||null,dirty,mode:editing?'edit':'train'})));center.append(developer);const toast=element('div','',{class:'main-toast',role:'status','aria-live':'polite'});toast.hidden=true;document.body.append(toast);
+const developer=element('details');developer.hidden=!dev;developer.append(element('summary',t('Диагностика')),button(t('Экспорт JSON'),()=>download('play12-main-diagnostics.json',{profile:D.profile(),document:doc,draft:doc&&localStorage.getItem('play12.main.draft:'+doc.id),effective:doc&&E.effective(doc),validation:doc&&E.validateDocument(doc),position:position(),fingeringRuntime:doc&&runtimeFingeringInfo.has(doc)?{version:runtimeFingeringInfo.get(doc).version,transpose:runtimeFingeringInfo.get(doc).transpose}:null,dirty,mode:editing?'edit':'train'})));const traceButton=button('Decision Trace JSON',()=>{
+  const trace=runtimeFingeringInfo.get(doc)?.trace??doc?.run?.decisionTrace;
+  if(trace) download('play12-decision-trace.json',trace);
+});
+developer.append(traceButton);center.append(developer);const toast=element('div','',{class:'main-toast',role:'status','aria-live':'polite'});toast.hidden=true;document.body.append(toast);
 function melodyTitle(d){const b=button(d.title,()=>d.id===doc?.id?(D.activate(d.id,true),library()):open(d.id));b.className='main-melody-title';b.setAttribute('aria-label',t('Открыть мелодию «')+d.title+t('»'));return b;}
 let libraryVersion=0;async function library(){const version=++libraryVersion;const docs=D.ordered(await D.list());if(version!==libraryVersion)return;rows.replaceChildren();for(const d of docs){const row=element('article',null,{class:'main-melody'});row.dataset.melodyId=d.id;if(d.id===(doc?.id||D.workspace().activeId))row.setAttribute('aria-current','true');row.append(element('span','♫',{class:'main-music-icon','aria-hidden':'true'}),melodyName(d),action(t('Тренироваться'),'▥',()=>d.id===doc?.id?(D.activate(d.id,true),library(),mode(false)):open(d.id)),action(t('Редактировать'),'✎',()=>d.id===doc?.id?(D.activate(d.id,true),library(),mode(true)):open(d.id,'edit')),action(t('Удалить'),'♜',async()=>{if(!confirm(t('Удалить мелодию «')+d.title+t('»?')))return;if(d.id===doc?.id&&!leave())return;await D.remove(d.id);D.forget(d.id);localStorage.removeItem('play12.main.draft:'+d.id);sessionStorage.removeItem('play12.main.position:'+d.id);if(d.id===doc?.id||new URLSearchParams(location.search).get('composition')===d.id){controller?.playback.pauseImmediate();dirty=false;location.href=Play12Routes.path('main');}else await library();}));if(d.id===doc?.id){const chosen=row.querySelector('[aria-label="'+(editing?t('Редактировать'):t('Тренироваться'))+'"]');chosen.classList.add('is-mode-active');chosen.setAttribute('aria-pressed','true');}rows.append(row);}if(!docs.length)rows.append(element('p',t('Пока нет мелодий.')));}
 function cache(){dirty=true;try{localStorage.setItem('play12.main.draft:'+doc.id,JSON.stringify({revision,changes:{title:doc.title,manual:doc.manual,history:doc.history,cursor:doc.cursor,revision:doc.revision,lastValidation:doc.lastValidation}}));}catch(e){error(Error(t('Черновик не сохранён: недостаточно места. Сохраните изменения перед выходом.')));}sync();}
@@ -116,9 +120,9 @@ function melodyName(d){
   name.append(title,form);
   return name;
 }
-function sync(){if(!doc)return;document.body.classList.toggle('is-editing',editing);$('main-edit-tools').hidden=!editing;$('main-save').disabled=saving||!dirty;$('main-undo').disabled=!editing||doc.cursor===0;$('main-redo').disabled=!editing||doc.cursor===doc.history.length;for(const g of $('play12-score').querySelectorAll('g[data-event-id]')){g.classList.toggle('main-selected',g.dataset.eventId===selected&&editing);g.style.touchAction=editing?'none':'pan-x pan-y';};$('main-fingers').hidden=!selected||!editing;document.body.classList.toggle('training-nav-locked',!!selected&&editing);if(selected&&editing)positionFingers();}
+function sync(){if(!doc)return;traceButton.hidden=!doc.run?.decisionTrace;document.body.classList.toggle('is-editing',editing);$('main-edit-tools').hidden=!editing;$('main-save').disabled=saving||!dirty;$('main-undo').disabled=!editing||doc.cursor===0;$('main-redo').disabled=!editing||doc.cursor===doc.history.length;for(const g of $('play12-score').querySelectorAll('g[data-event-id]')){g.classList.toggle('main-selected',g.dataset.eventId===selected&&editing);g.style.touchAction=editing?'none':'pan-x pan-y';};$('main-fingers').hidden=!selected||!editing;document.body.classList.toggle('training-nav-locked',!!selected&&editing);if(selected&&editing)positionFingers();}
 const runtimeFingeringInfo = new WeakMap();
-const hasExperimentalFingering = document => document.mode==='engine' && document.run?.profile?.id==='experimental-v2';
+const hasExperimentalFingering = document => document.mode==='engine' && ['experimental-v2','experimental-v21'].includes(document.run?.profile?.id);
 let zeroFingeringJob=0, zeroFingeringWorker=null, stopWaitingForPause=null;
 async function updateZeroFingering(){
   if(!doc)return;
@@ -140,7 +144,7 @@ async function updateZeroFingering(){
       return;
     }
     E.setRuntimeFingering(current,run);
-    if (run) runtimeFingeringInfo.set(current,{version:run.version,transpose:delta});
+    if (run) runtimeFingeringInfo.set(current,{version:run.version,transpose:delta,trace:run.decisionTrace});
     else runtimeFingeringInfo.delete(current);
     refresh();
   };
@@ -156,7 +160,8 @@ async function updateZeroFingering(){
     }
     const manualSnapshot=JSON.stringify(current.manual);
     if(job!==zeroFingeringJob||current!==doc||delta!==controller.playback.transposeDelta)return;
-    const worker=experimental ? new Worker('/MVP/experimental/fingering-v2/worker.mjs?v=2.0.2',{type:'module'}) :
+    const worker=current.run?.profile?.id==='experimental-v21' ?
+      new Worker('/MVP/experimental/fingering-v21/worker.mjs',{type:'module'}) : experimental ? new Worker('/MVP/experimental/fingering-v2/worker.mjs?v=2.0.2',{type:'module'}) :
       new Worker('/MVP/editor/worker.js?v=fingering-v12-test2');
     zeroFingeringWorker=worker;
     const run=await new Promise((resolve,reject)=>{
@@ -167,7 +172,7 @@ async function updateZeroFingering(){
       worker.postMessage({score:current.score,config,locks:current.manual,transpose:delta});
     });
     if(manualSnapshot!==JSON.stringify(current.manual))return updateZeroFingering();
-    if(experimental && run.profile?.id!=='experimental-v2')throw Error('Unexpected fingering engine');
+    if(experimental && run.profile?.id!==current.run?.profile?.id)throw Error('Unexpected fingering engine');
     if(run.validation.conflicts.length||run.search_status==='budget_exhausted')throw Error(t('Не удалось пересчитать аппликатуру'));
     apply(run);
   }catch(failure){if(job===zeroFingeringJob)error(failure);}

@@ -90,7 +90,7 @@ export function validateResults(results,profile) {
   return issues;
 }
 
-function timing(editor,score) {
+export function timing(editor,score) {
   const commands = (score.editor?.metricMap?.tempoMarks??[]).filter(m=>m.normalizedQPM>0);
   if (!commands.length) return undefined;
   const marks = commands.map(m=>({at:new editor.Q(m.position),bpm:m.normalizedQPM}))
@@ -117,7 +117,7 @@ export function calculateExperimental(editor,score,locks={},options={}) {
   const mode = options.mode ?? 'experimental';
   if (!['experimental','strict'].includes(mode)) throw Error('Invalid mode');
   const input = normalize(editor,score,locks);
-  const hands = Object.fromEntries(['L','R'].map(hand=>[hand,searchHand(
+  const hands = Object.fromEntries(['L','R'].map(hand=>[hand,(options.searchHand??searchHand)(
     input.normalized.filter(c=>c.hand===hand),input.blocked,
     {secondsBetween:timing(editor,score),...options,handProfile,mode}
   )]));

@@ -1,0 +1,36 @@
+{
+  "architecture": [
+    {"id":"01","keys":[60,62,64],"ms":"MS02","check":"oneGroup","locks":{"n0":1,"n1":2,"n2":3}},
+    {"id":"02","keys":[60,62,64,65,67],"ms":"MS02","check":"multipleGroups","locks":{"n0":1,"n1":2,"n2":3,"n3":1,"n4":2}},
+    {"id":"03","keys":[60,60,62,64],"ms":"MS01","check":"multipleMS","locks":{"n0":1,"n1":1,"n2":2,"n3":3}},
+    {"id":"04","keys":[60,62,64,65,67,69,71,72],"ms":"MS02","check":"libraryThumb"},
+    {"id":"05","keys":[60,64,67,64,60,64],"ms":"MS06","check":"library"},
+    {"id":"06","keys":[60,64,67,72,76],"ms":"MS07","check":"library"},
+    {"id":"07","keys":[60,60,60],"ms":"MS01","check":"sameFinger"},
+    {"id":"08","keys":[60,60,62,64],"ms":"MS01","check":"repeatTransfer"},
+    {"id":"09","keys":[60,62],"check":"deferredSubstitution","overrides":{"n0":{"duration_quarters":"4","substitution":true}}},
+    {"id":"10","keys":[60,64,65,67],"check":"held","locks":{"n0":1},"overrides":{"n0":{"duration_quarters":"4","voice":"2"}}},
+    {"id":"11","keys":[60,64,67,72],"ms":"MS07","check":"borderline"},
+    {"id":"12","keys":[60,62,64,67,72],"ms":"MS02","check":"boundary"},
+    {"id":"13","keys":[60,62,64,65],"ms":"MS02","check":"held","locks":{"n0":1},"overrides":{"n0":{"duration_quarters":"4","voice":"2"}}},
+    {"id":"14","keys":[60,62,64,66,60,62,64,65],"ms":"MS02","check":"repeatEquality"},
+    {"id":"15","keys":[[60,64,67]],"ms":"MS05","check":"lockedLibrary","locks":{"n0.1":2}},
+    {"id":"16","keys":[[60,64]],"ms":"MS13","check":"lockConflict","locks":{"n0.0":1,"n0.1":1}},
+    {"id":"17","keys":[60,62,64,65,67,69],"ms":"MS02","check":"gap","times":[0,1,2,4,5,6]},
+    {"id":"18","keys":[60,64,67,72,76],"ms":"MS07","check":"budget","budget":1}
+  ],
+  "potential": [
+    {"id":"FP-T01","held":[],"check":"fullKeyboard"},
+    {"id":"FP-T02","held":[[60,1]],"check":"busy"},
+    {"id":"FP-T03","held":[[60,1],[64,3]],"check":"namedTargets"},
+    {"id":"FP-T04","held":[[60,1]],"check":"release"},
+    {"id":"FP-T05","held":[[60,1],[64,3]],"check":"mixedKeys"},
+    {"id":"FP-T06","held":[[60,1]],"check":"comfortable","target":[2,62]},
+    {"id":"FP-T07","held":[[60,1]],"check":"practical","target":[2,71]},
+    {"id":"FP-T08","held":[[60,1]],"check":"forbidden","target":[2,62]},
+    {"id":"FP-T09","held":[[60,1],[64,3]],"check":"occupied","target":[2,64]},
+    {"id":"FP-T10","held":[[60,1]],"check":"retained"},
+    {"id":"FP-T11","held":[[60,1]],"check":"mirrorUnknown","hand":"L"},
+    {"id":"FP-T12","held":[],"check":"unknown"}
+  ]
+}

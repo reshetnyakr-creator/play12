@@ -11,7 +11,7 @@ function addActivity(ms){if(!Number.isFinite(ms)||ms<=0)return workspace();const
 function forget(id){const state=workspace();if(state.activeId===id)state.activeId=null;delete state.opened[id];persist(state);}
 async function findImport(sourceHash,mode,partIds=null,allParts=false,engineVersion=null){
   return (await list()).find(d=>d.sourceHash===sourceHash&&d.mode===mode&&
-    (mode!=='engine'||(engineVersion ? d.run?.version===engineVersion : d.run?.profile?.id!=='experimental-v2'))&&
+    (mode!=='engine'||(engineVersion ? d.run?.version===engineVersion : !['experimental-v2','experimental-v21'].includes(d.run?.profile?.id)))&&
     (d.partIds ? JSON.stringify(d.partIds)===JSON.stringify(partIds) : !partIds||allParts))||null;
 }
 async function remove(id){return new Promise((resolve,reject)=>{const r=indexedDB.open('play12-editor',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('compositions','readwrite');tx.objectStore('compositions').delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onabort=tx.onerror=()=>{db.close();reject(tx.error||Error('Не удалось удалить мелодию'));};};});}

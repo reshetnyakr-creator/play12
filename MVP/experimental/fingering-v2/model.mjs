@@ -28,7 +28,7 @@ export function assessPose(hand, contacts, profile) {
     const evidence = profile?.assessPair?.({hand,low,high});
     if (evidence === 'FORBIDDEN') return {reason:'HAND_LIMIT'};
     if (evidence === 'PRACTICAL') discomfort++;
-    if (!['COMFORTABLE','PRACTICAL','PASS'].includes(evidence)) unknown++;
+    if (!['NATURAL','COMFORTABLE','PRACTICAL','PASS'].includes(evidence)) unknown++;
   }
   if (contacts.length > 2) {
     const evidence = profile?.assessPose?.({hand,contacts});

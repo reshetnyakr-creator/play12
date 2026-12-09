@@ -47,9 +47,9 @@ function positionAndTransition(state, picked, held, layer, hand, options) {
   if (!change && !crossing) return {fit,shape,reach,change,transitions:[],unknown:0};
   const origin = held.some(c=>c.id===old.id) ? old.start : old.end;
   const time = {quarters:String(layer[0].start.sub(origin)),seconds:options.secondsBetween?.(origin,layer[0].start)};
-  const transitions = evaluateTransition({contact:old,reach:state.reach},
+  const transitions = (options.evaluateTransition??evaluateTransition)({contact:old,reach:state.reach},
     {contact:next,reach,change},held,time,{assessTransition:options.handProfile?.assessTransition,
-      skills:options.skillProfile});
+      skills:options.skillProfile,library:options.library});
   const viable = transitions.filter(t=>t.applicability==='PASS' ||
     (t.applicability==='UNKNOWN' && options.mode!=='strict'));
   if (!viable.length) {
@@ -87,8 +87,9 @@ function localEvidence(state, picked, held, chord, marks) {
 
 export function searchHand(contacts, blocked, options) {
   const layers = layersFor(contacts);
-  const structures = structuresFor(layers);
-  const patterns = patternsFor(layers);
+  const structures = (options.structuresFor??structuresFor)(layers);
+  const patterns = (options.patternsFor??patternsFor)(layers);
+  const layerIndex=new Map(layers.map((layer,i)=>[layer,i]));
   const contactsById=new Map(contacts.map(n=>[n.id,n]));
   const targets = new Map();
   for (const segment of [...structures.broken,...structures.arps.filter(a=>a.continuous)]) {
@@ -123,6 +124,13 @@ export function searchHand(contacts, blocked, options) {
   function inspect(state,records,held,layer,library=false,probe=false) {
     if (!probe && visited>=limit) return {status:'BUDGET',reasons:[{at:String(layer[0].start),code:'SEARCH_BUDGET'}]};
     if (!probe) visited++;
+    const repetition=patterns.get(layerIndex.get(layer));
+    const signature=options.exactRepeats && repetition ? records.map(n=>n.finger??0).join('') : null;
+    const key=repetition && repetition.key+'#'+repetition.phase;
+    const stored=signature==null?null:state.patterns?.get(key);
+    if(stored!=null&&stored!==signature) return {status:'REJECTED',reasons:[{code:'FE10_CONFLICT',expected:stored}]};
+    let carried=state.patterns;
+    if(signature!=null&&stored==null) carried=new Map([...(carried??[]),[key,signature]]);
     const picked = records.filter(n=>n.finger!=null);
     for (const future of futureLocks.get(layer)??[]) {
       const conflict = picked.find(n=>n.end.cmp(future.start)>0 && (n.key===future.key || n.finger===future.lock));
@@ -132,7 +140,7 @@ export function searchHand(contacts, blocked, options) {
     const physical = picked.length ? assessPose(layer[0].hand,[...held,...picked],options.handProfile) : {};
     if (physical.reason) return {status:'REJECTED',reasons:[{at:String(layer[0].start),code:physical.reason,
       held:held.map(n=>({id:n.id,finger:n.finger,key:n.key}))}]};
-    let motion = positionAndTransition(state,picked,held,layer,layer[0].hand,options);
+    let motion = positionAndTransition(state,picked,held,layer,layer[0].hand,library&&options.evaluateTransition?{...options,library:true}:options);
     const reasons = [];
     if (motion.reason==='TRANSITION_UNMODELLED' && options.mode!=='strict') {
       reasons.push({at:String(layer[0].start),code:motion.reason,from:state.last?.id,to:picked[0]?.id});
@@ -142,7 +150,7 @@ export function searchHand(contacts, blocked, options) {
       reasons:[{at:String(layer[0].start),code:motion.reason,from:state.last?.id,to:picked[0]?.id,transitions:motion.transitions}]};
     if ((physical.unknown || motion.fit.status==='UNKNOWN') && options.mode==='strict') return {status:'UNRESOLVED',reasons:[{at:String(layer[0].start),code:'UNKNOWN_GEOMETRY'}]};
     if (library && physical.unknown) reasons.push({at:String(layer[0].start),code:'UNKNOWN_GEOMETRY'});
-    return {status:'APPLIED',reasons,records,picked,physical,motion,position:{active:[...held,...picked],shape:motion.shape,
+    return {status:'APPLIED',reasons,records,picked,physical,motion,position:{patterns:carried,active:[...held,...picked],shape:motion.shape,
       reach:motion.reach,last:picked.at(-1)??state.last}};
   }
   const traceIds = new Set((options.diagnosticNoteIds??[]).slice(0,12));
@@ -158,6 +166,7 @@ export function searchHand(contacts, blocked, options) {
     const next = [];
     const diagnostics = new Set();
     let unresolvedDecisions=[];
+    const sampled=new Map();
     budget: for (const state of beam) {
       const held = state.active.filter(n=>n.end.cmp(layer[0].start)>0);
       const choice = prioritize(index,state,held);
@@ -172,8 +181,20 @@ export function searchHand(contacts, blocked, options) {
       for (const records of choice.records?[choice.records]:placements(layer,held,blocked)) {
         const checked = choice.move??inspect(state,records,held,layer);
         if (checked.status==='BUDGET') {truncatedAt=index;stopDecisions=choice.attempts;break budget;}
+        if(options.traceLayers) for(const record of records) {
+          const key=record.id+':'+record.finger+':'+checked.status+':'+(checked.reasons[0]?.code??'');
+          if(!sampled.has(key)) sampled.set(key,{id:record.id,finger:record.finger,verdict:checked.status,
+            reason:checked.reasons[0]?.code??null,count:0,assessment:checked.physical??null});
+          sampled.get(key).count++;
+        }
         if (checked.status!=='APPLIED') {diagnostics.add(checked.reasons[0].code);continue;}
         const {picked,physical,motion,position} = checked;
+        if (options.exactRepeats && pattern) {
+          const prior=state.patterns.get(pattern.key+'#'+pattern.phase);
+          if(prior!=null && prior!==records.map(n=>n.finger??0).join('')) {
+            diagnostics.add('FE10_CONFLICT');continue;
+          }
+        }
         const upcoming=future[index];
         const prep=upcoming&&!upcoming.passing&&picked.length ?
           preparation(layer[0].hand,position.shape,upcoming,options.handProfile) : {status:'NO_TARGET',cost:0};
@@ -193,9 +214,9 @@ export function searchHand(contacts, blocked, options) {
         const handled = new Set([...accepted,...unresolved].map(d=>d.structureId));
         const fallbacks = new Set(choice.attempts.filter(d=>d.status==='REJECTED'&&!handled.has(d.structureId))
           .map(d=>d.structureId)).size;
-        const cost = [records.filter(n=>n.finger==null && n.lock!=null).length,
+        const cost = (options.rank??(cost=>cost))([records.filter(n=>n.finger==null && n.lock!=null).length,
           fallbacks+unresolved.length,accepted.reduce((sum,d)=>sum+d.rank,0),records.length-picked.length,
-          Number(different),physical.discomfort??0,prep.cost,motion.fit.softStretch,motion.unknown,Number(motion.change),libraryMiss,libraryRank]
+          Number(different),physical.discomfort??0,prep.cost,motion.fit.softStretch,motion.unknown,Number(motion.change),libraryMiss,libraryRank])
           .map((value,i)=>value+state.cost[i]);
         const marks = new Map(choice.marks);
         for (const n of records) marks.delete(n.id);
@@ -236,13 +257,16 @@ export function searchHand(contacts, blocked, options) {
     if (traceIndexes.size) for (const [id,i] of traceIndexes) if (i===index)
       for (const candidate of traces[id].candidates) candidate.retained=distinct.filter(s=>
         s.records.find(n=>n.id===traces[id].contactId)?.finger===candidate.finger).length;
-    for (const state of distinct) state.diagnostics = diagnostics;
+    for (const state of distinct) {
+      state.diagnostics = diagnostics;
+      if(options.traceLayers) state.sampled=sampled;
+    }
     beam = distinct;
   }
   const route=[];
   for (let s=beam[0];s.prev;s=s.prev) route.push(s);
   route.reverse();
-  const results=[],transitions=[],patternExceptions=[], patternOccurrences=[], libraryDecisions=[];
+  const results=[],transitions=[],patternExceptions=[], patternOccurrences=[], libraryDecisions=[], decisionLayers=[];
   const chosenDecisions = traceIndexes.size ? route.flatMap(state=>state.attempts) : [];
   for (const [index,state] of route.entries()) {
     for (const [id,i] of traceIndexes) if (i===index) {
@@ -296,7 +320,16 @@ export function searchHand(contacts, blocked, options) {
     }
     libraryDecisions.push(...state.attempts);
     const groupId = contacts[0].hand+':'+(state.group+1);
-    const diagnostic = ['HAND_LIMIT','ACTIVE_CONTACT_CONFLICT','UNKNOWN_GEOMETRY','UNKNOWN_TIME']
+    if(options.traceLayers) decisionLayers.push({
+      attackRefs:state.records.map(n=>n.id), atQ:String(state.records[0].start),groupId,
+      priorContacts:state.prev.active.filter(n=>n.end.cmp(state.records[0].start)>0)
+        .map(n=>({id:n.id,key:n.key,finger:n.finger,end:String(n.end)})),
+      selected:state.records.map(n=>({id:n.id,finger:n.finger})),
+      testedAlternatives:[...state.sampled.values()], physical:state.physical, positionFit:state.motion.fit, preparation:state.prep,
+      transitions:state.motion.transitions, rejectedReasons:[...state.diagnostics],
+      libraryDecisions:state.attempts, cumulativeOrder:state.cost
+    });
+    const diagnostic = ['FE10_CONFLICT','HAND_LIMIT','ACTIVE_CONTACT_CONFLICT','UNKNOWN_GEOMETRY','UNKNOWN_TIME']
       .find(code=>state.diagnostics.has(code));
     let i=0;
     for (const note of state.records) results.push({contact:note,finger:note.finger, groupId:note.finger==null?null:groupId,
@@ -315,5 +348,5 @@ export function searchHand(contacts, blocked, options) {
     traces[id]={...traces[id],status:truncatedAt!=null?'SEARCH_BUDGET':stoppedReason,layer:index};
   return {results,...(traceIds.size?{addressed:traces}:{}),libraryDecisions:[...libraryDecisions,...stopDecisions.map(d=>d.status==='APPLIED'?{...d,status:'FEASIBLE_UNCOMMITTED'}:d)],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,
     structures:{chords:[...structures.chords].map(([id,c])=>({id,matches:c.length})),arpeggios:structures.arps,brokenChords:structures.broken},
-    search:{visited,pruned,peak,truncatedAt}};
+    ...(options.traceLayers?{motorCandidates:structures.motorCandidates,decisionLayers}:{}),search:{visited,pruned,peak,truncatedAt}};
 }
