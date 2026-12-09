@@ -35,7 +35,7 @@ for(const f of fixtures.architecture)test(f.id+' '+f.check,t=>{
   switch(f.check) {
     case 'oneGroup': assert.equal(hand.groups.length,1);break;
     case 'multipleGroups': assert(hand.groups.length>1);break;
-    case 'multipleMS': 
+    case 'multipleMS':
       if(baseline)return t.skip('NOT_IMPLEMENTED: class registry');
       assert(found.some(x=>x.classId==='MS02'));assert.equal(hand.groups.length,1);break;
     case 'libraryThumb': {
@@ -63,7 +63,7 @@ for(const f of fixtures.architecture)test(f.id+' '+f.check,t=>{
     case 'held':
       assert.equal(run.assignments.n0,1);
       assert(Object.entries(run.assignments).every(([id,finger])=>id==='n0'||finger!==1));break;
-    case 'borderline': 
+    case 'borderline':
       if(baseline)return t.skip('NOT_IMPLEMENTED: certainty contract');
       assert(found.some(x=>x.classId==='MS07'&&x.certainty==='BORDERLINE'));break;
     case 'boundary':
@@ -73,7 +73,7 @@ for(const f of fixtures.architecture)test(f.id+' '+f.check,t=>{
       ['n4','n5','n6'].map(id=>run.assignments[id]));break;
     case 'lockedLibrary': assert.equal(run.assignments['n0.1'],2);break;
     case 'lockConflict': assert(run.assigned<2);break;
-    case 'gap': 
+    case 'gap':
       if(baseline)return t.skip('NOT_IMPLEMENTED: MS02 recognizer');
       assert.equal(found.filter(x=>x.classId==='MS02').length,2);break;
     case 'budget': assert.equal(run.search_status,'budget_exhausted');break;
