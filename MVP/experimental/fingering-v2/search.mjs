@@ -86,6 +86,38 @@ function localEvidence(state, picked, held, chord, marks) {
 }
 
 export function searchHand(contacts, blocked, options) {
+  const portions = options.recoverSearch ? options.budgetPortions ?? [] : [];
+  if (!Array.isArray(portions) || portions.length>8 ||
+      portions.some(n=>!Number.isSafeInteger(n)||n<1)) throw Error('Invalid budget portions');
+  const steps = searchHandSteps(contacts,blocked,options);
+  let progress = steps.next();
+  for (const portion of portions) {
+    if (progress.done) break;
+    progress = steps.next(portion);
+  }
+  return progress.done ? progress.value : steps.next().value;
+}
+
+function continuationKey(state) {
+  return [state.active.map(c=>[c.id,c.finger]),state.shape.map(c=>[c.key,c.finger]),
+    state.last?.id,state.last?.finger,[...state.patterns]];
+}
+
+function recoveryKey(state) {
+  return JSON.stringify([continuationKey(state),state.plan.map(move=>[move.records.map(n=>[n.id,n.finger,n.reason]),move.evidence,move.decisions]),
+    [...state.commitments].map(([at,required])=>[at,[...required]]),[...state.arpEvidence]]);
+}
+
+function candidateSummary(state) {
+  return {assignments:state.records.map(n=>({id:n.id,finger:n.finger})),group:state.group+1,
+    contacts:state.active.map(n=>({id:n.id,finger:n.finger,release:String(n.end)})),
+    repetitions:[...state.patterns], pendingLibraryAttacks:state.plan.flatMap(move=>move.records.map(n=>n.id)),
+    library:state.attempts.map(d=>({candidateId:d.candidateId,status:d.status}))};
+}
+
+// The iterator suspends inside the evaluator, including library lookahead.
+// Resume with a positive evaluation allowance, or finish with the best prefix.
+export function* searchHandSteps(contacts, blocked, options) {
   const layers = layersFor(contacts);
   const structures = (options.structuresFor??structuresFor)(layers);
   const patterns = (options.patternsFor??patternsFor)(layers);
@@ -114,16 +146,49 @@ export function searchHand(contacts, blocked, options) {
   }
   const width = options.beamWidth ?? 32;
   if (!Number.isInteger(width) || width<1) throw Error('Invalid beam width');
-  const limit = options.maxStates ?? 1_000_000;
-  if (!Number.isInteger(limit) || limit<1) throw Error('Invalid state budget');
+  let limit = options.maxStates ?? 1_000_000;
+  if (!Number.isSafeInteger(limit) || limit<1) throw Error('Invalid state budget');
   let beam = [{cost:Array(12).fill(0),active:[],shape:[],patterns:new Map(),plan:[],commitments:new Map(),arpEvidence:new Map(),group:0}];
   let visited=0, pruned=0, peak=1, truncatedAt=null, index=0, stoppedReason=null, stopDecisions=[];
   const lockedContacts = contacts.filter(n=>n.lock!=null&&!blocked.has(n.id));
   const futureLocks = new Map(lockedContacts.length ? layers.map(layer=>[layer,lockedContacts.filter(lock=>
     lock.start.cmp(layer[0].start)>0 && layer.some(n=>n.end.cmp(lock.start)>0))]) : []);
-  function inspect(state,records,held,layer,library=false,probe=false) {
-    if (!probe && visited>=limit) return {status:'BUDGET',reasons:[{at:String(layer[0].start),code:'SEARCH_BUDGET'}]};
-    if (!probe) visited++;
+  const recover = options.recoverSearch === true;
+  const recoveryDepth = 64, reservePerLayer = 64, maxReturns = 64;
+  const reserves = new Map(), expanded = new Map(), recoveryEvents = [];
+  const pendingReturns = new Set();
+  let returns = 0, skippedRechecks = 0, revisitedEvaluations = 0, budgetPauses = 0, portionsUsed = 0;
+  let highestLayer = -1, revisiting = false;
+  let furthestFailure = null;
+  let furthest = {index:0,beam};
+  let completing = [];
+
+  function* inspectBudgeted(state,records,held,layer,library=false) {
+    if (visited>=limit && recover) {
+      const best = completing.reduce((best,candidate)=>!best||compareCost(candidate.cost,best.cost)<0?candidate:best,null);
+      const bestIsAhead = best && (index+1>furthest.index ||
+        (index+1===furthest.index && compareCost(best.cost,furthest.beam[0].cost)<0));
+      const saved = bestIsAhead ? best : furthest.beam[0];
+      const checkpoint = {type:'BUDGET_SUSPENDED',layer:index,attackRefs:layers[index].map(n=>n.id),
+        evaluationLayer:layerIndex.get(layer),visited,limit,completeContinuations:completing.length,
+        checkpointLayer:bestIsAhead ? index : furthest.index-1,
+        checkpoint:saved.records ? candidateSummary(saved) : null};
+      recoveryEvents.push(checkpoint);
+      budgetPauses++;
+      const extra = portionsUsed<8 ? yield checkpoint : undefined;
+      if (extra!=null) {
+        if (!Number.isSafeInteger(extra)||extra<1||!Number.isSafeInteger(limit+extra)) throw Error('Invalid budget portion');
+        limit += extra;
+        portionsUsed++;
+        recoveryEvents.push({type:'BUDGET_RESUMED',layer:index,visited,limit,additional:extra});
+      }
+    }
+    if (visited>=limit) return {status:'BUDGET',reasons:[{at:String(layer[0].start),code:'SEARCH_BUDGET'}]};
+    visited++;
+    if (recover && revisiting) revisitedEvaluations++;
+    return inspect(state,records,held,layer,library);
+  }
+  function inspect(state,records,held,layer,library=false) {
     const repetition=patterns.get(layerIndex.get(layer));
     const signature=options.exactRepeats && repetition ? records.map(n=>n.finger??0).join('') : null;
     const key=repetition && repetition.key+'#'+repetition.phase;
@@ -159,17 +224,30 @@ export function searchHand(contacts, blocked, options) {
   layers.forEach((layer,i)=>{
     for (const n of layer) for (const id of n.ids) if (traceIds.has(id)) traceIndexes.set(id,i);
   });
-  const prioritize = libraryPriority({layers,structures,placements,inspect,blocked});
+  const prioritize = libraryPriority({layers,structures,placements,inspect:inspectBudgeted,blocked});
   for (;index<layers.length;index++) {
+    revisiting=index<=highestLayer;
+    highestLayer=Math.max(highestLayer,index);
     const layer = layers[index];
     const pattern = patterns.get(index);
     const next = [];
+    completing = next;
     const diagnostics = new Set();
     let unresolvedDecisions=[];
     const sampled=new Map();
+    let expandedHere, skippedHere = 0;
+    if (recover) {
+      expandedHere = expanded.get(index)??new Set();
+      expanded.set(index,expandedHere);
+    }
     budget: for (const state of beam) {
+      if (recover) {
+        const key = recoveryKey(state);
+        if (expandedHere.has(key)) {skippedRechecks++;skippedHere++;continue;}
+        expandedHere.add(key);
+      }
       const held = state.active.filter(n=>n.end.cmp(layer[0].start)>0);
-      const choice = prioritize(index,state,held);
+      const choice = yield* prioritize(index,state,held);
       if (choice.budget) {
         stopDecisions = choice.attempts; truncatedAt=index;break budget;
       }
@@ -179,7 +257,7 @@ export function searchHand(contacts, blocked, options) {
         continue;
       }
       for (const records of choice.records?[choice.records]:placements(layer,held,blocked)) {
-        const checked = choice.move??inspect(state,records,held,layer);
+        const checked = choice.move??(yield* inspectBudgeted(state,records,held,layer));
         if (checked.status==='BUDGET') {truncatedAt=index;stopDecisions=choice.attempts;break budget;}
         if(options.traceLayers) for(const record of records) {
           const key=record.id+':'+record.finger+':'+checked.status+':'+(checked.reasons[0]?.code??'');
@@ -231,10 +309,40 @@ export function searchHand(contacts, blocked, options) {
       traces[id]={contactId:contact.id, layer:index, candidates:fingers.map(f=>({finger:f,
         found:next.filter(s=>s.records.find(n=>n.id===contact.id)?.finger===f).length}))};
     }
-    if (truncatedAt!=null) {stoppedReason='SEARCH_BUDGET';break;}
-    if (!next.length) {
-      stoppedReason = diagnostics.values().next().value??'NO_FEASIBLE_PATH';
+    if (truncatedAt!=null) {
+      stoppedReason='SEARCH_BUDGET';
+      if (!recover || !next.length) break;
+    } else if (!next.length) {
+      stoppedReason = skippedHere===beam.length ? 'SEARCH_STATE_ALREADY_EXPANDED' :
+        diagnostics.values().next().value??'NO_FEASIBLE_PATH';
       stopDecisions = unresolvedDecisions;
+      if (recover) {
+        const reasons = diagnostics.size ? [...diagnostics] : [stoppedReason];
+        if (!furthestFailure || index>furthestFailure.layer)
+          furthestFailure={layer:index,reason:stoppedReason,decisions:stopDecisions};
+        recoveryEvents.push({type:'BLOCKED_LAYER',layer:index,attackRefs:layer.map(n=>n.id),
+          visited,reasons,skippedRechecks:skippedHere,tested:[...sampled.values()]});
+        if (returns<maxReturns) {
+          const recent = [...reserves].reverse().find(([at,states])=>at<index&&states.length);
+          if (recent) {
+            const [at,states] = recent;
+            const depth = index-at;
+            beam = states.splice(0,width);
+            for (const later of reserves.keys()) if (later>at) reserves.delete(later);
+            recoveryEvents.push({type:'BEAM_RETURN',layer:index,restoreLayer:at,depth,
+              visited,reason:stoppedReason,exclusion:'BEAM_RANK',remaining:states.length,
+              candidates:beam.map(candidateSummary)});
+            returns++;
+            pendingReturns.add(index);
+            index = at; // The loop increment resumes immediately after the archived layer.
+            stoppedReason=null;
+            stopDecisions=[];
+            continue;
+          }
+        }
+        recoveryEvents.push({type:'RECOVERY_STOPPED',layer:index,visited,
+          reason:returns>=maxReturns?'RETURN_LIMIT':'NO_RESERVED_STATES'});
+      }
       break;
     }
     next.sort((a,b)=>compareCost(a.cost,b.cost));
@@ -245,13 +353,21 @@ export function searchHand(contacts, blocked, options) {
     if (!options.exhaustive) {
       const seen = new Set();
       distinct = next.filter(state=>{
-        const key = JSON.stringify([state.active.map(c=>[c.id,c.finger]),state.shape.map(c=>[c.key,c.finger]),
-          state.last?.id,state.last?.finger,[...state.patterns],state.plan.map(move=>move.records.map(n=>n.finger)),[...state.arpEvidence].map(([id,e])=>[id,e.variant??e.reasonCode])]);
+        const key = JSON.stringify([...continuationKey(state),state.plan.map(move=>move.records.map(n=>n.finger)),
+          [...state.arpEvidence].map(([id,e])=>[id,e.variant??e.reasonCode])]);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
       });
       pruned += Math.max(0,distinct.length-width);
+      if (recover && distinct.length>width) {
+        const archived = distinct.slice(width,width+reservePerLayer);
+        for (const state of archived) {
+          state.diagnostics = diagnostics;
+          if (options.traceLayers) state.sampled=sampled;
+        }
+        reserves.set(index,archived);
+      }
       distinct = distinct.slice(0,width);
     }
     if (traceIndexes.size) for (const [id,i] of traceIndexes) if (i===index)
@@ -262,6 +378,33 @@ export function searchHand(contacts, blocked, options) {
       if(options.traceLayers) state.sampled=sampled;
     }
     beam = distinct;
+    if (recover) {
+      if (index+1>furthest.index || (index+1===furthest.index && compareCost(beam[0].cost,furthest.beam[0].cost)<0))
+        furthest={index:index+1,beam};
+      if (pendingReturns.delete(index)) recoveryEvents.push({type:'BEAM_RECOVERED',layer:index,visited,
+        completeContinuations:next.length,candidate:candidateSummary(beam[0])});
+      const floor = furthest.index-recoveryDepth;
+      for (const at of reserves.keys()) if (at<floor) reserves.delete(at);
+      for (const at of expanded.keys()) if (at<=floor) expanded.delete(at);
+      if (truncatedAt!=null) {
+        recoveryEvents.push({type:'BUDGET_PREFIX_SAVED',layer:index,visited,completeContinuations:next.length,
+          checkpoint:candidateSummary(beam[0])});
+        index++;
+        break;
+      }
+    }
+  }
+  let terminalLayer = truncatedAt??index;
+  if (recover && (furthest.index>index || (furthest.index===index && furthest.beam!==beam &&
+    compareCost(furthest.beam[0].cost,beam[0].cost)<0))) {
+    recoveryEvents.push({type:'FURTHEST_PREFIX_RESTORED',layer:index,checkpointLayer:furthest.index-1,visited});
+    beam=furthest.beam;
+    index=furthest.index;
+    if (truncatedAt==null && furthestFailure?.layer===index) {
+      terminalLayer=index;
+      stoppedReason=furthestFailure.reason;
+      stopDecisions=furthestFailure.decisions;
+    }
   }
   const route=[];
   for (let s=beam[0];s.prev;s=s.prev) route.push(s);
@@ -286,7 +429,7 @@ export function searchHand(contacts, blocked, options) {
       for (const candidate of trace.candidates) {
         const records=state.records.map(n=>n.id===contact.id?{...n,finger:candidate.finger}:n);
         const checked=contact.lock!=null&&contact.lock!==candidate.finger?
-          {status:'REJECTED',reasons:[{code:'LOCK_CONFLICT'}]}:inspect(state.prev,records,held,layer,true,true);
+          {status:'REJECTED',reasons:[{code:'LOCK_CONFLICT'}]}:inspect(state.prev,records,held,layer,true);
         const upcoming=future[index];
         candidate.localStatus=checked.status;
         candidate.assessmentScope='COUNTERFACTUAL_FROM_SELECTED_PREDECESSOR';
@@ -300,7 +443,7 @@ export function searchHand(contacts, blocked, options) {
           if (entry.every((n,j)=>upcoming.pose[j]?.key===n.key)) {
             const onsetHeld=checked.position.active.filter(n=>n.end.cmp(entry[0].start)>0);
             const outgoing=inspect(checked.position,entry.map((n,j)=>({...n,finger:upcoming.pose[j].finger})),
-              onsetHeld,entry,true,true);
+              onsetHeld,entry,true);
             candidate.outgoing={status:outgoing.status,reasons:outgoing.reasons,transition:outgoing.motion?.transitions,
               position:outgoing.motion?.fit};
           }
@@ -344,10 +487,13 @@ export function searchHand(contacts, blocked, options) {
   }
   for (const [offset,layer] of layers.slice(index).entries()) for (const note of layer) results.push({
     contact:note,finger:null,reasonCode:blocked.get(note.id)??(
-      options.traceLayers&&offset>0&&truncatedAt==null?'UPSTREAM_UNRESOLVED':stoppedReason)});
+      options.traceLayers&&((truncatedAt==null&&offset>0)||(recover&&truncatedAt!=null&&index+offset>truncatedAt))?'UPSTREAM_UNRESOLVED':stoppedReason)});
   for (const [id,index] of traceIndexes) if (index>=route.length)
     traces[id]={...traces[id],status:truncatedAt!=null?'SEARCH_BUDGET':stoppedReason,layer:index};
   return {results,...(traceIds.size?{addressed:traces}:{}),libraryDecisions:[...libraryDecisions,...stopDecisions.map(d=>d.status==='APPLIED'?{...d,status:'FEASIBLE_UNCOMMITTED'}:d)],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,
     structures:{chords:[...structures.chords].map(([id,c])=>({id,matches:c.length})),arpeggios:structures.arps,brokenChords:structures.broken},
-    ...(options.traceLayers?{motorCandidates:structures.motorCandidates,decisionLayers}:{}),search:{visited,pruned,peak,truncatedAt}};
+    ...(options.traceLayers?{motorCandidates:structures.motorCandidates,decisionLayers}:{}),
+    ...(recover?{recovery:{events:recoveryEvents,returns,revisitedEvaluations,skippedRechecks,budgetPauses,portionsUsed,
+      limit,recoveryDepth,reservePerLayer,maxReturns,completedLayers:route.length,
+      terminalBlocker:stoppedReason ? {layer:terminalLayer,reason:stoppedReason,attackRefs:layers[terminalLayer].map(n=>n.id)} : null}}:{}),search:{visited,pruned,peak,truncatedAt}};
 }

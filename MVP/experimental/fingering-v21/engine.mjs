@@ -5,7 +5,7 @@ import manifest from '../fingering-v2/data/manifest.json' with {type:'json'};
 import {recognize} from './recognition.mjs';
 import {experimentalProfile, profileInfo, fingerPotential} from './profile.mjs';
 
-export const VERSION='2.1-experimental';
+export const VERSION='2.1.1-experimental';
 export const PROFILE='experimental-v21';
 const deferred=['TR06','PEDAL_PLANNING','COMPLEX_ORNAMENTS','HAND_CROSSING','SKILL_BANK','ANTICIPATORY_HAND_STATE'];
 const verdict={UNSUPPORTED:'NOT_EVALUATED'};
@@ -27,7 +27,7 @@ export function calculateV21(editor,score,locks={},options={}) {
   const started=performance.now();
   const handProfile=options.handProfile??experimentalProfile;
   const run=calculateExperimental(editor,score,locks,{...options,handProfile,
-    searchHand,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:beginnerTransitions,
+    searchHand,recoverSearch:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:beginnerTransitions,
     // Preserve locks and library tiers, then completeness and observed discomfort.
     // Remaining equal paths use stable enumeration; no sum of K criteria.
     rank:c=>[c[0],c[1],c[2],c[3],c[5],c[6],c[8]]
@@ -75,7 +75,8 @@ export function calculateV21(editor,score,locks={},options={}) {
     policy:{width:options.beamWidth??32,budgetPerHand:options.maxStates??1000000,
       exactRepeats:'fixed non-overlapping three-layer windows, exact timing and pitches',
       rank:['manual','libraryTier','libraryRank','missing','activeDiscomfort','preparation','unknownTransition'],
-      search:options.exhaustive?'exhaustive candidate traversal':'bounded beam',
+      search:options.exhaustive?'exhaustive candidate traversal':'bounded beam with recovery',
+      budgetPortions:options.budgetPortions??[],
       unknownTiming:'no universal threshold',skillRatio:'experimental, not a filter'},
     attacks,decisions,motorCandidates,groups,states,
     sourceIssues:Object.fromEntries(Object.entries(run.unassignedReasons).filter(([id])=>!Object.hasOwn(attacks,id))),

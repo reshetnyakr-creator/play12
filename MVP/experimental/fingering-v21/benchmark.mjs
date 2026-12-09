@@ -1,5 +1,7 @@
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import editor from '../../editor/core.js';
 import {calculateExperimental,normalize} from '../fingering-v2/adapter.mjs';
@@ -9,6 +11,11 @@ const require=createRequire(import.meta.url);
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const tally=list=>list.reduce((out,key)=>(out[key]=(out[key]??0)+1,out),{});
 const options={beamWidth:Number(process.env.PLAY12_BEAMS??16),maxStates:Number(process.env.PLAY12_MAX_STATES??250000)};
+if(process.env.PLAY12_BUDGET_PORTIONS) options.budgetPortions=process.env.PLAY12_BUDGET_PORTIONS.split(',').map(Number);
+const target=process.env.PLAY12_ENGINE_PATH
+  ? (await import(pathToFileURL(process.env.PLAY12_ENGINE_PATH))).calculateV21 : calculateV21;
+const traceDir=process.env.PLAY12_TRACE_DIR;
+if(traceDir) mkdirSync(traceDir,{recursive:true});
 const selected=new Map();
 for(const path of process.argv.slice(2)) {
   const bytes=readFileSync(path);
@@ -29,14 +36,24 @@ for(const path of process.argv.slice(2)) {
 for(const doc of selected.values()) {
   const canon=normalize(editor,doc.score,doc.manual).normalized;
   const report={title:doc.title,input:doc.input,sourceHash:doc.sourceHash,scoreHash:digest(JSON.stringify(doc.score)),options,versions:[]};
-  for(const calculate of [calculateExperimental,calculateV21]) {
+  for(const calculate of process.env.PLAY12_ONLY_V21 ? [target] : [calculateExperimental,target]) {
     const run=calculate(editor,doc.score,doc.manual,{...options,sourceHash:doc.sourceHash,commit:process.env.PLAY12_COMMIT});
     const metric={version:run.version,ms:Math.round(run.elapsed_ms),status:run.search_status,sourceNotes:run.total,
       sourceAssigned:run.assigned,attacks:canon.length,assigned:canon.filter(c=>run.contactAssignments[c.id]!=null).length,
       lockDisagreements:Object.entries(doc.manual??{}).filter(([id,f])=>run.assignments[id]!==f).map(([id])=>id),
       assignmentHash:digest(JSON.stringify(run.assignments)),reasons:tally(Object.values(run.unassignedReasons)),
+      canonicalReasons:tally(canon.filter(c=>run.contactAssignments[c.id]==null).map(c=>run.details[c.id].reasonCode)),
+      canonicalLockOmissions:canon.filter(c=>c.lock!=null&&run.contactAssignments[c.id]==null).map(c=>c.id),
+      canonicalLockViolations:canon.filter(c=>c.lock!=null&&run.contactAssignments[c.id]!=null&&run.contactAssignments[c.id]!==c.lock).map(c=>c.id),
       hands:{}};
-    for(const [hand,d] of Object.entries(run.diagnostics)) metric.hands[hand]={
+    for(const [hand,d] of Object.entries(run.diagnostics)) {
+      const signatures=new Map();
+      for(const row of d.patternOccurrences) {
+        const key=row.key+'#'+row.phase;
+        if(!signatures.has(key))signatures.set(key,new Set());
+        signatures.get(key).add(row.signature);
+      }
+      metric.hands[hand]={
       pg:d.groups.length,transitions:tally(d.transitions.map(t=>t.selected.TR)),
       pc:tally(d.transitions.map(t=>t.selected.PC)),library:tally(d.libraryDecisions.map(l=>l.status+':'+l.rank)),
       libraryReasons:tally(d.libraryDecisions.flatMap(l=>l.reasons.map(r=>r.code))),
@@ -46,7 +63,22 @@ for(const doc of selected.values()) {
       conflicts:run.validation.conflicts.length,
       unknownGeometry:d.decisionLayers?.filter(l=>l.physical.unknown).length??null,
       practical:d.decisionLayers?.filter(l=>l.physical.discomfort).length??null,
-      search:d.search};
+      repeatSignatureViolations:[...signatures.values()].filter(values=>values.size>1).length,
+      search:d.search,
+      recovery:d.recovery&&{...d.recovery,events:d.recovery.events.map(({candidates,tested,checkpoint,...event})=>({
+        ...event,...(candidates?{candidateCount:candidates.length}:{})
+      }))}};
+    }
+    if(traceDir&&run.decisionTrace) {
+      const trace=run.decisionTrace;
+      const hands=Object.fromEntries(Object.entries(trace.hands).map(([hand,d])=>[hand,{
+        search:d.search,recovery:d.recovery,
+        controlLayers:d.decisionLayers.filter(l=>l.attackRefs.some(id=>['P1.m77.e9','P1.m179.e2'].includes(id)))
+      }]));
+      writeFileSync(join(traceDir,doc.title.replace(/[^a-z0-9]+/gi,'-')+'.json'),JSON.stringify({
+        schema:trace.schema,version:trace.version,sourceHash:doc.sourceHash,policy:trace.policy,summary:trace.summary,hands
+      },null,2)+'\n');
+    }
     report.versions.push(metric);
   }
   console.log(JSON.stringify(report));

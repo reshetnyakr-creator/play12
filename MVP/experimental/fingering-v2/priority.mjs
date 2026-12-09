@@ -12,7 +12,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
     starts.get(index).push(segment);
   }
 
-  function attempt(fingers, layer, state, held) {
+  function* attempt(fingers, layer, state, held) {
     const records = layer.map((n,i)=>({...n,finger:fingers[i]}));
     const conflicts = [];
     for (const n of records) {
@@ -20,7 +20,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
       if (n.lock!=null && n.lock!==n.finger) conflicts.push({id:n.id,code:'LOCK_CONFLICT',lockedFinger:n.lock});
     }
     if (conflicts.length) return {status:'REJECTED',reasons:conflicts};
-    return inspect(state, records, held, layer,true);
+    return yield* inspect(state, records, held, layer,true);
   }
 
   function decision(structureId, candidate, result) {
@@ -29,14 +29,14 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
       status:result.status,reasons:result.reasons??[]};
   }
 
-  function chord(index,state,held) {
+  function* chord(index,state,held) {
     const layer = layers[index];
     const id = 'chord:'+layer[0].id;
     const candidates = structures.chords.get(layer[0].id);
     if (!candidates?.length) return null;
     const decisions = [];
     for (const candidate of [...candidates].sort((a,b)=>a.rank-b.rank)) {
-      const result = attempt(candidate.fingers,layer,state,held);
+      const result = yield* attempt(candidate.fingers,layer,state,held);
       decisions.push(decision(id,candidate,result));
       if (result.status==='APPLIED') return {...result,decisions,rank:candidate.rank,
         evidence:{kind:'chord',rank:candidate.rank,provenance:candidate.provenance,structureId:id}};
@@ -47,33 +47,33 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
 
   // A finite segment is checked as a unit. A successful path is carried to its
   // end so pruning cannot turn an untested suffix into a calculated fallback.
-  function prove(index,end,state,required) {
+  function* prove(index,end,state,required) {
     const layer = layers[index];
     const held = state.active.filter(n=>n.end.cmp(layer[0].start)>0);
-    const choice = chord(index,state,held);
+    const choice = yield* chord(index,state,held);
     if (choice && !['APPLIED','FALLBACK'].includes(choice.status)) return choice;
     const fixed = required.get(index)??new Map();
     const failures = [];
     let unresolved = null;
-    function tryMove(move) {
+    function* tryMove(move) {
       if (move.status!=='APPLIED') return move;
       if (index===end) return {status:'APPLIED',plan:[move]};
-      const rest = prove(index+1,end,move.position,required);
+      const rest = yield* prove(index+1,end,move.position,required);
       return rest.status==='APPLIED' ? {...rest,plan:[move,...rest.plan]} : rest;
     }
     if (choice?.status==='APPLIED') {
       const conflict = choice.records.find(n=>fixed.has(n.id) && fixed.get(n.id)!==n.finger);
       if (conflict) return {status:'REJECTED',reasons:[{id:conflict.id,code:'STRUCTURE_CONFLICT',
         structureId:choice.evidence.structureId,requiredFinger:conflict.finger}]};
-      return tryMove(choice);
+      return yield* tryMove(choice);
     }
     const lockConflict = layer.find(n=>fixed.has(n.id) && fixed.get(n.id)!=null &&
       (blocked.has(n.id) || (n.lock!=null && n.lock!==fixed.get(n.id))));
     if (lockConflict) return {status:'REJECTED',reasons:[{id:lockConflict.id,
       code:blocked.get(lockConflict.id)??'LOCK_CONFLICT',lockedFinger:lockConflict.lock}]};
     for (const records of placements(layer,held,blocked,fixed,true)) {
-      const move = inspect(state,records,held,layer,true);
-      const result = tryMove({...move,decisions:choice?.decisions});
+      const move = yield* inspect(state,records,held,layer,true);
+      const result = yield* tryMove({...move,decisions:choice?.decisions});
       if (result.status==='APPLIED' || result.status==='BUDGET') return result;
       if (result.status==='UNRESOLVED') unresolved ??= result;
       else if (failures.length<12) failures.push(...(result.reasons??[]).slice(0,12-failures.length));
@@ -95,7 +95,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
   }
 
   const empty = {attempts:[],plan:[],commitments:new Map(),marks:new Map()};
-  return function choose(index,state,held) {
+  return function* choose(index,state,held) {
     if (!starts.has(index) && !state.plan.length && !structures.chords.get(layers[index][0].id)?.length) return empty;
     let commitments = state.commitments;
     let plan = state.plan;
@@ -110,14 +110,14 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
         const ids = segment.ids.slice(candidate.offset,candidate.offset+candidate.fingers.length);
         const {required,conflict} = addRequirement(commitments,ids,candidate.fingers);
         const result = conflict ? {status:'REJECTED',reasons:[{id:conflict,code:'STRUCTURE_CONFLICT'}]} :
-          prove(index,Math.max(...required.keys()),state,required);
+          yield* prove(index,Math.max(...required.keys()),state,required);
         attempts.push(decision(segment.id,candidate,result));
         if (result.status==='BUDGET') return {budget:true,attempts};
         if (result.status==='UNRESOLVED') {
           // Keep the segment visible as unresolved, including its later notes.
           const omission = addRequirement(commitments,ids,ids.map(()=>null));
           if (omission.required) {
-            const withheld = prove(index,Math.max(...omission.required.keys()),state,omission.required);
+            const withheld = yield* prove(index,Math.max(...omission.required.keys()),state,omission.required);
             if (withheld.status==='BUDGET') return {budget:true,attempts};
             if (withheld.status==='APPLIED') {
               plan = withheld.plan;
@@ -138,7 +138,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
         }
       }
     }
-    const move = plan[0]??chord(index,state,held);
+    const move = plan[0]??(yield* chord(index,state,held));
     if (move?.status==='BUDGET') return {budget:true,attempts:[...attempts,...move.decisions]};
     const records = move?.status==='APPLIED' ? move.records : null;
     if (move?.status==='UNRESOLVED') {
