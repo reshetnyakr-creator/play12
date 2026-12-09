@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import editor from '../../editor/core.js';
-import {calculateExperimental,normalize} from '../fingering-v2/adapter.mjs';
+import {calculateExperimental} from '../fingering-v2/adapter.mjs';
 import {calculateV21} from './engine.mjs';
 
 const require=createRequire(import.meta.url);
@@ -34,10 +34,11 @@ for(const path of process.argv.slice(2)) {
   }
 }
 for(const doc of selected.values()) {
-  const canon=normalize(editor,doc.score,doc.manual).normalized;
   const report={title:doc.title,input:doc.input,sourceHash:doc.sourceHash,scoreHash:digest(JSON.stringify(doc.score)),options,versions:[]};
   for(const calculate of process.env.PLAY12_ONLY_V21 ? [target] : [calculateExperimental,target]) {
-    const run=calculate(editor,doc.score,doc.manual,{...options,sourceHash:doc.sourceHash,commit:process.env.PLAY12_COMMIT});
+    const run=calculate(editor,doc.score,doc.manual,{...options,sourceHash:doc.sourceHash,commit:process.env.PLAY12_COMMIT,
+      ...(process.env.PLAY12_REIMPORT_LEGACY&&calculate===target&&doc.input==='Play12 backup'?{sourceMusicXML:doc.source}:{})});
+    const canon=run.contacts;
     const metric={version:run.version,ms:Math.round(run.elapsed_ms),status:run.search_status,sourceNotes:run.total,
       sourceAssigned:run.assigned,attacks:canon.length,assigned:canon.filter(c=>run.contactAssignments[c.id]!=null).length,
       lockDisagreements:Object.entries(doc.manual??{}).filter(([id,f])=>run.assignments[id]!==f).map(([id])=>id),
@@ -75,8 +76,15 @@ for(const doc of selected.values()) {
         search:d.search,recovery:d.recovery,
         controlLayers:d.decisionLayers.filter(l=>l.attackRefs.some(id=>['P1.m77.e9','P1.m179.e2'].includes(id)))
       }]));
+      const omissions=Object.fromEntries(Object.entries(trace.attacks).filter(([,at])=>at.assignment==null)
+        .map(([id,at])=>[id,{...at,...trace.decisions[id]}]));
+      const controlIds=new Set(['P1.m250.e0','P1.m250.e1','P1.m250.e2','P1.m250.e3','P1.m250.e4','P1.m250.e5','P1.m250.e6']);
+      const controlDecisions=Object.fromEntries(Object.entries(trace.decisions).filter(([id])=>controlIds.has(id)));
+      const controlPattern=trace.hands.R.patternOccurrences.find(row=>row.at==='P1.m250.e4')?.key;
+      const patternOccurrences=controlPattern?trace.hands.R.patternOccurrences.filter(row=>row.key===controlPattern):[];
       writeFileSync(join(traceDir,doc.title.replace(/[^a-z0-9]+/gi,'-')+'.json'),JSON.stringify({
-        schema:trace.schema,version:trace.version,sourceHash:doc.sourceHash,policy:trace.policy,summary:trace.summary,hands
+        schema:trace.schema,version:trace.version,sourceHash:doc.sourceHash,policy:trace.policy,summary:trace.summary,hands,sourceRepair:trace.sourceRepair,
+        sourceIssues:trace.sourceIssues,omissions,controlDecisions,patternOccurrences
       },null,2)+'\n');
     }
     report.versions.push(metric);

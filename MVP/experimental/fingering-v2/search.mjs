@@ -32,15 +32,22 @@ function* placements(layer, held, blocked, required=noRequirements, preserveLock
   yield* visit(0,[],[]);
 }
 
-function positionAndTransition(state, picked, held, layer, hand, options) {
+export function positionAndTransition(state, picked, held, layer, hand, options) {
   const proposed = uniqueMapping([...state.shape,...picked]);
-  const fit = positionFit(hand,proposed,options.handProfile);
+  const assessedFit = positionFit(hand,proposed,options.handProfile);
+  const old = state.last;
+  const repeatsMapping = options.positionContinuity && picked.length===1 && old &&
+    old.id!==picked[0].id && old.key===picked[0].key && old.finger===picked[0].finger &&
+    proposed.length===state.shape.length;
+  // An inherited ordering issue is not evidence that this attack remaps the hand.
+  const fit = repeatsMapping && assessedFit.reason==='ORDER_CHANGE'
+    ? {...assessedFit,status:'UNKNOWN',reason:'INHERITED_ORDER_CHANGE',continuity:'SAME_KEY_SAME_FINGER'}
+    : assessedFit;
   // A genuinely occupied pose was checked separately. Released keys only
   // describe the old shape and can never prohibit relocating it.
   const change = picked.length>0 && fit.status==='REQUIRES_CHANGE' && state.shape.length>0;
   const shape = change ? uniqueMapping([...held,...picked]) : proposed;
   const reach = options.handProfile?.reach?.({hand,shape});
-  const old = state.last;
   if (!old || !picked.length) return {fit,shape,reach,change:false,transitions:[],unknown:0};
   const next = picked[0];
   const crossing = (next.key-old.key)*(next.finger-old.finger)*(hand==='L'?-1:1)<0;
@@ -155,6 +162,10 @@ export function* searchHandSteps(contacts, blocked, options) {
     lock.start.cmp(layer[0].start)>0 && layer.some(n=>n.end.cmp(lock.start)>0))]) : []);
   const recover = options.recoverSearch === true;
   const recoveryDepth = 64, reservePerLayer = 64, maxReturns = 64;
+  const reserveLimit = options.adaptiveReserve ? 128 : reservePerLayer;
+  const repeatAnchors = new Map(), blockedPatterns = new Set(), repeatReturns = new Map();
+  let reserveExpansions = 0, peakReservedStates = 0, extraTierEvaluations = 0;
+  let extraTierUntil = -1;
   const reserves = new Map(), expanded = new Map(), recoveryEvents = [];
   const pendingReturns = new Set();
   let returns = 0, skippedRechecks = 0, revisitedEvaluations = 0, budgetPauses = 0, portionsUsed = 0;
@@ -186,13 +197,14 @@ export function* searchHandSteps(contacts, blocked, options) {
     if (visited>=limit) return {status:'BUDGET',reasons:[{at:String(layer[0].start),code:'SEARCH_BUDGET'}]};
     visited++;
     if (recover && revisiting) revisitedEvaluations++;
+    if (index<=extraTierUntil) extraTierEvaluations++;
     return inspect(state,records,held,layer,library);
   }
   function inspect(state,records,held,layer,library=false) {
     const repetition=patterns.get(layerIndex.get(layer));
     const signature=options.exactRepeats && repetition ? records.map(n=>n.finger??0).join('') : null;
     const key=repetition && repetition.key+'#'+repetition.phase;
-    const stored=signature==null?null:state.patterns?.get(key);
+    const stored=signature==null?null:state.patterns?.get(key)??options.repeatConstraints?.get(key);
     if(stored!=null&&stored!==signature) return {status:'REJECTED',reasons:[{code:'FE10_CONFLICT',expected:stored}]};
     let carried=state.patterns;
     if(signature!=null&&stored==null) carried=new Map([...(carried??[]),[key,signature]]);
@@ -322,17 +334,37 @@ export function* searchHandSteps(contacts, blocked, options) {
           furthestFailure={layer:index,reason:stoppedReason,decisions:stopDecisions};
         recoveryEvents.push({type:'BLOCKED_LAYER',layer:index,attackRefs:layer.map(n=>n.id),
           visited,reasons,skippedRechecks:skippedHere,tested:[...sampled.values()]});
+        if (pattern && diagnostics.has('FE10_CONFLICT')) blockedPatterns.add(pattern.key);
         if (returns<maxReturns) {
-          const recent = [...reserves].reverse().find(([at,states])=>at<index&&states.length);
-          if (recent) {
-            const [at,states] = recent;
+          const nearest = [...reserves].reverse().find(([at,reserve])=>at<index&&(reserve.ready.length||reserve.deferred.length));
+          const anchor = [...repeatAnchors].reverse().find(([at,entry])=>
+            at<index && entry.states.length && blockedPatterns.has(entry.key));
+          const recent = anchor && (repeatReturns.get(anchor[1].key)??0)>=4 ? null : nearest;
+          if (recent || anchor) {
+            const [at,entry] = recent??anchor;
             const depth = index-at;
-            beam = states.splice(0,width);
+            extraTierUntil=-1;
+            if (recent) {
+              if (!entry.ready.length) {
+                entry.ready=entry.deferred;
+                entry.deferred=[];
+                entry.expanded=true;
+                reserveExpansions++;
+                recoveryEvents.push({type:'BEAM_RESERVE_EXPANDED',layer:index,restoreLayer:at,
+                  depth,visited,candidateCount:entry.ready.length});
+              }
+              if (entry.expanded) extraTierUntil=index;
+              beam=entry.ready.splice(0,width);
+            } else {
+              beam=entry.states.splice(0,width);
+            }
             for (const later of reserves.keys()) if (later>at) reserves.delete(later);
-            recoveryEvents.push({type:'BEAM_RETURN',layer:index,restoreLayer:at,depth,
-              visited,reason:stoppedReason,exclusion:'BEAM_RANK',remaining:states.length,
+            recoveryEvents.push({type:recent?'BEAM_RETURN':'FE10_SIGNATURE_RETURN',layer:index,restoreLayer:at,depth,
+              visited,reason:stoppedReason,exclusion:'BEAM_RANK',remaining:recent?entry.ready.length:entry.states.length,
               candidates:beam.map(candidateSummary)});
             returns++;
+            if (pattern && (diagnostics.has('FE10_CONFLICT') || blockedPatterns.has(pattern.key)))
+              repeatReturns.set(pattern.key,(repeatReturns.get(pattern.key)??0)+1);
             pendingReturns.add(index);
             index = at; // The loop increment resumes immediately after the archived layer.
             stoppedReason=null;
@@ -361,12 +393,32 @@ export function* searchHandSteps(contacts, blocked, options) {
       });
       pruned += Math.max(0,distinct.length-width);
       if (recover && distinct.length>width) {
-        const archived = distinct.slice(width,width+reservePerLayer);
-        for (const state of archived) {
-          state.diagnostics = diagnostics;
+        const archived = distinct.slice(width,width+reserveLimit);
+        const markArchived = state=>{
+          state.diagnostics=diagnostics;
           if (options.traceLayers) state.sampled=sampled;
+        };
+        archived.forEach(markArchived);
+        reserves.set(index,{ready:archived.slice(0,reservePerLayer),deferred:archived.slice(reservePerLayer),expanded:false});
+        // Keep one alternative per phase signature on the first occurrence.
+        // Its prefix can be replayed after the normal rolling reserve expires.
+        if (options.repeatRecovery && pattern?.occurrence===0 && !repeatAnchors.has(index)) {
+          const signature = state=>state.records.map(record=>record.finger??0).join('');
+          const seen = new Set([signature(distinct[0])]);
+          const alternatives = [];
+          for (const state of distinct.slice(1)) {
+            const value=signature(state);
+            if (seen.has(value)) continue;
+            seen.add(value);
+            markArchived(state);
+            alternatives.push(state);
+            if (alternatives.length===Math.max(5,width)) break;
+          }
+          if (alternatives.length) {
+            if (repeatAnchors.size===96) repeatAnchors.delete(repeatAnchors.keys().next().value);
+            repeatAnchors.set(index,{key:pattern.key,states:alternatives});
+          }
         }
-        reserves.set(index,archived);
       }
       distinct = distinct.slice(0,width);
     }
@@ -386,6 +438,9 @@ export function* searchHandSteps(contacts, blocked, options) {
       const floor = furthest.index-recoveryDepth;
       for (const at of reserves.keys()) if (at<floor) reserves.delete(at);
       for (const at of expanded.keys()) if (at<=floor) expanded.delete(at);
+      peakReservedStates=Math.max(peakReservedStates,
+        [...reserves.values()].reduce((count,r)=>count+r.ready.length+r.deferred.length,0)+
+        [...repeatAnchors.values()].reduce((count,r)=>count+r.states.length,0));
       if (truncatedAt!=null) {
         recoveryEvents.push({type:'BUDGET_PREFIX_SAVED',layer:index,visited,completeContinuations:next.length,
           checkpoint:candidateSummary(beam[0])});
@@ -494,6 +549,6 @@ export function* searchHandSteps(contacts, blocked, options) {
     structures:{chords:[...structures.chords].map(([id,c])=>({id,matches:c.length})),arpeggios:structures.arps,brokenChords:structures.broken},
     ...(options.traceLayers?{motorCandidates:structures.motorCandidates,decisionLayers}:{}),
     ...(recover?{recovery:{events:recoveryEvents,returns,revisitedEvaluations,skippedRechecks,budgetPauses,portionsUsed,
-      limit,recoveryDepth,reservePerLayer,maxReturns,completedLayers:route.length,
+      limit,recoveryDepth,reservePerLayer,reserveLimit,reserveExpansions,peakReservedStates,extraTierEvaluations,maxReturns,completedLayers:route.length,
       terminalBlocker:stoppedReason ? {layer:terminalLayer,reason:stoppedReason,attackRefs:layers[terminalLayer].map(n=>n.id)} : null}}:{}),search:{visited,pruned,peak,truncatedAt}};
 }

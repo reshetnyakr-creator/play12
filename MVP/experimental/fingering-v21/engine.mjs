@@ -5,7 +5,7 @@ import manifest from '../fingering-v2/data/manifest.json' with {type:'json'};
 import {recognize} from './recognition.mjs';
 import {experimentalProfile, profileInfo, fingerPotential} from './profile.mjs';
 
-export const VERSION='2.1.1-experimental';
+export const VERSION='2.1.2-experimental';
 export const PROFILE='experimental-v21';
 const deferred=['TR06','PEDAL_PLANNING','COMPLEX_ORNAMENTS','HAND_CROSSING','SKILL_BANK','ANTICIPATORY_HAND_STATE'];
 const verdict={UNSUPPORTED:'NOT_EVALUATED'};
@@ -23,11 +23,50 @@ export function beginnerTransitions(from,to,contacts,time,context) {
   }).map(t=>({...t,applicability:verdict[t.applicability]??t.applicability}));
 }
 
+// Older backups can omit fermata data and mark a valid tie start unsupported.
+function reimportLegacyFermataTies(editor,score,source) {
+  const notes=editor.events(score);
+  const legacy=notes.filter(note=>!note.editor_supported && !note.fermata &&
+    note.ties?.includes('start') && !note.grace);
+  if (!source || !legacy.length) return {score,repaired:[]};
+  const hands=new Map();
+  for (const part of score.score.parts) for (const measure of part.measures) for (const event of measure.events) {
+    if (!event.hand || event.kind!=='note') continue;
+    const staff=part.id+':'+event.staff;
+    if (hands.has(staff) && hands.get(staff)!==event.hand) return {score,repaired:[]};
+    hands.set(staff,event.hand);
+  }
+  const fresh=editor.importXML(source,Object.fromEntries(hands),score.score.parts.map(part=>part.id));
+  const freshNotes=editor.events(fresh);
+  const byId=new Map(freshNotes.map(note=>[note.id,note]));
+  const match=note=>{
+    const incoming=byId.get(note.id);
+    return incoming && incoming.hand===note.hand && incoming.pitch?.midi===note.pitch?.midi &&
+      incoming.editor_onset_q===note.editor_onset_q && incoming.duration_quarters===note.duration_quarters &&
+      incoming.voice===note.voice && incoming.staff===note.staff &&
+      JSON.stringify(incoming.ties)===JSON.stringify(note.ties);
+  };
+  if (freshNotes.length!==notes.length || !notes.every(match)) return {score,repaired:[]};
+  const repaired=legacy.filter(note=>byId.get(note.id).editor_supported&&byId.get(note.id).fermata?.length)
+    .map(note=>note.id);
+  if (!repaired.length) return {score,repaired};
+  const repairedIds=new Set(repaired);
+  for (const original of notes) {
+    const incoming=byId.get(original.id);
+    if (!repairedIds.has(original.id)) incoming.editor_supported=original.editor_supported;
+    incoming.method=original.method;
+    if (original.sharedContactLock!=null) incoming.sharedContactLock=original.sharedContactLock;
+  }
+  return {score:fresh,repaired};
+}
+
 export function calculateV21(editor,score,locks={},options={}) {
   const started=performance.now();
+  const repair=reimportLegacyFermataTies(editor,score,options.sourceMusicXML);
+  score=repair.score;
   const handProfile=options.handProfile??experimentalProfile;
   const run=calculateExperimental(editor,score,locks,{...options,handProfile,
-    searchHand,recoverSearch:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:beginnerTransitions,
+    searchHand,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:beginnerTransitions,
     // Preserve locks and library tiers, then completeness and observed discomfort.
     // Remaining equal paths use stable enumeration; no sum of K criteria.
     rank:c=>[c[0],c[1],c[2],c[3],c[5],c[6],c[8]]
@@ -79,6 +118,7 @@ export function calculateV21(editor,score,locks={},options={}) {
       budgetPortions:options.budgetPortions??[],
       unknownTiming:'no universal threshold',skillRatio:'experimental, not a filter'},
     attacks,decisions,motorCandidates,groups,states,
+    ...(repair.repaired.length ? {sourceRepair:{type:'LEGACY_FERMATA_TIE_REIMPORT',repairedStarts:repair.repaired}} : {}),
     sourceIssues:Object.fromEntries(Object.entries(run.unassignedReasons).filter(([id])=>!Object.hasOwn(attacks,id))),
     hands:run.diagnostics,deferred,
     summary:{assignedAttacks:Object.values(attacks).filter(a=>a.assignment!=null).length,
