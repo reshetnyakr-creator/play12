@@ -40,6 +40,9 @@ for(const f of fixtures.architecture)test(f.id+' '+f.check,t=>{
       assert(found.some(x=>x.classId==='MS02'));assert.equal(hand.groups.length,1);break;
     case 'libraryThumb': {
       if(baseline)return t.skip('BLOCKED: new policy fixture');
+      const scaled=calculateV21(editor,score,{}, {scaleTemplates:[
+        {id:'test-c-major',hand:'R',pitches:f.keys,fingers:[1,2,3,1,2,3,4,5]}]});
+      assert(scaled.diagnostics.R.libraryDecisions.some(d=>d.provenance.source==='SUPPLIED_TEST_TEMPLATE'&&d.status==='APPLIED'));
       const adapted=beginnerTransitions(pose(3,64),pose(1,65,'b'),[],{seconds:1},{library:true,
         assessTransition:()=>({timing:true,geometry:true})});
       assert.equal(adapted.find(x=>x.TR==='TR03').applicability,'PASS');

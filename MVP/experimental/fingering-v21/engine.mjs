@@ -16,8 +16,9 @@ export function beginnerTransitions(from,to,contacts,time,context) {
     if(t.TR==='TR06') return {...t,applicability:'NOT_EVALUATED',reasons:['DEFERRED_TR06']};
     if(t.TR==='TR03'&&(!context.library||![from.contact.finger,to.contact.finger].includes(1)))
       reason='BEGINNER_LIBRARY_THUMB_REQUIRED';
-    if(t.TR==='TR05'&&(t.applicability!=='PASS'||t.evidence?.prepares!==true||t.evidence?.simplifies!==true))
-      reason='TR05_PREPARATION_NOT_ESTABLISHED';
+    if(t.TR==='TR05'&&t.applicability!=='FAIL'&&
+        (t.applicability!=='PASS'||t.evidence?.prepares!==true||t.evidence?.simplifies!==true))
+      return {...t,eligible:false,applicability:'UNKNOWN',reasons:[...t.reasons,'TR05_PREPARATION_NOT_ESTABLISHED']};
     return reason ? {...t,applicability:'FAIL',reasons:[...t.reasons,reason]} : t;
   }).map(t=>({...t,applicability:verdict[t.applicability]??t.applicability}));
 }
@@ -26,7 +27,7 @@ export function calculateV21(editor,score,locks={},options={}) {
   const started=performance.now();
   const handProfile=options.handProfile??experimentalProfile;
   const run=calculateExperimental(editor,score,locks,{...options,handProfile,
-    searchHand,traceLayers:true,exactRepeats:true,structuresFor:recognize,evaluateTransition:beginnerTransitions,
+    searchHand,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:beginnerTransitions,
     // Preserve locks and library tiers, then completeness and observed discomfort.
     // Remaining equal paths use stable enumeration; no sum of K criteria.
     rank:c=>[c[0],c[1],c[2],c[3],c[5],c[6],c[8]]

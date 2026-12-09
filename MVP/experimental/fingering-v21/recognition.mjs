@@ -4,7 +4,7 @@ export const classes = ['MS01','MS02','MS03','MS04','MS05','MS06','MS07','MS08',
 
 const signsOf=notes=>notes.slice(1).map((n,i)=>Math.sign(n.key-notes[i].key)).filter(Boolean);
 
-export function recognize(layers) {
+export function recognize(layers,scaleTemplates=[]) {
   const structures=structuresFor(layers);
   const candidates=[], lines=new Map(), notes=new Map();
   const add=(classId,events,detail={})=>candidates.push({
@@ -109,5 +109,16 @@ export function recognize(layers) {
   }
   const lookup=new Map();
   for(const candidate of candidates)lookup.set(candidate.id,candidate);
-  return {...structures,motorCandidates:[...lookup.values()]};
+  const scales=[];
+  for(const ms of lookup.values()) {
+    if(!['MS02','MS03','MS04'].includes(ms.classId))continue;
+    const pitches=ms.attackRefs.map(id=>notes.get(id).key);
+    const matches=scaleTemplates.filter(t=>t.hand===notes.get(ms.attackRefs[0]).hand&&
+      pitches.length===t.pitches?.length&&pitches.every((p,i)=>p===t.pitches[i])&&
+      t.fingers?.length===pitches.length&&t.fingers.every(f=>Number.isInteger(f)&&f>=1&&f<=5));
+    if(matches.length)scales.push({id:ms.id,kind:'scale',ids:ms.attackRefs,
+      candidates:matches.map(t=>({rank:0,offset:0,variant:'scale:'+t.id,fingers:t.fingers,
+        provenance:{rowId:t.id,source:'SUPPLIED_TEST_TEMPLATE',status:'TEST_ONLY'}}))});
+  }
+  return {...structures,scales,motorCandidates:[...lookup.values()]};
 }

@@ -51,7 +51,7 @@ function positionAndTransition(state, picked, held, layer, hand, options) {
     {contact:next,reach,change},held,time,{assessTransition:options.handProfile?.assessTransition,
       skills:options.skillProfile,library:options.library});
   const viable = transitions.filter(t=>t.applicability==='PASS' ||
-    (t.applicability==='UNKNOWN' && options.mode!=='strict'));
+    (t.applicability==='UNKNOWN' && options.mode!=='strict' && t.eligible!==false));
   if (!viable.length) {
     const unknown = transitions.filter(t=>t.applicability==='UNKNOWN');
     const unmodelled = transitions.every(t=>t.reasons.includes('STRUCTURAL_CRITERIA'));
@@ -342,8 +342,9 @@ export function searchHand(contacts, blocked, options) {
       occurrence:state.pattern.occurrence,entry:state.pattern.entry,exit:state.pattern.exit,signature:state.records.map(n=>n.finger??0).join('')});
     if (state.different) patternExceptions.push({at:state.records[0].id,reason:state.records.some(n=>n.lock!=null)?'MANUAL_OR_CONTEXT_CONFLICT':'SHARED_PATH_NOT_RETAINED'});
   }
-  for (const layer of layers.slice(index)) for (const note of layer) results.push({
-    contact:note,finger:null,reasonCode:blocked.get(note.id)??stoppedReason});
+  for (const [offset,layer] of layers.slice(index).entries()) for (const note of layer) results.push({
+    contact:note,finger:null,reasonCode:blocked.get(note.id)??(
+      options.traceLayers&&offset>0&&truncatedAt==null?'UPSTREAM_UNRESOLVED':stoppedReason)});
   for (const [id,index] of traceIndexes) if (index>=route.length)
     traces[id]={...traces[id],status:truncatedAt!=null?'SEARCH_BUDGET':stoppedReason,layer:index};
   return {results,...(traceIds.size?{addressed:traces}:{}),libraryDecisions:[...libraryDecisions,...stopDecisions.map(d=>d.status==='APPLIED'?{...d,status:'FEASIBLE_UNCOMMITTED'}:d)],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,

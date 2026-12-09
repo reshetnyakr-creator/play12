@@ -4,7 +4,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
   const layerById = new Map(layers.flatMap((notes,index)=>notes.map(n=>[n.id,index])));
   const starts = new Map();
   const brokenIds = new Set(structures.broken.flatMap(s=>s.ids));
-  const segments = [...structures.broken,...structures.arps.filter(a=>a.continuous ||
+  const segments = [...structures.broken,...(structures.scales??[]),...structures.arps.filter(a=>a.continuous ||
     !a.ids.every(id=>brokenIds.has(id))).map(a=>({...a,kind:'arpeggio'}))];
   for (const segment of segments) {
     const index = layerById.get(segment.ids[0]);
