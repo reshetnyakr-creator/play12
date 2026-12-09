@@ -65,7 +65,8 @@ export function calculateV21(editor,score,locks={},options={}) {
   const repair=reimportLegacyFermataTies(editor,score,options.sourceMusicXML);
   score=repair.score;
   const handProfile=options.handProfile??experimentalProfile;
-  const run=calculateExperimental(editor,score,locks,{...options,handProfile,
+  const beamWidth=options.beamWidth??16;
+  const run=calculateExperimental(editor,score,locks,{...options,beamWidth,handProfile,
     searchHand,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:beginnerTransitions,
     // Preserve locks and library tiers, then completeness and observed discomfort.
     // Remaining equal paths use stable enumeration; no sum of K criteria.
@@ -111,7 +112,7 @@ export function calculateV21(editor,score,locks={},options={}) {
   run.decisionTrace={schema:'play12.decision-trace/0-draft',version:VERSION,
     commit:options.commit??null,sourceHash:options.sourceHash??null,
     libraries:manifest.libraries,profile:options.handProfile ? {status:'SUPPLIED',version:options.handProfile.version??null} : profileInfo,
-    policy:{width:options.beamWidth??32,budgetPerHand:options.maxStates??1000000,
+    policy:{width:beamWidth,budgetPerHand:options.maxStates??1000000,
       exactRepeats:'fixed non-overlapping three-layer windows, exact timing and pitches',
       rank:['manual','libraryTier','libraryRank','missing','activeDiscomfort','preparation','unknownTransition'],
       search:options.exhaustive?'exhaustive candidate traversal':'bounded beam with recovery',

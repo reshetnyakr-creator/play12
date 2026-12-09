@@ -16,11 +16,12 @@ const target=process.env.PLAY12_ENGINE_PATH
   ? (await import(pathToFileURL(process.env.PLAY12_ENGINE_PATH))).calculateV21 : calculateV21;
 const traceDir=process.env.PLAY12_TRACE_DIR;
 if(traceDir) mkdirSync(traceDir,{recursive:true});
+if(process.env.PLAY12_REIMPORT_LEGACY || process.argv.slice(2).some(path=>/\.xml$/i.test(path)))
+  globalThis.DOMParser=require(process.env.PLAY12_XML_DOM??'linkedom').DOMParser;
 const selected=new Map();
 for(const path of process.argv.slice(2)) {
   const bytes=readFileSync(path);
   if(/\.xml$/i.test(path)) {
-    globalThis.DOMParser=require(process.env.PLAY12_XML_DOM??'linkedom').DOMParser;
     selected.set('interstellar',{title:'Interstellar Suite',sourceHash:digest(bytes),
       score:editor.importXML(bytes.toString(),{'P1:1':'R','P1:2':'L'}),manual:{},input:'MusicXML reimport'});
     continue;
