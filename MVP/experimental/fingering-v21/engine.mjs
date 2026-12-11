@@ -5,7 +5,7 @@ import manifest from '../fingering-v2/data/manifest.json' with {type:'json'};
 import {recognize} from './recognition.mjs';
 import {experimentalProfile, profileInfo, fingerPotential} from './profile.mjs';
 
-export const VERSION='2.1.2-experimental';
+export const VERSION='2.1.3-experimental';
 export const PROFILE='experimental-v21';
 const deferred=['TR06','PEDAL_PLANNING','COMPLEX_ORNAMENTS','HAND_CROSSING','SKILL_BANK','ANTICIPATORY_HAND_STATE'];
 const verdict={UNSUPPORTED:'NOT_EVALUATED'};
@@ -67,7 +67,7 @@ export function calculateV21(editor,score,locks={},options={}) {
   const handProfile=options.handProfile??experimentalProfile;
   const beamWidth=options.beamWidth??16;
   const run=calculateExperimental(editor,score,locks,{...options,beamWidth,handProfile,
-    searchHand,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:beginnerTransitions,
+    searchHand,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:beginnerTransitions,
     // Preserve locks and library tiers, then completeness and observed discomfort.
     // Remaining equal paths use stable enumeration; no sum of K criteria.
     rank:c=>[c[0],c[1],c[2],c[3],c[5],c[6],c[8]]
@@ -114,6 +114,7 @@ export function calculateV21(editor,score,locks={},options={}) {
     libraries:manifest.libraries,profile:options.handProfile ? {status:'SUPPLIED',version:options.handProfile.version??null} : profileInfo,
     policy:{width:beamWidth,budgetPerHand:options.maxStates??1000000,
       exactRepeats:'fixed non-overlapping three-layer windows, exact timing and pitches',
+      libraryPriority:'primary unless an equally feasible contextual route strictly improves the measured evidence',
       rank:['manual','libraryTier','libraryRank','missing','activeDiscomfort','preparation','unknownTransition'],
       search:options.exhaustive?'exhaustive candidate traversal':'bounded beam with recovery',
       budgetPortions:options.budgetPortions??[],

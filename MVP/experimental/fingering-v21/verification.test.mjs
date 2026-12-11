@@ -49,7 +49,16 @@ for(const f of fixtures.architecture)test(f.id+' '+f.check,t=>{
       assert.equal(beginnerTransitions(pose(3,64),pose(2,65,'b'),[],{seconds:1},
         {library:true}).find(x=>x.TR==='TR03').applicability,'FAIL');break;
     }
-    case 'library': assert(hand.libraryDecisions.some(x=>x.status==='APPLIED'&&x.provenance));break;
+    case 'library': {
+      const library=hand.libraryDecisions.find(x=>x.provenance&&['APPLIED','CONTEXTUALLY_SUPERSEDED'].includes(x.status));
+      assert(library);
+      if (library.status==='CONTEXTUALLY_SUPERSEDED') {
+        const contest=hand.decisionLayers.find(layer=>layer.contextualLibrary?.primaryCandidate===library.candidateId)?.contextualLibrary;
+        assert.equal(contest.outcome,'CONTEXTUAL_ALTERNATIVE');
+        assert.equal(contest.selected.witness.dominates,true);
+      }
+      break;
+    }
     case 'sameFinger': assert.equal(new Set(Object.values(run.assignments)).size,1);break;
     case 'repeatTransfer': {
       if(baseline)return t.skip('BLOCKED: requires supplied timing and preparation evidence');

@@ -1,3 +1,4 @@
+import {contextualChoices} from './contextual-priority.mjs';
 import {intervalPair} from './libraries.mjs';
 import {assessPose, evaluateTransition} from './model.mjs';
 import {layersFor, patternsFor, structuresFor} from './structures.mjs';
@@ -259,61 +260,67 @@ export function* searchHandSteps(contacts, blocked, options) {
         expandedHere.add(key);
       }
       const held = state.active.filter(n=>n.end.cmp(layer[0].start)>0);
-      const choice = yield* prioritize(index,state,held);
-      if (choice.budget) {
-        stopDecisions = choice.attempts; truncatedAt=index;break budget;
-      }
-      if (choice.unresolved) {
-        unresolvedDecisions = choice.attempts;
-        diagnostics.add(choice.attempts.at(-1)?.reasons[0]?.code??'UNKNOWN_GEOMETRY');
-        continue;
-      }
-      for (const records of choice.records?[choice.records]:placements(layer,held,blocked)) {
-        const checked = choice.move??(yield* inspectBudgeted(state,records,held,layer));
-        if (checked.status==='BUDGET') {truncatedAt=index;stopDecisions=choice.attempts;break budget;}
-        if(options.traceLayers) for(const record of records) {
-          const key=record.id+':'+record.finger+':'+checked.status+':'+(checked.reasons[0]?.code??'');
-          if(!sampled.has(key)) sampled.set(key,{id:record.id,finger:record.finger,verdict:checked.status,
-            reason:checked.reasons[0]?.code??null,count:0,assessment:checked.physical??null});
-          sampled.get(key).count++;
+      const initialChoice = yield* prioritize(index,state,held);
+      const choices = options.contextualLibrary && !initialChoice.budget && !initialChoice.unresolved
+        ? yield* contextualChoices(index,state,initialChoice,{layers,width,placements,blocked,inspect:inspectBudgeted,
+          ownsLayer:prioritize.ownsLayer,libraryVariants:prioritize.libraryVariants,prioritize}) : [initialChoice];
+      for (const choice of choices) {
+        if (choice.budget) {
+          stopDecisions = choice.attempts; truncatedAt=index;break budget;
         }
-        if (checked.status!=='APPLIED') {diagnostics.add(checked.reasons[0].code);continue;}
-        const {picked,physical,motion,position} = checked;
-        if (options.exactRepeats && pattern) {
-          const prior=state.patterns.get(pattern.key+'#'+pattern.phase);
-          if(prior!=null && prior!==records.map(n=>n.finger??0).join('')) {
-            diagnostics.add('FE10_CONFLICT');continue;
+        if (choice.unresolved) {
+          unresolvedDecisions = choice.attempts;
+          diagnostics.add(choice.attempts.at(-1)?.reasons[0]?.code??'UNKNOWN_GEOMETRY');
+          continue;
+        }
+        for (const records of choice.records?[choice.records]:placements(layer,held,blocked)) {
+          const checked = choice.move??(yield* inspectBudgeted(state,records,held,layer));
+          if (checked.status==='BUDGET') {truncatedAt=index;stopDecisions=choice.attempts;break budget;}
+          if(options.traceLayers) for(const record of records) {
+            const key=record.id+':'+record.finger+':'+checked.status+':'+(checked.reasons[0]?.code??'');
+            if(!sampled.has(key)) sampled.set(key,{id:record.id,finger:record.finger,verdict:checked.status,
+              reason:checked.reasons[0]?.code??null,count:0,assessment:checked.physical??null});
+            sampled.get(key).count++;
           }
+          if (checked.status!=='APPLIED') {diagnostics.add(checked.reasons[0].code);continue;}
+          const {picked,physical,motion,position} = checked;
+          if (options.exactRepeats && pattern) {
+            const prior=state.patterns.get(pattern.key+'#'+pattern.phase);
+            if(prior!=null && prior!==records.map(n=>n.finger??0).join('')) {
+              diagnostics.add('FE10_CONFLICT');continue;
+            }
+          }
+          const upcoming=future[index];
+          const prep=upcoming&&!upcoming.passing&&picked.length ?
+            preparation(layer[0].hand,position.shape,upcoming,options.handProfile) : {status:'NO_TARGET',cost:0};
+          const {evidence,libraryMiss,libraryRank} = localEvidence(state,picked,held,choice.move?.evidence,choice.marks);
+          const signature = records.map(n=>n.finger??0).join('');
+          const patternKey = pattern && pattern.key+'#'+pattern.phase;
+          const expected = patternKey && state.patterns.get(patternKey);
+          const different = expected!=null && Boolean(patternKey) && expected!==signature;
+          const registered = patternKey && pattern.occurrence===0;
+          const expired = patternKey && pattern.occurrence===pattern.count-1;
+          const registeredPatterns = registered||expired ? new Map(state.patterns) : state.patterns;
+          if (registered) registeredPatterns.set(patternKey,signature);
+          if (expired) registeredPatterns.delete(patternKey);
+          const group = state.group+Number(motion.change);
+          const accepted = choice.attempts.filter(d=>d.status==='APPLIED');
+          const unresolved = choice.attempts.filter(d=>d.status==='UNRESOLVED');
+          const handled = new Set([...accepted,...unresolved,...choice.attempts.filter(d=>d.status==='CONTEXTUALLY_SUPERSEDED')].map(d=>d.structureId));
+          const fallbacks = new Set(choice.attempts.filter(d=>d.status==='REJECTED'&&!handled.has(d.structureId))
+            .map(d=>d.structureId)).size;
+          const templateRank = choice.contextRank==null ? accepted.reduce((sum,d)=>sum+d.rank,0) :
+            choice.contextRank+accepted.filter(d=>d.structureId!==choice.context.structureId).reduce((sum,d)=>sum+d.rank,0);
+          const cost = (options.rank??(cost=>cost))([records.filter(n=>n.finger==null && n.lock!=null).length,
+            fallbacks+unresolved.length,templateRank,records.length-picked.length,
+            Number(different),physical.discomfort??0,prep.cost,motion.fit.softStretch,motion.unknown,Number(motion.change),libraryMiss,libraryRank])
+            .map((value,i)=>value+state.cost[i]);
+          const marks = new Map(choice.marks);
+          for (const n of records) marks.delete(n.id);
+          next.push({cost,...position,patterns:registeredPatterns,plan:choice.plan,commitments:choice.commitments,
+            arpEvidence:marks,attempts:choice.attempts,group,prev:state,records,picked,evidence,motion,physical,pattern,different,
+            omissionReasons:choice.marks,prep,contextualLibrary:choice.context});
         }
-        const upcoming=future[index];
-        const prep=upcoming&&!upcoming.passing&&picked.length ?
-          preparation(layer[0].hand,position.shape,upcoming,options.handProfile) : {status:'NO_TARGET',cost:0};
-        const {evidence,libraryMiss,libraryRank} = localEvidence(state,picked,held,choice.move?.evidence,choice.marks);
-        const signature = records.map(n=>n.finger??0).join('');
-        const patternKey = pattern && pattern.key+'#'+pattern.phase;
-        const expected = patternKey && state.patterns.get(patternKey);
-        const different = expected!=null && Boolean(patternKey) && expected!==signature;
-        const registered = patternKey && pattern.occurrence===0;
-        const expired = patternKey && pattern.occurrence===pattern.count-1;
-        const registeredPatterns = registered||expired ? new Map(state.patterns) : state.patterns;
-        if (registered) registeredPatterns.set(patternKey,signature);
-        if (expired) registeredPatterns.delete(patternKey);
-        const group = state.group+Number(motion.change);
-        const accepted = choice.attempts.filter(d=>d.status==='APPLIED');
-        const unresolved = choice.attempts.filter(d=>d.status==='UNRESOLVED');
-        const handled = new Set([...accepted,...unresolved].map(d=>d.structureId));
-        const fallbacks = new Set(choice.attempts.filter(d=>d.status==='REJECTED'&&!handled.has(d.structureId))
-          .map(d=>d.structureId)).size;
-        const cost = (options.rank??(cost=>cost))([records.filter(n=>n.finger==null && n.lock!=null).length,
-          fallbacks+unresolved.length,accepted.reduce((sum,d)=>sum+d.rank,0),records.length-picked.length,
-          Number(different),physical.discomfort??0,prep.cost,motion.fit.softStretch,motion.unknown,Number(motion.change),libraryMiss,libraryRank])
-          .map((value,i)=>value+state.cost[i]);
-        const marks = new Map(choice.marks);
-        for (const n of records) marks.delete(n.id);
-        next.push({cost,...position,patterns:registeredPatterns,plan:choice.plan,commitments:choice.commitments,
-          arpEvidence:marks,attempts:choice.attempts,group,prev:state,records,picked,evidence,motion,physical,pattern,different,
-          omissionReasons:choice.marks,prep});
-
       }
     }
     if (traceIndexes.size) for (const [id,i] of traceIndexes) if (i===index) {
@@ -525,7 +532,7 @@ export function* searchHandSteps(contacts, blocked, options) {
       selected:state.records.map(n=>({id:n.id,finger:n.finger})),
       testedAlternatives:[...state.sampled.values()], physical:state.physical, positionFit:state.motion.fit, preparation:state.prep,
       transitions:state.motion.transitions, rejectedReasons:[...state.diagnostics],
-      libraryDecisions:state.attempts, cumulativeOrder:state.cost
+      libraryDecisions:state.attempts,...(state.contextualLibrary?{contextualLibrary:state.contextualLibrary}:{}), cumulativeOrder:state.cost
     });
     const diagnostic = ['FE10_CONFLICT','HAND_LIMIT','ACTIVE_CONTACT_CONFLICT','UNKNOWN_GEOMETRY','UNKNOWN_TIME']
       .find(code=>state.diagnostics.has(code));

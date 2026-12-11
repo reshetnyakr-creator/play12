@@ -95,7 +95,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
   }
 
   const empty = {attempts:[],plan:[],commitments:new Map(),marks:new Map()};
-  return function* choose(index,state,held) {
+  function* choose(index,state,held) {
     if (!starts.has(index) && !state.plan.length && !structures.chords.get(layers[index][0].id)?.length) return empty;
     let commitments = state.commitments;
     let plan = state.plan;
@@ -149,4 +149,29 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
     return {records,move:records?move:null,attempts:[...attempts,...(move?.decisions??[])],
       plan:plan.slice(1),commitments:new Map([...commitments].filter(([at])=>at>index)),marks};
   };
+  choose.ownsLayer = index=>starts.has(index)||structures.chords.has(layers[index][0].id);
+  choose.libraryVariants = function* (subject,index,state) {
+    const layer=layers[index], held=state.active.filter(n=>n.end.cmp(layer[0].start)>0);
+    const segment=(starts.get(index)??[]).find(s=>s.id===subject.structureId);
+    const variants=segment?.candidates??structures.chords.get(layer[0].id)??[];
+    const choices=[];
+    for (const candidate of variants) {
+      if ((candidate.variant??candidate.provenance.rowId)===subject.candidateId) continue;
+      const ids=segment?.ids.slice(candidate.offset,candidate.offset+candidate.fingers.length);
+      const required=ids&&addRequirement(state.commitments,ids,candidate.fingers).required;
+      if (ids&&!required) continue;
+      const result=required ? yield* prove(index,Math.max(...required.keys()),state,required)
+        : yield* attempt(candidate.fingers,layer,state,held);
+      if (result.status==='BUDGET') return null;
+      if (result.status!=='APPLIED') continue;
+      const row=decision(subject.structureId,candidate,result);
+      const evidence={kind:row.kind,rank:row.rank,provenance:row.provenance,
+        structureId:row.structureId,variant:row.candidateId};
+      const marks=new Map(state.arpEvidence);
+      for (const id of ids??[]) marks.set(id,evidence);
+      choices.push({plan:result.plan??[{...result,evidence}],decision:row,marks});
+    }
+    return choices;
+  };
+  return choose;
 }
