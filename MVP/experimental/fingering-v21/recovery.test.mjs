@@ -81,7 +81,7 @@ test('Interstellar first blockers recover with beam 16 and retain the complete b
     assert(run.diagnostics.R.recovery.events.some(e=>e.type==='BUDGET_PREFIX_SAVED'));
     assert.deepEqual(run.validation.conflicts,[]);
 
-    const resumed=calculateV21(editor,score,{}, {...options,budgetPortions:[250000]});
+    const resumed=calculateV21(editor,score,{}, {...options,budgetPortions:[250000,250000,250000]});
     const right=resumed.diagnostics.R;
     assert(right.recovery.events.some(e=>e.type==='BUDGET_RESUMED'));
     assert(resumed.contactAssignments['P1.m250.e4']!=null);
@@ -146,7 +146,8 @@ test('verified Creep source rebuilds the two legacy fermata ties',
     const doc=JSON.parse(readFileSync(creepBackup,'utf8')).documents.find(d=>/Creep/.test(d.title));
     const hash=()=>createHash('sha256').update(JSON.stringify(doc.score)).digest('hex');
     const before=hash();
-    const run=calculateV21(editor,doc.score,doc.manual,{sourceMusicXML:doc.source,beamWidth:16,maxStates:250000});
+    const run=calculateV21(editor,doc.score,doc.manual,{sourceMusicXML:doc.source,beamWidth:16,maxStates:250000,
+      budgetPortions:[250000,250000,250000]});
     assert.deepEqual(run.decisionTrace.sourceRepair.repairedStarts,['P1.m105.e1','P1.m105.e2']);
     for (const [start,stop] of [['P1.m105.e1','P1.m106.e0'],['P1.m105.e2','P1.m106.e1']]) {
       assert(run.contactAssignments[start]!=null);

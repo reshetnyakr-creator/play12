@@ -27,7 +27,8 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
   const applied=primary.attempts.filter(d=>d.status==='APPLIED');
   const subject=applied[0];
   const reference=[primary.move,...primary.plan];
-  const incomplete=()=>[{...primary,context:{outcome:'COMPARISON_BUDGET',structureId:subject.structureId}}];
+  const incomplete=()=>[{...primary,comparisonStopped:true,
+    context:{outcome:'COMPARISON_BUDGET',structureId:subject.structureId}}];
   if (applied.length!==1 || primary.attempts.some(d=>d.status==='UNRESOLVED') || state.plan.length || state.commitments.size || !reference.every(complete)) return [primary];
   const end=index+reference.length-1, exit=layers[end+1];
   if (layers.slice(index+1,end+1).some((_,offset)=>ownsLayer(index+1+offset))) {

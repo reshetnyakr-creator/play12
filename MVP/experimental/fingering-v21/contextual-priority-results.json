@@ -1,0 +1,2793 @@
+{
+  "baseline": [
+    {
+      "title": "Clocks - Coldplay",
+      "input": "Play12 backup",
+      "sourceHash": "7524ed145eafc48e80b759088e21a4a223980b0944c45d0c44f2f44de0919288",
+      "scoreHash": "6791016472454fd9eda0185321b46944e8c0e8510c3ce17511e372c942291022",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000,
+        "budgetPortions": [
+          250000,
+          250000,
+          250000
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.1.2-experimental",
+          "ms": 125,
+          "status": "complete",
+          "sourceNotes": 195,
+          "sourceAssigned": 195,
+          "attacks": 186,
+          "assigned": 186,
+          "lockDisagreements": [],
+          "assignmentHash": "e72f9c3f85cf7f0d18d99c69f7f64ec57acd9967e360e8f4b1f20d94953dc663",
+          "reasons": {},
+          "canonicalReasons": {},
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 10,
+              "transitions": {
+                "TR01": 9
+              },
+              "pc": {
+                "UNKNOWN": 9
+              },
+              "library": {
+                "APPLIED:0": 13
+              },
+              "libraryReasons": {
+                "UNKNOWN_GEOMETRY": 11
+              },
+              "structures": {
+                "MS05": 11,
+                "MS06": 2,
+                "MS01": 2,
+                "MS11": 1,
+                "MS10": 10
+              },
+              "patterns": 6,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 11,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 19,
+                "pruned": 0,
+                "peak": 1,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 0,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 19,
+                "terminalBlocker": null
+              }
+            },
+            "R": {
+              "pg": 12,
+              "transitions": {
+                "TR01": 11
+              },
+              "pc": {
+                "UNKNOWN": 11
+              },
+              "library": {
+                "APPLIED:0": 6,
+                "REJECTED:0": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 1
+              },
+              "structures": {
+                "MS06": 7,
+                "MS01": 3,
+                "MS04": 3,
+                "MS03": 3,
+                "MS10": 20,
+                "MS08": 8,
+                "MS11": 3,
+                "MS02": 1
+              },
+              "patterns": 93,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 0,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 6368,
+                "pruned": 1414,
+                "peak": 96,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 1200,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 145,
+                "terminalBlocker": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Creep - Radiohead",
+      "input": "Play12 backup",
+      "sourceHash": "cf1cd7550d60ad085c7dab2640b9aafedcf5478b92b1ce439e7b301419050579",
+      "scoreHash": "ce2126881586c9f9afbc379438b0352ff01fa184e05ec559751af31a7ee22aba",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000,
+        "budgetPortions": [
+          250000,
+          250000,
+          250000
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.1.2-experimental",
+          "ms": 6075,
+          "status": "partial",
+          "sourceNotes": 1468,
+          "sourceAssigned": 1464,
+          "attacks": 1354,
+          "assigned": 1352,
+          "lockDisagreements": [],
+          "assignmentHash": "d362f8215534310ad60ebbabb6781aa956850719d1e1cae42b24a5570b0cd7b0",
+          "reasons": {
+            "INVALID_INPUT": 4
+          },
+          "canonicalReasons": {
+            "INVALID_INPUT": 2
+          },
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 63,
+              "transitions": {
+                "TR01": 62
+              },
+              "pc": {
+                "UNKNOWN": 62
+              },
+              "library": {},
+              "libraryReasons": {},
+              "structures": {
+                "MS14": 145,
+                "MS13": 58,
+                "MS05": 1,
+                "MS10": 168,
+                "MS01": 101,
+                "MS11": 14,
+                "MS18": 1
+              },
+              "patterns": 345,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 300,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 52282,
+                "pruned": 13216,
+                "peak": 1878,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 3075,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 418,
+                "terminalBlocker": null
+              }
+            },
+            "R": {
+              "pg": 177,
+              "transitions": {
+                "TR01": 176
+              },
+              "pc": {
+                "UNKNOWN": 176
+              },
+              "library": {
+                "APPLIED:0": 98,
+                "REJECTED:0": 23,
+                "REJECTED:1": 76,
+                "REJECTED:2": 6,
+                "APPLIED:1": 2
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 57,
+                "STRUCTURE_CONFLICT": 48,
+                "UNKNOWN_GEOMETRY": 6
+              },
+              "structures": {
+                "MS05": 47,
+                "MS13": 11,
+                "MS14": 10,
+                "MS06": 84,
+                "MS07": 20,
+                "MS10": 100,
+                "MS01": 35,
+                "MS04": 8,
+                "MS03": 13,
+                "MS11": 6,
+                "MS08": 1,
+                "MS18": 1
+              },
+              "patterns": 438,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 57,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 163482,
+                "pruned": 15171,
+                "peak": 8016,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 26,
+                "revisitedEvaluations": 5405,
+                "skippedRechecks": 214,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 5772,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 607,
+                "terminalBlocker": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "HE´S A PIRATE",
+      "input": "Play12 backup",
+      "sourceHash": "0b15dcfb56e2dca89c16122736d9e15b31da61c55f5c5ead6b80a86122a59a92",
+      "scoreHash": "075af976f95822af90b5dce2a19f8ba8d36d0536c05dc105f1cc20c50ee5ab3c",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000,
+        "budgetPortions": [
+          250000,
+          250000,
+          250000
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.1.2-experimental",
+          "ms": 525,
+          "status": "complete",
+          "sourceNotes": 436,
+          "sourceAssigned": 436,
+          "attacks": 436,
+          "assigned": 436,
+          "lockDisagreements": [],
+          "assignmentHash": "540be4cada3059cc765674c5f535109d03e302eecb6cd99be62d33f79f0dfc31",
+          "reasons": {},
+          "canonicalReasons": {},
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 23,
+              "transitions": {
+                "TR01": 22
+              },
+              "pc": {
+                "UNKNOWN": 22
+              },
+              "library": {
+                "REJECTED:0": 13,
+                "APPLIED:0": 2
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 13
+              },
+              "structures": {
+                "MS06": 12,
+                "MS01": 63,
+                "MS04": 1,
+                "MS03": 1,
+                "MS10": 10,
+                "MS08": 1,
+                "MS11": 1
+              },
+              "patterns": 123,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 0,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 24035,
+                "pruned": 3186,
+                "peak": 96,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 11,
+                "revisitedEvaluations": 11626,
+                "skippedRechecks": 99,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 1081,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 166,
+                "terminalBlocker": null
+              }
+            },
+            "R": {
+              "pg": 37,
+              "transitions": {
+                "TR01": 36
+              },
+              "pc": {
+                "UNKNOWN": 36
+              },
+              "library": {
+                "APPLIED:0": 14,
+                "REJECTED:0": 3,
+                "APPLIED:1": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 3
+              },
+              "structures": {
+                "MS06": 15,
+                "MS07": 2,
+                "MS01": 36,
+                "MS02": 12,
+                "MS04": 9,
+                "MS03": 8,
+                "MS10": 25,
+                "MS11": 15,
+                "MS09": 3,
+                "MS08": 5
+              },
+              "patterns": 141,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 0,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 16986,
+                "pruned": 3750,
+                "peak": 96,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 1823,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 270,
+                "terminalBlocker": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Interstellar Suite",
+      "input": "MusicXML reimport",
+      "sourceHash": "a8c4e243f9b62cabf04cfe5d7e19dec020a6b74b4799f1a181066bbf1b98da5d",
+      "scoreHash": "6941c4ea9668b53d0aff801beda7e10b5fdbc3f6b462213fbd895df70e2dd052",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000,
+        "budgetPortions": [
+          250000,
+          250000,
+          250000
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.1.2-experimental",
+          "ms": 17675,
+          "status": "partial",
+          "sourceNotes": 5249,
+          "sourceAssigned": 5221,
+          "attacks": 5078,
+          "assigned": 5050,
+          "lockDisagreements": [],
+          "assignmentHash": "565085e5ed4892e56c2e4778e32a8dcec48255b440294ddec8d70973050eb7b7",
+          "reasons": {
+            "ACTIVE_CONTACT_CONFLICT": 24,
+            "INVALID_INPUT": 4
+          },
+          "canonicalReasons": {
+            "ACTIVE_CONTACT_CONFLICT": 24,
+            "INVALID_INPUT": 4
+          },
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 432,
+              "transitions": {
+                "TR01": 415,
+                "TR02": 16
+              },
+              "pc": {
+                "UNKNOWN": 431
+              },
+              "library": {
+                "APPLIED:0": 114,
+                "REJECTED:0": 18,
+                "APPLIED:1": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 18,
+                "UNKNOWN_GEOMETRY": 96
+              },
+              "structures": {
+                "MS14": 131,
+                "MS05": 180,
+                "MS13": 165,
+                "MS06": 31,
+                "MS07": 1,
+                "MS10": 413,
+                "MS01": 64,
+                "MS11": 31,
+                "MS04": 3,
+                "MS03": 5,
+                "MS08": 4,
+                "MS02": 1,
+                "MS18": 25,
+                "MS09": 3
+              },
+              "patterns": 1431,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 552,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 285882,
+                "pruned": 86913,
+                "peak": 2176,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 1,
+                "portionsUsed": 1,
+                "limit": 500000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 5249,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 1936,
+                "terminalBlocker": null
+              }
+            },
+            "R": {
+              "pg": 411,
+              "transitions": {
+                "TR01": 410
+              },
+              "pc": {
+                "UNKNOWN": 410
+              },
+              "library": {
+                "APPLIED:0": 104,
+                "REJECTED:0": 10,
+                "REJECTED:100": 2,
+                "REJECTED:101": 8,
+                "APPLIED:101": 2,
+                "APPLIED:100": 2,
+                "APPLIED:1": 2,
+                "REJECTED:1": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 21
+              },
+              "structures": {
+                "MS05": 156,
+                "MS14": 178,
+                "MS13": 11,
+                "MS06": 111,
+                "MS07": 2,
+                "MS10": 394,
+                "MS08": 16,
+                "MS11": 34,
+                "MS01": 53,
+                "MS04": 30,
+                "MS03": 32,
+                "MS02": 23,
+                "MS18": 6,
+                "MS09": 5
+              },
+              "patterns": 1530,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 271,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 434944,
+                "pruned": 160501,
+                "peak": 8016,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 1,
+                "portionsUsed": 1,
+                "limit": 500000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 5080,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 1959,
+                "terminalBlocker": null
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "v213WithPortions": [
+    {
+      "title": "Clocks - Coldplay",
+      "input": "Play12 backup",
+      "sourceHash": "7524ed145eafc48e80b759088e21a4a223980b0944c45d0c44f2f44de0919288",
+      "scoreHash": "6791016472454fd9eda0185321b46944e8c0e8510c3ce17511e372c942291022",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000,
+        "budgetPortions": [
+          250000,
+          250000,
+          250000
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.1.3-experimental",
+          "ms": 244,
+          "status": "complete",
+          "sourceNotes": 195,
+          "sourceAssigned": 195,
+          "attacks": 186,
+          "assigned": 186,
+          "lockDisagreements": [],
+          "assignmentHash": "e72f9c3f85cf7f0d18d99c69f7f64ec57acd9967e360e8f4b1f20d94953dc663",
+          "reasons": {},
+          "canonicalReasons": {},
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 10,
+              "transitions": {
+                "TR01": 9
+              },
+              "pc": {
+                "UNKNOWN": 9
+              },
+              "library": {
+                "APPLIED:0": 13
+              },
+              "libraryReasons": {
+                "UNKNOWN_GEOMETRY": 11
+              },
+              "structures": {
+                "MS05": 11,
+                "MS06": 2,
+                "MS01": 2,
+                "MS11": 1,
+                "MS10": 10
+              },
+              "patterns": 6,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 11,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 3084,
+                "pruned": 0,
+                "peak": 2,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 0,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 19,
+                "terminalBlocker": null
+              }
+            },
+            "R": {
+              "pg": 12,
+              "transitions": {
+                "TR01": 11
+              },
+              "pc": {
+                "UNKNOWN": 11
+              },
+              "library": {
+                "APPLIED:0": 6,
+                "REJECTED:0": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 1
+              },
+              "structures": {
+                "MS06": 7,
+                "MS01": 3,
+                "MS04": 3,
+                "MS03": 3,
+                "MS10": 20,
+                "MS08": 8,
+                "MS11": 3,
+                "MS02": 1
+              },
+              "patterns": 93,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 0,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 15917,
+                "pruned": 1436,
+                "peak": 96,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 1200,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 145,
+                "terminalBlocker": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Creep - Radiohead",
+      "input": "Play12 backup",
+      "sourceHash": "cf1cd7550d60ad085c7dab2640b9aafedcf5478b92b1ce439e7b301419050579",
+      "scoreHash": "ce2126881586c9f9afbc379438b0352ff01fa184e05ec559751af31a7ee22aba",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000,
+        "budgetPortions": [
+          250000,
+          250000,
+          250000
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.1.3-experimental",
+          "ms": 7221,
+          "status": "partial",
+          "sourceNotes": 1468,
+          "sourceAssigned": 1464,
+          "attacks": 1354,
+          "assigned": 1352,
+          "lockDisagreements": [],
+          "assignmentHash": "b6a90894ae8728d4cde4724f95f985843a0e72a0b61c199280a040c95c023381",
+          "reasons": {
+            "INVALID_INPUT": 4
+          },
+          "canonicalReasons": {
+            "INVALID_INPUT": 2
+          },
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 63,
+              "transitions": {
+                "TR01": 62
+              },
+              "pc": {
+                "UNKNOWN": 62
+              },
+              "library": {},
+              "libraryReasons": {},
+              "structures": {
+                "MS14": 145,
+                "MS13": 58,
+                "MS05": 1,
+                "MS10": 168,
+                "MS01": 101,
+                "MS11": 14,
+                "MS18": 1
+              },
+              "patterns": 345,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 300,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 52282,
+                "pruned": 13216,
+                "peak": 1878,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 3075,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 418,
+                "terminalBlocker": null
+              }
+            },
+            "R": {
+              "pg": 164,
+              "transitions": {
+                "TR01": 163
+              },
+              "pc": {
+                "UNKNOWN": 163
+              },
+              "library": {
+                "APPLIED:0": 87,
+                "REJECTED:0": 26,
+                "REJECTED:1": 87,
+                "REJECTED:2": 6,
+                "CONTEXTUALLY_SUPERSEDED:0": 8,
+                "CONTEXTUALLY_SUPERSEDED:1": 1,
+                "REJECTED:100": 1,
+                "REJECTED:101": 6,
+                "REJECTED:102": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 79,
+                "STRUCTURE_CONFLICT": 48,
+                "UNKNOWN_GEOMETRY": 6
+              },
+              "structures": {
+                "MS05": 47,
+                "MS13": 11,
+                "MS14": 10,
+                "MS06": 84,
+                "MS07": 20,
+                "MS10": 100,
+                "MS01": 35,
+                "MS04": 8,
+                "MS03": 13,
+                "MS11": 6,
+                "MS08": 1,
+                "MS18": 1
+              },
+              "patterns": 438,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 59,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 302271,
+                "pruned": 15457,
+                "peak": 8016,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 26,
+                "revisitedEvaluations": 8757,
+                "skippedRechecks": 214,
+                "budgetPauses": 1,
+                "portionsUsed": 1,
+                "limit": 500000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 5845,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 607,
+                "terminalBlocker": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "HE´S A PIRATE",
+      "input": "Play12 backup",
+      "sourceHash": "0b15dcfb56e2dca89c16122736d9e15b31da61c55f5c5ead6b80a86122a59a92",
+      "scoreHash": "075af976f95822af90b5dce2a19f8ba8d36d0536c05dc105f1cc20c50ee5ab3c",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000,
+        "budgetPortions": [
+          250000,
+          250000,
+          250000
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.1.3-experimental",
+          "ms": 817,
+          "status": "complete",
+          "sourceNotes": 436,
+          "sourceAssigned": 436,
+          "attacks": 436,
+          "assigned": 436,
+          "lockDisagreements": [],
+          "assignmentHash": "182f0352e3f0b1f8b7a1213008f1264ac68bb0b21a213e20c0324558570d70cc",
+          "reasons": {},
+          "canonicalReasons": {},
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 23,
+              "transitions": {
+                "TR01": 22
+              },
+              "pc": {
+                "UNKNOWN": 22
+              },
+              "library": {
+                "REJECTED:0": 13,
+                "APPLIED:0": 2
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 13
+              },
+              "structures": {
+                "MS06": 12,
+                "MS01": 63,
+                "MS04": 1,
+                "MS03": 1,
+                "MS10": 10,
+                "MS08": 1,
+                "MS11": 1
+              },
+              "patterns": 123,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 0,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 30679,
+                "pruned": 3182,
+                "peak": 96,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 13,
+                "revisitedEvaluations": 14371,
+                "skippedRechecks": 112,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 1081,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 166,
+                "terminalBlocker": null
+              }
+            },
+            "R": {
+              "pg": 36,
+              "transitions": {
+                "TR01": 35
+              },
+              "pc": {
+                "UNKNOWN": 35
+              },
+              "library": {
+                "APPLIED:0": 10,
+                "REJECTED:0": 3,
+                "CONTEXTUALLY_SUPERSEDED:0": 4,
+                "APPLIED:1": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 3
+              },
+              "structures": {
+                "MS06": 15,
+                "MS07": 2,
+                "MS01": 36,
+                "MS02": 12,
+                "MS04": 9,
+                "MS03": 8,
+                "MS10": 25,
+                "MS11": 15,
+                "MS09": 3,
+                "MS08": 5
+              },
+              "patterns": 141,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 0,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 62503,
+                "pruned": 4451,
+                "peak": 165,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 2109,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 270,
+                "terminalBlocker": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Interstellar Suite",
+      "input": "MusicXML reimport",
+      "sourceHash": "a8c4e243f9b62cabf04cfe5d7e19dec020a6b74b4799f1a181066bbf1b98da5d",
+      "scoreHash": "6941c4ea9668b53d0aff801beda7e10b5fdbc3f6b462213fbd895df70e2dd052",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000,
+        "budgetPortions": [
+          250000,
+          250000,
+          250000
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.1.3-experimental",
+          "ms": 23499,
+          "status": "partial",
+          "sourceNotes": 5249,
+          "sourceAssigned": 5221,
+          "attacks": 5078,
+          "assigned": 5050,
+          "lockDisagreements": [],
+          "assignmentHash": "628b04d30713bc9571bd325c9e4c4b625229c941018a87a0dc8d947e1393f689",
+          "reasons": {
+            "ACTIVE_CONTACT_CONFLICT": 24,
+            "INVALID_INPUT": 4
+          },
+          "canonicalReasons": {
+            "ACTIVE_CONTACT_CONFLICT": 24,
+            "INVALID_INPUT": 4
+          },
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 419,
+              "transitions": {
+                "TR01": 402,
+                "TR02": 16
+              },
+              "pc": {
+                "UNKNOWN": 418
+              },
+              "library": {
+                "CONTEXTUALLY_SUPERSEDED:0": 7,
+                "REJECTED:0": 49,
+                "APPLIED:0": 89,
+                "CONTEXTUALLY_SUPERSEDED:1": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 49,
+                "UNKNOWN_GEOMETRY": 91
+              },
+              "structures": {
+                "MS14": 131,
+                "MS05": 180,
+                "MS13": 165,
+                "MS06": 31,
+                "MS07": 1,
+                "MS10": 413,
+                "MS01": 64,
+                "MS11": 31,
+                "MS04": 3,
+                "MS03": 5,
+                "MS08": 4,
+                "MS02": 1,
+                "MS18": 25,
+                "MS09": 3
+              },
+              "patterns": 1431,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 552,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 375496,
+                "pruned": 88620,
+                "peak": 2176,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 1,
+                "portionsUsed": 1,
+                "limit": 500000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 5232,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 1936,
+                "terminalBlocker": null
+              }
+            },
+            "R": {
+              "pg": 405,
+              "transitions": {
+                "TR01": 403,
+                "TR02": 1
+              },
+              "pc": {
+                "UNKNOWN": 404
+              },
+              "library": {
+                "APPLIED:0": 89,
+                "REJECTED:0": 17,
+                "REJECTED:100": 2,
+                "REJECTED:101": 8,
+                "APPLIED:101": 2,
+                "CONTEXTUALLY_SUPERSEDED:0": 10,
+                "APPLIED:1": 5,
+                "APPLIED:100": 2,
+                "REJECTED:1": 1,
+                "CONTEXTUALLY_SUPERSEDED:1": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 28
+              },
+              "structures": {
+                "MS05": 156,
+                "MS14": 178,
+                "MS13": 11,
+                "MS06": 111,
+                "MS07": 2,
+                "MS10": 394,
+                "MS08": 16,
+                "MS11": 34,
+                "MS01": 53,
+                "MS04": 30,
+                "MS03": 32,
+                "MS02": 23,
+                "MS18": 6,
+                "MS09": 5
+              },
+              "patterns": 1530,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 271,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 694614,
+                "pruned": 159801,
+                "peak": 8016,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 2,
+                "portionsUsed": 2,
+                "limit": 750000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 5045,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 1959,
+                "terminalBlocker": null
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "v213FixedBudget": [
+    {
+      "title": "Clocks - Coldplay",
+      "input": "Play12 backup",
+      "sourceHash": "7524ed145eafc48e80b759088e21a4a223980b0944c45d0c44f2f44de0919288",
+      "scoreHash": "6791016472454fd9eda0185321b46944e8c0e8510c3ce17511e372c942291022",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000
+      },
+      "versions": [
+        {
+          "version": "2.1.3-experimental",
+          "ms": 231,
+          "status": "complete",
+          "sourceNotes": 195,
+          "sourceAssigned": 195,
+          "attacks": 186,
+          "assigned": 186,
+          "lockDisagreements": [],
+          "assignmentHash": "e72f9c3f85cf7f0d18d99c69f7f64ec57acd9967e360e8f4b1f20d94953dc663",
+          "reasons": {},
+          "canonicalReasons": {},
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 10,
+              "transitions": {
+                "TR01": 9
+              },
+              "pc": {
+                "UNKNOWN": 9
+              },
+              "library": {
+                "APPLIED:0": 13
+              },
+              "libraryReasons": {
+                "UNKNOWN_GEOMETRY": 11
+              },
+              "structures": {
+                "MS05": 11,
+                "MS06": 2,
+                "MS01": 2,
+                "MS11": 1,
+                "MS10": 10
+              },
+              "patterns": 6,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 11,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 3084,
+                "pruned": 0,
+                "peak": 2,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 0,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 19,
+                "terminalBlocker": null
+              }
+            },
+            "R": {
+              "pg": 12,
+              "transitions": {
+                "TR01": 11
+              },
+              "pc": {
+                "UNKNOWN": 11
+              },
+              "library": {
+                "APPLIED:0": 6,
+                "REJECTED:0": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 1
+              },
+              "structures": {
+                "MS06": 7,
+                "MS01": 3,
+                "MS04": 3,
+                "MS03": 3,
+                "MS10": 20,
+                "MS08": 8,
+                "MS11": 3,
+                "MS02": 1
+              },
+              "patterns": 93,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 0,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 15917,
+                "pruned": 1436,
+                "peak": 96,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 1200,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 145,
+                "terminalBlocker": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Creep - Radiohead",
+      "input": "Play12 backup",
+      "sourceHash": "cf1cd7550d60ad085c7dab2640b9aafedcf5478b92b1ce439e7b301419050579",
+      "scoreHash": "ce2126881586c9f9afbc379438b0352ff01fa184e05ec559751af31a7ee22aba",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000
+      },
+      "versions": [
+        {
+          "version": "2.1.3-experimental",
+          "ms": 6330,
+          "status": "budget_exhausted",
+          "sourceNotes": 1468,
+          "sourceAssigned": 1307,
+          "attacks": 1354,
+          "assigned": 1207,
+          "lockDisagreements": [],
+          "assignmentHash": "1f6d8e090a59371bcef060523de9c23f80975ea021e0329bfa5dfa109801a39d",
+          "reasons": {
+            "UPSTREAM_UNRESOLVED": 157,
+            "INVALID_INPUT": 4
+          },
+          "canonicalReasons": {
+            "UPSTREAM_UNRESOLVED": 145,
+            "INVALID_INPUT": 2
+          },
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 63,
+              "transitions": {
+                "TR01": 62
+              },
+              "pc": {
+                "UNKNOWN": 62
+              },
+              "library": {},
+              "libraryReasons": {},
+              "structures": {
+                "MS14": 145,
+                "MS13": 58,
+                "MS05": 1,
+                "MS10": 168,
+                "MS01": 101,
+                "MS11": 14,
+                "MS18": 1
+              },
+              "patterns": 345,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 300,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 52282,
+                "pruned": 13216,
+                "peak": 1878,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 3075,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 418,
+                "terminalBlocker": null
+              }
+            },
+            "R": {
+              "pg": 128,
+              "transitions": {
+                "TR01": 127
+              },
+              "pc": {
+                "UNKNOWN": 127
+              },
+              "library": {
+                "APPLIED:0": 67,
+                "REJECTED:0": 20,
+                "REJECTED:1": 57,
+                "REJECTED:2": 4,
+                "CONTEXTUALLY_SUPERSEDED:0": 6,
+                "CONTEXTUALLY_SUPERSEDED:1": 1,
+                "REJECTED:100": 1,
+                "REJECTED:101": 6,
+                "REJECTED:102": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 65,
+                "STRUCTURE_CONFLICT": 24,
+                "UNKNOWN_GEOMETRY": 6
+              },
+              "structures": {
+                "MS05": 47,
+                "MS13": 11,
+                "MS14": 10,
+                "MS06": 84,
+                "MS07": 20,
+                "MS10": 100,
+                "MS01": 35,
+                "MS04": 8,
+                "MS03": 13,
+                "MS11": 6,
+                "MS08": 1,
+                "MS18": 1
+              },
+              "patterns": 354,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 52,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 250000,
+                "pruned": 13573,
+                "peak": 8016,
+                "truncatedAt": 473
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 1,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 5193,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 474,
+                "terminalBlocker": {
+                  "layer": 473,
+                  "reason": "SEARCH_BUDGET",
+                  "attackRefs": [
+                    "P1.m82.e0",
+                    "P1.m82.e1",
+                    "P1.m82.e2"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "HE´S A PIRATE",
+      "input": "Play12 backup",
+      "sourceHash": "0b15dcfb56e2dca89c16122736d9e15b31da61c55f5c5ead6b80a86122a59a92",
+      "scoreHash": "075af976f95822af90b5dce2a19f8ba8d36d0536c05dc105f1cc20c50ee5ab3c",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000
+      },
+      "versions": [
+        {
+          "version": "2.1.3-experimental",
+          "ms": 772,
+          "status": "complete",
+          "sourceNotes": 436,
+          "sourceAssigned": 436,
+          "attacks": 436,
+          "assigned": 436,
+          "lockDisagreements": [],
+          "assignmentHash": "182f0352e3f0b1f8b7a1213008f1264ac68bb0b21a213e20c0324558570d70cc",
+          "reasons": {},
+          "canonicalReasons": {},
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 23,
+              "transitions": {
+                "TR01": 22
+              },
+              "pc": {
+                "UNKNOWN": 22
+              },
+              "library": {
+                "REJECTED:0": 13,
+                "APPLIED:0": 2
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 13
+              },
+              "structures": {
+                "MS06": 12,
+                "MS01": 63,
+                "MS04": 1,
+                "MS03": 1,
+                "MS10": 10,
+                "MS08": 1,
+                "MS11": 1
+              },
+              "patterns": 123,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 0,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 30679,
+                "pruned": 3182,
+                "peak": 96,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 13,
+                "revisitedEvaluations": 14371,
+                "skippedRechecks": 112,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 1081,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 166,
+                "terminalBlocker": null
+              }
+            },
+            "R": {
+              "pg": 36,
+              "transitions": {
+                "TR01": 35
+              },
+              "pc": {
+                "UNKNOWN": 35
+              },
+              "library": {
+                "APPLIED:0": 10,
+                "REJECTED:0": 3,
+                "CONTEXTUALLY_SUPERSEDED:0": 4,
+                "APPLIED:1": 1
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 3
+              },
+              "structures": {
+                "MS06": 15,
+                "MS07": 2,
+                "MS01": 36,
+                "MS02": 12,
+                "MS04": 9,
+                "MS03": 8,
+                "MS10": 25,
+                "MS11": 15,
+                "MS09": 3,
+                "MS08": 5
+              },
+              "patterns": 141,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 0,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 62503,
+                "pruned": 4451,
+                "peak": 165,
+                "truncatedAt": null
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 0,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 2109,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 270,
+                "terminalBlocker": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Interstellar Suite",
+      "input": "MusicXML reimport",
+      "sourceHash": "a8c4e243f9b62cabf04cfe5d7e19dec020a6b74b4799f1a181066bbf1b98da5d",
+      "scoreHash": "6941c4ea9668b53d0aff801beda7e10b5fdbc3f6b462213fbd895df70e2dd052",
+      "options": {
+        "beamWidth": 16,
+        "maxStates": 250000
+      },
+      "versions": [
+        {
+          "version": "2.1.3-experimental",
+          "ms": 7879,
+          "status": "budget_exhausted",
+          "sourceNotes": 5249,
+          "sourceAssigned": 2920,
+          "attacks": 5078,
+          "assigned": 2846,
+          "lockDisagreements": [],
+          "assignmentHash": "c0fd89d9e0a1ffde7a90d06ca0c1adf258566757515509122d4d335fd00a5774",
+          "reasons": {
+            "ACTIVE_CONTACT_CONFLICT": 24,
+            "UPSTREAM_UNRESOLVED": 2301,
+            "INVALID_INPUT": 4
+          },
+          "canonicalReasons": {
+            "ACTIVE_CONTACT_CONFLICT": 24,
+            "UPSTREAM_UNRESOLVED": 2204,
+            "INVALID_INPUT": 4
+          },
+          "canonicalLockOmissions": [],
+          "canonicalLockViolations": [],
+          "hands": {
+            "L": {
+              "pg": 199,
+              "transitions": {
+                "TR01": 182,
+                "TR02": 16
+              },
+              "pc": {
+                "UNKNOWN": 198
+              },
+              "library": {
+                "CONTEXTUALLY_SUPERSEDED:0": 5,
+                "REJECTED:0": 44
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 44
+              },
+              "structures": {
+                "MS14": 131,
+                "MS05": 180,
+                "MS13": 165,
+                "MS06": 31,
+                "MS07": 1,
+                "MS10": 413,
+                "MS01": 64,
+                "MS11": 31,
+                "MS04": 3,
+                "MS03": 5,
+                "MS08": 4,
+                "MS02": 1,
+                "MS18": 25,
+                "MS09": 3
+              },
+              "patterns": 1105,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 373,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 250000,
+                "pruned": 80778,
+                "peak": 2176,
+                "truncatedAt": 1494
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 1,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 5232,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 1495,
+                "terminalBlocker": {
+                  "layer": 1494,
+                  "reason": "SEARCH_BUDGET",
+                  "attackRefs": [
+                    "P1.m247.e18"
+                  ]
+                }
+              }
+            },
+            "R": {
+              "pg": 164,
+              "transitions": {
+                "TR01": 163
+              },
+              "pc": {
+                "UNKNOWN": 163
+              },
+              "library": {
+                "APPLIED:0": 31,
+                "REJECTED:0": 15,
+                "REJECTED:100": 2,
+                "REJECTED:101": 8,
+                "APPLIED:101": 2,
+                "CONTEXTUALLY_SUPERSEDED:0": 6,
+                "APPLIED:1": 4,
+                "APPLIED:100": 2
+              },
+              "libraryReasons": {
+                "FE10_CONFLICT": 25
+              },
+              "structures": {
+                "MS05": 156,
+                "MS14": 178,
+                "MS13": 11,
+                "MS06": 111,
+                "MS07": 2,
+                "MS10": 394,
+                "MS08": 16,
+                "MS11": 34,
+                "MS01": 53,
+                "MS04": 30,
+                "MS03": 32,
+                "MS02": 23,
+                "MS18": 6,
+                "MS09": 5
+              },
+              "patterns": 685,
+              "patternExceptions": 0,
+              "conflicts": 0,
+              "unknownGeometry": 120,
+              "practical": 0,
+              "repeatSignatureViolations": 0,
+              "search": {
+                "visited": 250000,
+                "pruned": 48736,
+                "peak": 2176,
+                "truncatedAt": 833
+              },
+              "recovery": {
+                "returns": 0,
+                "revisitedEvaluations": 0,
+                "skippedRechecks": 0,
+                "budgetPauses": 1,
+                "portionsUsed": 0,
+                "limit": 250000,
+                "recoveryDepth": 64,
+                "reservePerLayer": 64,
+                "reserveLimit": 128,
+                "reserveExpansions": 0,
+                "peakReservedStates": 3837,
+                "extraTierEvaluations": 0,
+                "maxReturns": 64,
+                "completedLayers": 834,
+                "terminalBlocker": {
+                  "layer": 833,
+                  "reason": "SEARCH_BUDGET",
+                  "attackRefs": [
+                    "P1.m146.e0",
+                    "P1.m146.e1",
+                    "P1.m146.e2",
+                    "P1.m146.e3"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "happyBirthday": {
+    "A": {
+      "assigned": 64,
+      "matched": 20,
+      "pg": 12,
+      "transitions": 11,
+      "order": [
+        0,
+        3,
+        0,
+        0,
+        0,
+        8,
+        11
+      ],
+      "visited": 13297,
+      "stop": null
+    },
+    "B": {
+      "assigned": 64,
+      "matched": 41,
+      "pg": 16,
+      "transitions": 15,
+      "order": [
+        0,
+        3,
+        200,
+        0,
+        0,
+        8,
+        15
+      ],
+      "visited": 14012,
+      "stop": null
+    },
+    "C": {
+      "assigned": 64,
+      "matched": 64,
+      "pg": 13,
+      "transitions": 12,
+      "order": [
+        0,
+        3,
+        0,
+        0,
+        0,
+        30,
+        12
+      ],
+      "visited": 721,
+      "stop": null
+    },
+    "C0": {
+      "assigned": 47,
+      "matched": 47,
+      "pg": 9,
+      "transitions": 8,
+      "order": [
+        0,
+        3,
+        0,
+        0,
+        0,
+        26,
+        8
+      ],
+      "visited": 671,
+      "stop": {
+        "layer": 47,
+        "reason": "DIAGNOSTIC_REQUIRED_ROUTE",
+        "attackRefs": [
+          "P1.m15.e1"
+        ]
+      }
+    }
+  },
+  "controls": {
+    "TEST-001": {
+      "A": [
+        {
+          "id": "P1.m4.e0",
+          "teacher": 4,
+          "baseline": 2,
+          "round": 5,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 4,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m12.e0",
+          "teacher": 4,
+          "baseline": 2,
+          "round": 13,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 4,
+          "pg": "R:4"
+        }
+      ],
+      "B": [
+        {
+          "id": "P1.m4.e0",
+          "teacher": 4,
+          "baseline": 2,
+          "round": 5,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 4,
+          "pg": "R:3"
+        },
+        {
+          "id": "P1.m12.e0",
+          "teacher": 4,
+          "baseline": 2,
+          "round": 13,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 4,
+          "pg": "R:9"
+        }
+      ],
+      "C": [
+        {
+          "id": "P1.m4.e0",
+          "teacher": 4,
+          "baseline": 2,
+          "round": 5,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 4,
+          "pg": "R:2"
+        },
+        {
+          "id": "P1.m12.e0",
+          "teacher": 4,
+          "baseline": 2,
+          "round": 13,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 4,
+          "pg": "R:7"
+        }
+      ]
+    },
+    "TEST-002": {
+      "A": [
+        {
+          "id": "P1.m5.e0",
+          "teacher": 5,
+          "baseline": 5,
+          "round": 6,
+          "pdf": "explicit",
+          "midi": 79,
+          "finger": 5,
+          "pg": "R:2"
+        },
+        {
+          "id": "P1.m5.e1",
+          "teacher": 3,
+          "baseline": 3,
+          "round": 6,
+          "pdf": "explicit",
+          "midi": 76,
+          "finger": 4,
+          "pg": "R:2"
+        },
+        {
+          "id": "P1.m5.e2",
+          "teacher": 1,
+          "baseline": 1,
+          "round": 6,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 3,
+          "pg": "R:2"
+        },
+        {
+          "id": "P1.m6.e0",
+          "teacher": 2,
+          "baseline": 3,
+          "round": 7,
+          "pdf": "explicit",
+          "midi": 71,
+          "finger": 1,
+          "pg": "R:3"
+        },
+        {
+          "id": "P1.m6.e1",
+          "teacher": 1,
+          "baseline": 1,
+          "round": 7,
+          "pdf": "explicit",
+          "midi": 67,
+          "finger": 1,
+          "pg": "R:4"
+        }
+      ],
+      "B": [
+        {
+          "id": "P1.m5.e0",
+          "teacher": 5,
+          "baseline": 5,
+          "round": 6,
+          "pdf": "explicit",
+          "midi": 79,
+          "finger": 5,
+          "pg": "R:4"
+        },
+        {
+          "id": "P1.m5.e1",
+          "teacher": 3,
+          "baseline": 3,
+          "round": 6,
+          "pdf": "explicit",
+          "midi": 76,
+          "finger": 4,
+          "pg": "R:4"
+        },
+        {
+          "id": "P1.m5.e2",
+          "teacher": 1,
+          "baseline": 1,
+          "round": 6,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 2,
+          "pg": "R:4"
+        },
+        {
+          "id": "P1.m6.e0",
+          "teacher": 2,
+          "baseline": 3,
+          "round": 7,
+          "pdf": "explicit",
+          "midi": 71,
+          "finger": 1,
+          "pg": "R:5"
+        },
+        {
+          "id": "P1.m6.e1",
+          "teacher": 1,
+          "baseline": 1,
+          "round": 7,
+          "pdf": "explicit",
+          "midi": 67,
+          "finger": 1,
+          "pg": "R:6"
+        }
+      ],
+      "C": [
+        {
+          "id": "P1.m5.e0",
+          "teacher": 5,
+          "baseline": 5,
+          "round": 6,
+          "pdf": "explicit",
+          "midi": 79,
+          "finger": 5,
+          "pg": "R:3"
+        },
+        {
+          "id": "P1.m5.e1",
+          "teacher": 3,
+          "baseline": 3,
+          "round": 6,
+          "pdf": "explicit",
+          "midi": 76,
+          "finger": 3,
+          "pg": "R:3"
+        },
+        {
+          "id": "P1.m5.e2",
+          "teacher": 1,
+          "baseline": 1,
+          "round": 6,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 1,
+          "pg": "R:3"
+        },
+        {
+          "id": "P1.m6.e0",
+          "teacher": 2,
+          "baseline": 3,
+          "round": 7,
+          "pdf": "explicit",
+          "midi": 71,
+          "finger": 2,
+          "pg": "R:4"
+        },
+        {
+          "id": "P1.m6.e1",
+          "teacher": 1,
+          "baseline": 1,
+          "round": 7,
+          "pdf": "explicit",
+          "midi": 67,
+          "finger": 1,
+          "pg": "R:4"
+        }
+      ]
+    },
+    "TEST-003": {
+      "A": [
+        {
+          "id": "P1.m14.e0",
+          "teacher": 2,
+          "baseline": 3,
+          "round": 15,
+          "pdf": "explicit",
+          "midi": 71,
+          "finger": 1,
+          "pg": "R:6"
+        },
+        {
+          "id": "P1.m14.e1",
+          "teacher": 1,
+          "baseline": 1,
+          "round": 15,
+          "pdf": "explicit",
+          "midi": 69,
+          "finger": 2,
+          "pg": "R:7"
+        },
+        {
+          "id": "P1.m14.e2",
+          "teacher": 5,
+          "baseline": 1,
+          "round": 15,
+          "pdf": "explicit",
+          "midi": 77,
+          "finger": 5,
+          "pg": "R:7"
+        },
+        {
+          "id": "P1.m14.e3",
+          "teacher": 5,
+          "baseline": 1,
+          "round": 15,
+          "pdf": "context_repeat",
+          "midi": 77,
+          "finger": 5,
+          "pg": "R:7"
+        },
+        {
+          "id": "P1.m15.e0",
+          "teacher": 4,
+          "baseline": 5,
+          "round": 16,
+          "pdf": "explicit",
+          "midi": 76,
+          "finger": 4,
+          "pg": "R:7"
+        },
+        {
+          "id": "P1.m15.e1",
+          "teacher": 2,
+          "baseline": 3,
+          "round": 16,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 3,
+          "pg": "R:7"
+        },
+        {
+          "id": "P1.m15.e2",
+          "teacher": 3,
+          "baseline": 4,
+          "round": 16,
+          "pdf": "explicit",
+          "midi": 74,
+          "finger": 2,
+          "pg": "R:8"
+        }
+      ],
+      "B": [
+        {
+          "id": "P1.m14.e0",
+          "teacher": 2,
+          "baseline": 3,
+          "round": 15,
+          "pdf": "explicit",
+          "midi": 71,
+          "finger": 1,
+          "pg": "R:11"
+        },
+        {
+          "id": "P1.m14.e1",
+          "teacher": 1,
+          "baseline": 1,
+          "round": 15,
+          "pdf": "explicit",
+          "midi": 69,
+          "finger": 2,
+          "pg": "R:12"
+        },
+        {
+          "id": "P1.m14.e2",
+          "teacher": 5,
+          "baseline": 1,
+          "round": 15,
+          "pdf": "explicit",
+          "midi": 77,
+          "finger": 5,
+          "pg": "R:12"
+        },
+        {
+          "id": "P1.m14.e3",
+          "teacher": 5,
+          "baseline": 1,
+          "round": 15,
+          "pdf": "context_repeat",
+          "midi": 77,
+          "finger": 5,
+          "pg": "R:12"
+        },
+        {
+          "id": "P1.m15.e0",
+          "teacher": 4,
+          "baseline": 5,
+          "round": 16,
+          "pdf": "explicit",
+          "midi": 76,
+          "finger": 4,
+          "pg": "R:12"
+        },
+        {
+          "id": "P1.m15.e1",
+          "teacher": 2,
+          "baseline": 3,
+          "round": 16,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 3,
+          "pg": "R:12"
+        },
+        {
+          "id": "P1.m15.e2",
+          "teacher": 3,
+          "baseline": 4,
+          "round": 16,
+          "pdf": "explicit",
+          "midi": 74,
+          "finger": 4,
+          "pg": "R:13"
+        }
+      ],
+      "C": [
+        {
+          "id": "P1.m14.e0",
+          "teacher": 2,
+          "baseline": 3,
+          "round": 15,
+          "pdf": "explicit",
+          "midi": 71,
+          "finger": 2,
+          "pg": "R:9"
+        },
+        {
+          "id": "P1.m14.e1",
+          "teacher": 1,
+          "baseline": 1,
+          "round": 15,
+          "pdf": "explicit",
+          "midi": 69,
+          "finger": 1,
+          "pg": "R:9"
+        },
+        {
+          "id": "P1.m14.e2",
+          "teacher": 5,
+          "baseline": 1,
+          "round": 15,
+          "pdf": "explicit",
+          "midi": 77,
+          "finger": 5,
+          "pg": "R:9"
+        },
+        {
+          "id": "P1.m14.e3",
+          "teacher": 5,
+          "baseline": 1,
+          "round": 15,
+          "pdf": "context_repeat",
+          "midi": 77,
+          "finger": 5,
+          "pg": "R:9"
+        },
+        {
+          "id": "P1.m15.e0",
+          "teacher": 4,
+          "baseline": 5,
+          "round": 16,
+          "pdf": "explicit",
+          "midi": 76,
+          "finger": 4,
+          "pg": "R:9"
+        },
+        {
+          "id": "P1.m15.e1",
+          "teacher": 2,
+          "baseline": 3,
+          "round": 16,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 2,
+          "pg": "R:10"
+        },
+        {
+          "id": "P1.m15.e2",
+          "teacher": 3,
+          "baseline": 4,
+          "round": 16,
+          "pdf": "explicit",
+          "midi": 74,
+          "finger": 3,
+          "pg": "R:10"
+        }
+      ]
+    },
+    "TEST-004": {
+      "A": [
+        {
+          "id": "P1.m0.e2",
+          "teacher": 2,
+          "baseline": 1,
+          "round": 1,
+          "pdf": "explicit",
+          "midi": 67,
+          "finger": 1,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m0.e3",
+          "teacher": 2,
+          "baseline": 1,
+          "round": 1,
+          "pdf": "context_repeat",
+          "midi": 67,
+          "finger": 1,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m1.e0",
+          "teacher": 3,
+          "baseline": 2,
+          "round": 2,
+          "pdf": "explicit",
+          "midi": 69,
+          "finger": 2,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m1.e1",
+          "teacher": 2,
+          "baseline": 1,
+          "round": 2,
+          "pdf": "explicit",
+          "midi": 67,
+          "finger": 1,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m1.e2",
+          "teacher": 5,
+          "baseline": 4,
+          "round": 2,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 4,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m2.e0",
+          "teacher": 4,
+          "baseline": 3,
+          "round": 3,
+          "pdf": "explicit",
+          "midi": 71,
+          "finger": 3,
+          "pg": "R:1"
+        }
+      ],
+      "B": [
+        {
+          "id": "P1.m0.e2",
+          "teacher": 2,
+          "baseline": 1,
+          "round": 1,
+          "pdf": "explicit",
+          "midi": 67,
+          "finger": 2,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m0.e3",
+          "teacher": 2,
+          "baseline": 1,
+          "round": 1,
+          "pdf": "context_repeat",
+          "midi": 67,
+          "finger": 2,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m1.e0",
+          "teacher": 3,
+          "baseline": 2,
+          "round": 2,
+          "pdf": "explicit",
+          "midi": 69,
+          "finger": 3,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m1.e1",
+          "teacher": 2,
+          "baseline": 1,
+          "round": 2,
+          "pdf": "explicit",
+          "midi": 67,
+          "finger": 1,
+          "pg": "R:2"
+        },
+        {
+          "id": "P1.m1.e2",
+          "teacher": 5,
+          "baseline": 4,
+          "round": 2,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 4,
+          "pg": "R:2"
+        },
+        {
+          "id": "P1.m2.e0",
+          "teacher": 4,
+          "baseline": 3,
+          "round": 3,
+          "pdf": "explicit",
+          "midi": 71,
+          "finger": 2,
+          "pg": "R:2"
+        }
+      ],
+      "C": [
+        {
+          "id": "P1.m0.e2",
+          "teacher": 2,
+          "baseline": 1,
+          "round": 1,
+          "pdf": "explicit",
+          "midi": 67,
+          "finger": 2,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m0.e3",
+          "teacher": 2,
+          "baseline": 1,
+          "round": 1,
+          "pdf": "context_repeat",
+          "midi": 67,
+          "finger": 2,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m1.e0",
+          "teacher": 3,
+          "baseline": 2,
+          "round": 2,
+          "pdf": "explicit",
+          "midi": 69,
+          "finger": 3,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m1.e1",
+          "teacher": 2,
+          "baseline": 1,
+          "round": 2,
+          "pdf": "explicit",
+          "midi": 67,
+          "finger": 2,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m1.e2",
+          "teacher": 5,
+          "baseline": 4,
+          "round": 2,
+          "pdf": "explicit",
+          "midi": 72,
+          "finger": 5,
+          "pg": "R:1"
+        },
+        {
+          "id": "P1.m2.e0",
+          "teacher": 4,
+          "baseline": 3,
+          "round": 3,
+          "pdf": "explicit",
+          "midi": 71,
+          "finger": 4,
+          "pg": "R:1"
+        }
+      ]
+    }
+  },
+  "teacherWitness": {
+    "candidateId": null,
+    "fingers": [
+      "4",
+      "2",
+      "3",
+      "2",
+      "1",
+      "1"
+    ],
+    "outcome": "STRICTLY_BETTER",
+    "witness": {
+      "exit": "5",
+      "library": "[\"broken:P1.m17.e0:P1.m17.e2:47-00-0#0\"]",
+      "alternative": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "primary": [
+        [
+          0,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          1,
+          1
+        ]
+      ],
+      "dominates": true
+    },
+    "comparisons": [
+      {
+        "exit": "5",
+        "library": "[\"broken:P1.m17.e0:P1.m17.e2:47-00-0#0\"]",
+        "alternative": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "primary": [
+          [
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            1
+          ]
+        ],
+        "dominates": true
+      }
+    ]
+  },
+  "normalBeamWitness": {
+    "candidateId": null,
+    "fingers": [
+      "4",
+      "3",
+      "3",
+      "2",
+      "1",
+      "1"
+    ],
+    "outcome": "STRICTLY_BETTER",
+    "witness": {
+      "exit": "5",
+      "library": "[\"broken:P1.m17.e0:P1.m17.e2:47-00-0#0\"]",
+      "alternative": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "primary": [
+        [
+          0,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          1,
+          1
+        ]
+      ],
+      "dominates": true
+    },
+    "comparisons": [
+      {
+        "exit": "5",
+        "library": "[\"broken:P1.m17.e0:P1.m17.e2:47-00-0#0\"]",
+        "alternative": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "primary": [
+          [
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            1
+          ]
+        ],
+        "dominates": true
+      }
+    ]
+  }
+}

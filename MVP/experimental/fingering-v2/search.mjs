@@ -321,6 +321,7 @@ export function* searchHandSteps(contacts, blocked, options) {
             arpEvidence:marks,attempts:choice.attempts,group,prev:state,records,picked,evidence,motion,physical,pattern,different,
             omissionReasons:choice.marks,prep,contextualLibrary:choice.context});
         }
+        if (choice.comparisonStopped) {truncatedAt=index;break budget;}
       }
     }
     if (traceIndexes.size) for (const [id,i] of traceIndexes) if (i===index) {
