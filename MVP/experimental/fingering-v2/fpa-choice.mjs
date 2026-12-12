@@ -22,7 +22,7 @@ export function movementFacts(node,options) {
     fact('position-comfort',['K01'],'HAND_PROFILE',motion.fit?.status==='UNKNOWN'||quality?.positionalUnknown?
       null:(quality?.positionalDiscomfort??0)),
     fact('actions',['K02'],'CHECKED_MOVEMENT',transition?.applicability==='UNKNOWN'?null:
-      Number(Boolean(transition))+Number(Boolean(node.substitution))+Number(Boolean(readiness?.motion))+
+      Number(Boolean(transition))+Number(Boolean(node.substitution))+Number(Boolean(readiness?.motion&&readiness.motion!=='RETAIN'))+
       (quality?.sameFingerRelocation&&!transition?1:0)),
     fact('familiarity',['K03'],'PREFERENCE_PROFILE',familiar?Number(!includes(familiar,shapeKey(node.shape))):null),
     fact('time',['K04'],'TRANSITION_MODEL',Number.isFinite(transition?.evidence?.marginSeconds)?
@@ -106,11 +106,14 @@ export function pickFpaRoute(routes,{compare=true,library=true}={}) {
   const byPolicy=considered.length&&coverages.size===1?
     considered.reduce((best,route)=>route.templateRank<best.templateRank?route:best):null;
   const single=remaining.length===1?remaining[0]:null;
-  const comparative=single&&comparisons.filter(c=>
-    c.direction===1&&c.left===single.id||c.direction===-1&&c.right===single.id);
   const selected=byPolicy??single??remaining[0];
-  const reason=comparative?.length?comparative.every(c=>c.status==='CONFIRMED_PREFERENCE')?
+  const comparative=comparisons.filter(c=>
+    c.direction===1&&c.left===selected.id||c.direction===-1&&c.right===selected.id);
+  const reason=comparative.length?comparative.every(c=>c.status==='CONFIRMED_PREFERENCE')?
     'CONFIRMED_PREFERENCE':'PROVISIONAL_PREFERENCE':byPolicy?'DEFAULT_BY_POLICY':'TECHNICAL_FALLBACK';
-  return {selected:selected.id,reason,rule:reason==='DEFAULT_BY_POLICY'?'FE19_CONTEXTUAL_LIBRARY_PRIORITY':null,
-    alternatives:remaining.filter(r=>r!==selected).map(r=>r.id),comparisons};
+  return {selected:selected.id,reason,rule:byPolicy?'FE19_CONTEXTUAL_LIBRARY_PRIORITY':null,
+    tieBreak:remaining.length>1?'RETAINED_ORDER_WITHOUT_STRICT_WINNER':null,
+    alternatives:remaining.filter(r=>r!==selected).map(r=>r.id),comparisons,
+    supersededTemplates:pool.filter(route=>route.templateCount&&comparative.some(c=>
+      c.left===route.id||c.right===route.id)).map(route=>({route:route.id,templates:route.templates}))};
 }

@@ -261,7 +261,7 @@ function reviewCompleteRoutes(first,contacts,blocked,options,portions) {
     const suffix=first.decisionLayers.length-checkpoint.index;
     const estimate=Math.ceil(first.search.visited*suffix/first.decisionLayers.length);
     if(estimate>remaining&&reviews.length)continue;
-    const allowance=Math.min(remaining,Math.max(1,estimate));
+    const allowance=remaining;
     const result=runSearch(contacts,blocked,{...options,startAt:checkpoint,maxStates:allowance,
       fpaReplay:true},[]);
     visited+=result.search.visited;
@@ -348,13 +348,14 @@ function candidateSummary(state) {
 export function* searchHandSteps(contacts, blocked, options) {
   const integration=options.fpaIntegration;
   const enabled=feature=>integration&&options.fpaAblations?.[feature]!==false;
+  const bindingReplay=options.fpaScheduling==='binding';
   const layers = layersFor(contacts);
   const structures = (options.structuresFor??structuresFor)(layers);
   const patterns = (options.patternsFor??patternsFor)(layers);
   const layerIndex=new Map(layers.map((layer,i)=>[layer,i]));
   const contactsById=new Map(contacts.map(n=>[n.id,n]));
   const targets = new Map();
-  for (const segment of [...structures.broken,...structures.arps.filter(a=>a.continuous)]) {
+  for (const segment of [...structures.broken,...(integration?structures.scales??[]:[]),...structures.arps.filter(a=>a.continuous)]) {
     const candidate=[...segment.candidates].sort((a,b)=>a.rank-b.rank)[0];
     if (!candidate) continue;
     const id=segment.ids[candidate.offset];
@@ -396,7 +397,7 @@ export function* searchHandSteps(contacts, blocked, options) {
   let beam = [{cost:initialCost,active:[],shape:[],patterns:new Map(),plan:[],commitments:new Map(),arpEvidence:new Map(),group:0}];
   let visited=0, pruned=0, peak=1, truncatedAt=null, index=options.startAt?.index??0, stoppedReason=null, stopDecisions=[];
   if(options.startAt) beam=[options.startAt.state];
-  const fpaStats={directChecked:0,mandatoryFiltered:0,archived:0,lostToCap:0,deferredByContext:0};
+  const fpaStats={directChecked:0,mandatoryFiltered:0,archived:0,lostToCap:0,deferredByContext:0,effects:{}};
   const readinessMemo=new WeakMap(),reachMemo=new WeakMap();
   const stageMs={generation:0,dfr:0,preparation:0,sieve:0,library:0,comparison:0};
   function availability(state,held,note) {
@@ -614,7 +615,7 @@ export function* searchHandSteps(contacts, blocked, options) {
           {...d,status:'PARTIAL_TEMPLATE_BYPASSED'}:d),marks:new Map(state.arpEvidence),
           plan:[],commitments:new Map()});
       }
-      if(enabled('library')&&!initialChoice.budget&&!state.plan.length&&!state.commitments.size) {
+      if(enabled('library')&&!bindingReplay&&!initialChoice.budget&&!state.plan.length&&!state.commitments.size) {
         const subject=initialChoice.attempts.find(row=>row.status==='APPLIED');
         if(subject) {
           choices.push({attempts:[],marks:new Map(),plan:[],commitments:new Map(),fpaDeferred:true,
@@ -629,7 +630,7 @@ export function* searchHandSteps(contacts, blocked, options) {
           }
         }
       }
-      if(options.fpa&&(!integration&&layers.length<=256||enabled('library')&&state===beam[0])&&!initialChoice.budget) {
+      if(options.fpa&&(!integration&&layers.length<=256||enabled('library')&&!bindingReplay&&state===beam[0])&&!initialChoice.budget) {
         const overlap=yield* prioritize.competingCoverages(index,state,initialChoice.attempts.find(row=>row.status==='APPLIED'));
         if(overlap) choices.push(...overlap);
       }
@@ -666,9 +667,13 @@ export function* searchHandSteps(contacts, blocked, options) {
           const {picked,physical}=checked;
           const early=enabled('dfr')?picked.map(n=>availability(state,held,n)[n.finger-1]):null;
           const generationStarted=integration?performance.now():0;
-          const effects=integration?moveEffects(state,held,picked,checked.motion,early,options.handProfile):[checked.motion];
+          const effects=integration&&!bindingReplay?moveEffects(state,held,picked,checked.motion,early,options.handProfile):integration?[{...checked.motion,effect:checked.motion.selected?.variant??checked.motion.selected?.TR??'RETAIN'}]:[checked.motion];
           if(integration)stageMs.generation+=performance.now()-generationStarted;
           for(const motion of effects) {
+          if(integration) {
+            fpaStats.effects[motion.effect]=(fpaStats.effects[motion.effect]??0)+1;
+            if(watched.size)watch(index,'FPA_EFFECT',state,records,{effect:motion.effect});
+          }
           const position={...checked.position,shape:motion.shape,reach:motion.reach};
           const quality=motion===checked.motion?checked.quality:options.movementQuality?
             movementEvidence(layer[0].hand,state,picked,held,motion.shape,options.handProfile):null;
@@ -718,7 +723,7 @@ export function* searchHandSteps(contacts, blocked, options) {
           const preparedForAttack=integration&&picked.length===1&&pendingPreparation.get(picked[0].id)?.finger===picked[0].finger?
             pendingPreparation.get(picked[0].id):null;
           if(integration) for(const note of layer) pendingPreparation.delete(note.id);
-          const target=enabled('preparation')&&upcoming&&!upcoming.passing&&upcoming.pose.length?
+          const target=enabled('preparation')&&upcoming&&upcoming.pose.length?
             layers[upcoming.index].find(n=>n.key===upcoming.pose[0].key):null;
           const witnessed=target?prepareAction(position,motion,picked,{...target,finger:upcoming.pose[0].finger},
             options.handProfile,options.secondsBetween):null;
@@ -744,7 +749,7 @@ export function* searchHandSteps(contacts, blocked, options) {
     }
     if(enabled('substitution')&&truncatedAt==null&&!next.some(state=>state.cost[1]===0)) {
       for(const state of beam) {
-        if(state.cost[1]!==0) continue;
+        if(state.cost[1]!==0||state.plan.length||state.commitments.size) continue;
         const held=state.active.filter(n=>n.end.cmp(layer[0].start)>0);
         if(!held.length)continue;
         const exclusive=pruned||diagnostics.has('UNKNOWN_TIME')||diagnostics.has('UNKNOWN_GEOMETRY')?
@@ -762,7 +767,7 @@ export function* searchHandSteps(contacts, blocked, options) {
             if(records.some(n=>n.finger==null))continue;
             const checked=yield* inspectBudgeted(previous,records,after,layer);
             if(checked.status==='BUDGET'){truncatedAt=index;break;}
-            if(checked.status!=='APPLIED'||!checked.motion.change)continue;
+            if(checked.status!=='APPLIED')continue;
             const patternKey=pattern&&pattern.key+'#'+pattern.phase;
             const patterns=new Map(checked.position.patterns);
             if(patternKey&&pattern.occurrence===pattern.count-1)patterns.delete(patternKey);
@@ -908,7 +913,7 @@ export function* searchHandSteps(contacts, blocked, options) {
       distinct = next.filter(state=>{
         const key = JSON.stringify([...continuationKey(state),...(options.fpa?[...state.commitments].map(([at,required])=>[at,[...required]]):[]),state.plan.map(move=>move.records.map(n=>n.finger)),
           [...state.arpEvidence].map(([id,e])=>[id,e.variant??e.reasonCode]),
-          ...(integration?[state.motion.effect,[...state.pendingPreparation].map(([id,p])=>[id,p.finger,p.status]),
+          ...(integration&&!bindingReplay?[state.motion.effect,[...state.pendingPreparation].map(([id,p])=>[id,p.finger,p.status]),
             state.preparedCount]:[])]);
         if (seen.has(key)) {
           if(options.fpa) {
