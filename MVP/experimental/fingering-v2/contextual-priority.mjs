@@ -72,17 +72,25 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
     return [{...primary,context:{outcome:baseline.length?'REFERENCE_AT_LOWER_BOUND':'EXIT_UNRESOLVED',
       structureId:subject.structureId,baseline}}];
 
+  const baselinePlanComfort=reference.map(move=>figures(move).slice(0,comfortColumns));
+  const referencePositionUnknown=reference.map(step=>step.quality?.positionalUnknown??0);
+  const keepsComfort=(step,offset)=>noWorse(figures(step).slice(0,comfortColumns),baselinePlanComfort[offset]) &&
+    (!offset || (step.quality?.positionalUnknown??0)<=referencePositionUnknown[offset]);
+
   let frontier=[{plan:[],position:state,criteria:zero}];
+  const filteredByComfort=[];
   for (let at=index;at<=end;at++) {
     const layer=layers[at], next=[];
+    let comfortFailures=0;
     for (const branch of frontier) {
       const held=branch.position.active.filter(note=>note.end.cmp(layer[0].start)>0);
       for (const records of placements(layer,held,blocked)) {
         if (records.some(note=>note.finger==null)) continue;
         const move=yield* inspect(branch.position,records,held,layer,false);
         if (move.status==='BUDGET') return incomplete();
-        if (complete(move)) next.push({plan:[...branch.plan,move],position:move.position,
-          criteria:sum(branch.criteria,figures(move))});
+        if (!complete(move)) continue;
+        if (!keepsComfort(move,at-index)) {comfortFailures++;continue;}
+        next.push({plan:[...branch.plan,move],position:move.position,criteria:sum(branch.criteria,figures(move))});
       }
     }
     const vectors=[...new Map(next.map(branch=>[branch.criteria.join(','),branch.criteria])).values()];
@@ -91,6 +99,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
     for (const branch of next)
       (nondominated.has(branch.criteria.join(','))?preferred:deferred).push(branch);
     frontier=[...preferred,...deferred].slice(0,width);
+    filteredByComfort.push({layer:at,count:comfortFailures});
   }
 
   const variants=yield* libraryVariants(subject,index,state);
@@ -98,10 +107,13 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
   const candidates=[...variants,...frontier];
   const alternatives=[], comparisons=[];
   const primaryPlan=reference.map(signature).join('/');
-  const referencePositionUnknown=reference.map(step=>step.quality?.positionalUnknown??0);
-  const baselinePlanComfort=reference.map(move=>figures(move).slice(0,comfortColumns));
   for (const {plan,decision,marks} of candidates) {
     if (plan.length!==reference.length || !plan.every(complete) || plan.map(signature).join('/')===primaryPlan) continue;
+    if (!plan.every(keepsComfort)) {
+      comparisons.push({candidateId:decision?.candidateId??null,fingers:plan.map(signature),
+        outcome:'PRIORITY_RETAINED',reason:'CURRENT_MOVEMENT_WORSE'});
+      continue;
+    }
     const outgoing=yield* exits(plan.at(-1).position);
     if (!outgoing) return incomplete();
     const comparisonsForPlan=outgoing.map(({move,held,library})=>{
@@ -109,9 +121,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
       const reference=baseline.find(row=>row.exit===exitFinger && row.held===heldSignature(held) && row.library===library);
       const observed=evidence(plan,move);
       return reference?{exit:exitFinger,library,alternative:observed,primary:reference.evidence,
-        dominates:dominates(observed,reference.evidence) && plan.every((step,i)=>
-          noWorse(figures(step).slice(0,comfortColumns),baselinePlanComfort[i]) &&
-          (!i || (step.quality?.positionalUnknown??0)<=referencePositionUnknown[i]))}:null;
+        dominates:dominates(observed,reference.evidence)}:null;
     }).filter(Boolean);
     const witness=comparisonsForPlan.find(row=>row.dominates);
     const contextual={candidateId:decision?.candidateId??null, fingers:plan.map(signature),
@@ -127,7 +137,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
   }
   const context={structureId:subject.structureId,primaryCandidate:subject.candidateId,
     dimensions,
-    phases:['entry','interior','exit'],baseline,comparisons};
+    phases:['entry','interior','exit'],baseline,comparisons,filteredByComfort};
   return [{...primary,context:{...context,outcome:'PRIMARY_RETAINED_IN_SEARCH'}},
     ...alternatives.slice(0,width).map(choice=>({...choice,context:{...context,outcome:'CONTEXTUAL_ALTERNATIVE',
       selected:choice.context}}))];
