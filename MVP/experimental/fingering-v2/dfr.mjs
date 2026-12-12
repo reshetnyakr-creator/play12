@@ -34,7 +34,9 @@ export function reachability(state,finger,key,{at=state.at,lock,required=[],targ
   if (lock!=null&&lock!==finger) return outcome('OUT_OF_RANGE','BLOCKED','MANUAL_ASSIGNMENT',{source:'MUSICAL_OBLIGATION'});
   if (state.position==='UNKNOWN'||!state.shape.length) return outcome('UNKNOWN','UNRESOLVED','POSITION_UNKNOWN');
   const profile=state.profile;
-  const remapped=state.shape.some(n=>(n.key===key)!==(n.finger===finger));
+  const direction=state.hand==='L'?-1:1;
+  const remapped=state.shape.some(n=>(n.key===key)!==(n.finger===finger)||
+    (n.key-key)*(n.finger-finger)*direction<0);
   const action=remapped?'ADAPTATION':'DIRECT';
   const retained=state.shape.filter(n=>n.key!==key&&n.finger!==finger);
   const pose=[...retained,assigned];

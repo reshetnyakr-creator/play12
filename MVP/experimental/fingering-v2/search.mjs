@@ -109,7 +109,8 @@ export function positionAndTransition(state, picked, held, layer, hand, options)
   const preferred = options.preferenceProfile?.preferredSkills??[];
   const eligible = viable.filter(t=>t.applicability===(pass?'PASS':'UNKNOWN'));
   // Keep ties as alternatives. A neutral ID only serializes a tied display choice.
-  const selected = eligible.find(t=>preferred.includes(t.TR)) ?? eligible[0];
+  const selected = eligible.find(t=>t.dfr?.comparison==='CONFIRMED_CONTINUATION') ??
+    eligible.find(t=>preferred.includes(t.TR)) ?? eligible[0];
   const target=selected.dfr?.continuation?.status==='PASS'?selected.dfr.targetShape:null;
   return {fit,shape:target??shape,reach:target?options.handProfile?.reach?.({hand,shape:target}):reach,
     change,transitions,selected,unknown:pass?0:1};

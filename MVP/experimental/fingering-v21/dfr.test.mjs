@@ -88,3 +88,18 @@ test('reference traversal attaches DFR evidence without pruning UNKNOWN trajecto
   assert(routes.some(r=>r.path[0].transition?.variant==='TR03-B'&&r.status==='UNKNOWN'));
   assert(routes.every(r=>r.path[0].dfr));
 });
+
+test('DFR selects a calibrated crossing only when the same continuation requires another shift after transfer',()=>{
+  const a=n('a',72,1,0,1),b=n('b',71,2,1,2);
+  const continuation=[[{...n('c',72,3,2,3),lock:3}]];
+  const profile={...calibrated,assessPose:()=> 'PASS',assessAdaptation:()=> 'REQUIRES_TRANSITION',
+    assessTransition:()=>({geometry:true,timing:true}),
+    assessTrajectory:({family})=>({status:'PASS',targetShape:[b,
+      family==='TR01'?n('anchor',77,3):n('anchor',79,4)]})};
+  const motion=positionAndTransition({shape:[a],active:[],last:a},[b],[],[b],'R',{
+    dfr:true,handProfile:profile,dfrGoals:continuation,secondsBetween:()=>0.1,evaluateTransition:contextualBeginnerTransitions
+  });
+  assert.equal(motion.transitions.find(row=>row.TR==='TR01').dfr.continuation.status,'NO_COMFORTABLE_IN_POSITION_ROUTE');
+  assert.equal(motion.selected.variant,'TR03-B');
+  assert.equal(motion.selected.dfr.continuation.status,'PASS');
+});
