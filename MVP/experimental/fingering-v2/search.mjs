@@ -191,7 +191,10 @@ export function searchHand(contacts, blocked, options) {
   if (!Array.isArray(portions) || portions.length>8 ||
       portions.some(n=>!Number.isSafeInteger(n)||n<1)) throw Error('Invalid budget portions');
   const first=runSearch(contacts,blocked,options,portions);
-  if (options.fpa && !options.diagnosticRequired && !options.diagnosticTransitions &&
+  if (options.fpaIntegration&&first.results.every(row=>row.finger!=null)&&first.fpaCheckpoints?.length&&
+      !options.diagnosticRequired&&!options.diagnosticTransitions&&options.fpaAblations?.recovery!==false)
+    return reviewCompleteRoutes(first,contacts,blocked,options,portions);
+  if (!options.fpaIntegration&&options.fpa && !options.diagnosticRequired && !options.diagnosticTransitions &&
       first.fpaCheckpoint && first.results.every(row=>row.finger!=null)) {
     const {index,state}=first.fpaCheckpoint;
     const allowance=Math.min(first.recovery.limit-first.search.visited,2048);
@@ -214,6 +217,8 @@ export function searchHand(contacts, blocked, options) {
     }
   }
   delete first.fpaCheckpoint;
+  delete first.fpaCheckpoints;
+  delete first.fpaRoute;
   if (!options.replayRepeatConflict || first.recovery?.terminalBlocker?.reason!=='FE10_CONFLICT' ||
       (options.diagnosticRequired||options.diagnosticTransitions)) return first;
 
@@ -233,11 +238,53 @@ export function searchHand(contacts, blocked, options) {
   const diagnostic={type:'FE10_ALTERNATIVE_TRAVERSAL',selected:secondWins?'REPLAY':'INITIAL',
     original:{visited:first.search.visited,assigned:assigned(first),blocker:first.recovery.terminalBlocker},
     replay:{visited:second.search.visited,assigned:assigned(second),blocker:second.recovery.terminalBlocker,rank:replayFields}};
-  return {...best,fpaCheckpoint:undefined,search:{...best.search,visited:first.search.visited+second.search.visited,
+  return {...best,fpaCheckpoint:undefined,fpaCheckpoints:undefined,fpaRoute:undefined,search:{...best.search,visited:first.search.visited+second.search.visited,
     pruned:first.search.pruned+second.search.pruned,peak:Math.max(first.search.peak,second.search.peak)},
     recovery:{...best.recovery,events:[...first.recovery.events,diagnostic,...second.recovery.events],
       alternativeTraversal:diagnostic,limit:first.recovery.limit-unspent+second.recovery.limit,
       portionsUsed:first.recovery.portionsUsed+second.recovery.portionsUsed+Number(unspent<=0)}};
+}
+
+function reviewCompleteRoutes(first,contacts,blocked,options,portions) {
+  const total=(options.maxStates??1_000_000)+portions.reduce((sum,n)=>sum+n,0);
+  // Ten percent of the initial work allowance caps planned quality work, even
+  // if more budget remains. It may be funded by the supplied later portions.
+  const capacity=Math.min(total-first.search.visited,Math.ceil((options.maxStates??1_000_000)/10));
+  const timer=performance.now();
+  const objective=first.fpaRoute;
+  const audited=[{result:first,route:{...objective,id:0}}];
+  const reviews=[];
+  let visited=0;
+  for(const checkpoint of first.fpaCheckpoints) {
+    const remaining=capacity-visited;
+    if(remaining<=0)break;
+    const suffix=first.decisionLayers.length-checkpoint.index;
+    const estimate=Math.ceil(first.search.visited*suffix/first.decisionLayers.length);
+    if(estimate>remaining&&reviews.length)continue;
+    const allowance=Math.min(remaining,Math.max(1,estimate));
+    const result=runSearch(contacts,blocked,{...options,startAt:checkpoint,maxStates:allowance,
+      fpaReplay:true},[]);
+    visited+=result.search.visited;
+    const full=!result.recovery.terminalBlocker&&result.results.every(row=>row.finger!=null);
+    reviews.push({at:checkpoint.state.records[0].id,visited:result.search.visited,
+      status:full?'COMPLETE_CONTINUATION':'INCOMPLETE',basis:result.recovery.terminalBlocker?.reason??null});
+    if(full&&result.fpaRoute)audited.push({result,route:{...result.fpaRoute,id:audited.length}});
+  }
+  const finish=audited.length>1?pickFpaRoute(audited.map(r=>r.route),{
+    compare:options.fpaAblations?.comparator!==false,library:options.fpaAblations?.library!==false}):{selected:0};
+  const selected=audited[finish.selected].result;
+  const event={type:'FPA_QUALITY_REVIEW',searched:reviews,compared:audited.length,
+    selected:finish.selected?'RESTORED':'PRIMARY',reason:finish.reason??selected.fpa.decision.reason,
+    complete:reviews.every(r=>r.status==='COMPLETE_CONTINUATION'),comparison:finish.comparisons??[],
+    available:capacity,visited,pending:first.fpaCheckpoints.length-reviews.length};
+  const result={...selected,fpa:{...selected.fpa,decision:{...selected.fpa.decision,qualityReview:event},
+    stageMs:{...selected.fpa.stageMs,recovery:performance.now()-timer}},
+    search:{...selected.search,visited:first.search.visited+visited,
+      peak:Math.max(...audited.map(r=>r.result.search.peak))},
+    recovery:{...selected.recovery,limit:first.recovery.limit,
+      events:[...first.recovery.events,event]}};
+  delete result.fpaRoute;delete result.fpaCheckpoints;delete result.fpaCheckpoint;
+  return result;
 }
 
 function routeNodes(state) {
@@ -397,7 +444,7 @@ export function* searchHandSteps(contacts, blocked, options) {
   let furthestFailure = null;
   let furthest = {index:0,beam};
   let completing = [];
-  const transferChecks=new Map();
+  const transferChecks=new Map(), qualityReserve=new Map();
 
   function* inspectBudgeted(state,records,held,layer,library=false) {
     if (visited>=limit && recover) {
@@ -890,6 +937,14 @@ export function* searchHandSteps(contacts, blocked, options) {
         };
         archived.forEach(markArchived);
         reserves.set(index,{ready:archived.slice(0,reservePerLayer),deferred:archived.slice(reservePerLayer),expanded:false});
+        if(enabled('recovery')&&!options.fpaReplay&&(future[index]||pattern||index>=layers.length-4)) {
+          const probe=archived.find(row=>row.prev===distinct[0].prev&&row.records.every(n=>n.finger!=null)&&
+            (row.motion.effect!==distinct[0].motion.effect||row.records.some((n,i)=>n.finger!==distinct[0].records[i]?.finger)));
+          if(probe){
+            if(qualityReserve.size===8)qualityReserve.delete(qualityReserve.keys().next().value);
+            qualityReserve.set(index,probe);
+          }
+        }
       }
       // Keep alternate signatures at the actual binding layer, even if they
       // initially fit in the beam. A later layer can prune all of them.
@@ -968,7 +1023,7 @@ export function* searchHandSteps(contacts, blocked, options) {
       stopDecisions=furthestFailure.decisions;
     }
   }
-  let fpaDecision;
+  let fpaDecision,fpaRoute;
   if(integration&&beam[0]?.prev) {
     const comparatorStarted=performance.now();
     const candidates=beam.map((state,i)=>currentRoute(state,i,options));
@@ -977,14 +1032,18 @@ export function* searchHandSteps(contacts, blocked, options) {
       reason:index===layers.length?'END_OF_HAND':'SEARCH_INCOMPLETE',
       openRepeats:[...beam[fpaDecision.selected].patterns.keys()],
       openChecks:candidates[fpaDecision.selected].open,complete:!pruned&&index===layers.length};
+    const {path,...objective}=candidates[fpaDecision.selected];
+    fpaRoute=objective;
     fpaDecision.routes=candidates.map(({id,coverage,locks,open,templates,substitutions})=>
       ({id,coverage,locks,open,templates,substitutions}));
     beam=[beam[fpaDecision.selected],...beam.filter((_,i)=>i!==fpaDecision.selected)];
     stageMs.comparison+=performance.now()-comparatorStarted;
   }
   const route=routeNodes(beam[0]);
+  const fpaCheckpoints=[...qualityReserve].reverse().filter(([at,state])=>
+    at<route.length-1&&route[at]?.prev===state.prev&&route[at]!==state).map(([at,state])=>({index:at+1,state}));
   let fpaCheckpoint;
-  if(options.fpa&&!options.fpaReplay&&index===layers.length&&
+  if(!integration&&options.fpa&&!options.fpaReplay&&index===layers.length&&
       (!integration&&layers.length<=256||enabled('recovery'))) {
     // Existing reserve can be reopened after a complete solution. Prefer an
     // earlier context which still has a library target, while bounding replay.
@@ -1120,7 +1179,7 @@ export function* searchHandSteps(contacts, blocked, options) {
   const fpa=options.fpa?{stats:fpaStats,stageMs,transferChecks:[...transferChecks],decision:fpaDecision??{reason:'TECHNICAL_FALLBACK',
     complete:false,scope:'BOUNDED_SEARCH',possibleLibrarySources:[...new Set(closedLibrary.map(row=>row.candidateId))]},
     deferred:integration?[]:['TR06'],openChecks:decisionLayers.reduce((sum,layer)=>sum+layer.fpa.checks.filter(check=>check.status!=='PASS').length,0)}:null;
-  return {results,...(substitutions.length?{substitutions}:{}),...(fpa?{fpa,fpaCheckpoint}:{}),...(traceIds.size?{addressed:traces}:{}),
+  return {results,...(substitutions.length?{substitutions}:{}),...(fpa?{fpa,fpaCheckpoint,fpaCheckpoints,fpaRoute}:{}),...(traceIds.size?{addressed:traces}:{}),
     ...(options.functionalDfr?{dfrUsage}:{}),...(watched.size?{routeAudit:Object.fromEntries(watched)}:{}),libraryDecisions:[...libraryDecisions,...stopDecisions.map(d=>d.status==='APPLIED'?{...d,status:'FEASIBLE_UNCOMMITTED'}:d)],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,
     structures:{chords:[...structures.chords].map(([id,c])=>({id,matches:c.length})),arpeggios:structures.arps,brokenChords:structures.broken},
     ...(options.traceLayers?{motorCandidates:structures.motorCandidates,decisionLayers}:{}),
