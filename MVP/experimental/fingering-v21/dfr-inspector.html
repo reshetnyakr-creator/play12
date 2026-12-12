@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Доступность клавиш · Play12</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;background:#f4f6f5;color:#172924;font:16px/1.45 system-ui,sans-serif}
+  main{max-width:1080px;margin:auto;padding:24px}h1{font-size:clamp(26px,5vw,42px);margin:0}
+  p{margin:6px 0 16px}section{background:white;border:1px solid #d6e4de;border-radius:12px;padding:16px;margin-top:14px}
+  label{display:inline-grid;margin-right:12px;gap:3px}input,select{font:inherit;width:100%;min-width:0;max-width:100%}
+  .legend,.keys{display:flex;flex-wrap:wrap;gap:5px}.keys{margin:6px 0 14px}
+  .key,.legend span{padding:4px 7px;border-radius:4px;background:#e9eaed;border:1px solid transparent;text-align:center}
+  .key small{display:block}.keys .key{min-width:39px} .key[data-contact="true"],.legend .held{border:2px solid #293451}
+  .key[data-zone="RELAXED"],.key[data-zone="COMFORTABLE"],.legend .green{background:#bbebc9}
+  .key[data-zone="PRACTICAL"],.legend .yellow{background:#fae6a5}.key[data-zone="OUT_OF_RANGE"],.legend .red{background:#facbc9}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px ui-monospace,monospace}output{display:block;margin-top:10px}
+</style>
+<main>
+<h1>Доступность клавиш</h1>
+<p>Загрузите Decision Trace FE v2.1.6. Выберите атаку и состояние до или после неё.</p>
+<section>
+<label>Decision Trace <input id="file" type="file" accept=".json,application/json"></label>
+<label>ID атаки <input id="filter" type="search" placeholder="P1.m6.e0"></label>
+<label>Момент <select id="frame"></select></label>
+<label>Состояние <select id="phase"><option value="before">До атаки</option><option value="after">После атаки</option></select></label>
+<output id="status" aria-live="polite"></output>
+</section>
+<section class="legend" aria-label="Зоны">
+<span class="green">Естественно / комфортно</span><span class="yellow">Практически достижимо</span>
+<span class="red">Вне диапазона / занятие</span><span>Неопределённо</span><span class="held">Активный контакт</span>
+</section>
+<section id="maps" aria-label="Доступные клавиши"></section>
+<section><h2>Траектории и продолжение</h2><pre id="transitions"></pre></section>
+</main>
+<script>
+const get=id=>document.getElementById(id);
+let dfr=null;
+function list(){
+  const query=get('filter').value.trim().toLowerCase(), picker=get('frame');
+  picker.replaceChildren();
+  for(const [id,row] of Object.entries(dfr?.frames??{})){
+    const label=id+' · '+row.attackRefs.join(', ');
+    if(label.toLowerCase().includes(query)) picker.add(new Option(label,id));
+  }
+  show();
+}
+function show(){
+  const row=dfr?.frames?.[get('frame').value], maps=get('maps');
+  maps.replaceChildren();get('transitions').textContent='';
+  if(!row){get('status').textContent=dfr?'Нет совпадений.':'Ожидается файл.';return;}
+  const phase=get('phase').value, selected=phase==='after'?row.selected:row;
+  const table=dfr.maps[selected.mapRef];
+  get('status').textContent=row.hand+' · '+row.atQ+' · '+row.groupId+
+    (table.keyboard?' · вся клавиатура':' · цели фрагмента');
+  for(const {finger,entries} of table.byFinger){
+    const title=document.createElement('strong');title.textContent='Палец '+finger;maps.append(title);
+    const group=document.createElement('div');group.className='keys';
+    const contacts=selected.contacts.filter(contact=>contact.finger===finger);
+    for(const key of [...new Set([...entries.map(entry=>entry.key),...contacts.map(n=>n.key)])].sort((a,b)=>a-b)){
+      const block=document.createElement('span');block.className='key';
+      const entry=entries.find(e=>e.key===key);
+      const held=contacts.some(n=>n.key===key);
+      block.dataset.zone=entry?.zone??'UNKNOWN';block.dataset.contact=held;
+      const notes=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+      block.textContent=notes[key%12]+(Math.floor(key/12)-1);
+      const small=document.createElement('small');small.textContent=String(key);block.append(small);
+      block.title=[entry?.zone,entry?.action,entry?.reason,held?'ACTIVE':null].filter(Boolean).join(' · ');
+      block.setAttribute('aria-label',block.textContent+' · '+block.title);group.append(block);
+    }
+    maps.append(group);
+  }
+  get('transitions').textContent=JSON.stringify({transitions:row.transitions,futureGoals:row.futureGoals,
+    actualContinuation:row.actualContinuation,preference:row.preference},null,2);
+}
+get('file').addEventListener('change',async({target})=>{
+  try{
+    dfr=JSON.parse(await target.files[0].text()).dfr;
+    if(dfr?.schema!=='play12.dfr/1')throw Error('Нет раздела Play12 DFR v1.');
+    list();
+  }catch(error){dfr=null;list();get('status').textContent=error.message;}
+});
+get('filter').addEventListener('input',list);
+get('frame').addEventListener('change',show);
+get('phase').addEventListener('change',show);
+show();
+</script>
+</html>

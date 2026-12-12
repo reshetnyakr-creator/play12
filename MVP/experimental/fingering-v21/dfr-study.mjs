@@ -85,18 +85,31 @@ for(const [key,pattern] of Object.entries(wanted)){
           profile:experimentalProfile});
         for(const move of motion.transitions.filter(t=>['TR01','TR02','TR03'].includes(t.TR))){
           const label=move.variant??move.TR;
+          let sample=null;
+          const independent=move.applicability==='FAIL'?null:exactReferenceSearch(selected.flat(),{
+            ...settings,maxChecks:12000,required:new Map([[entry.id,finger]]),
+            transitionFilter:(candidate,index)=>index!==0||(candidate?.variant??candidate?.TR)===label,
+            onRoute:route=>{sample??=route.path.map(({at,assignments,transition,status})=>({
+              at,assignments,transition:transition?.variant??transition?.TR??null,status
+            }));}
+          });
           comparisons.push({finger,transition:label,applicability:move.applicability,reasons:move.reasons,
             trajectory:move.dfr??null,thumbMovement:move.TR==='TR03'?'THUMB_INVOLVED_TRAJECTORY_UNMEASURED':null,
             durationQ:String(entry.start.sub(initial.last.end)),
             targetConfigurationId:target.configurationId,targetMap:reachabilityMap(target,targets),
-            matchingCompleteRoutes:counts[label+'/'+finger]??0,status:paths.status,
-            example:samples[label+'/'+finger]??null});
+            matchingCompleteRoutes:independent?independent.routes.PASS+independent.routes.UNKNOWN:0,
+            status:independent?.status??'NOT_APPLICABLE',independent,example:sample});
         }
       }
     }
+    const fixedSequences=name==='opening'?[[1,1,2,1,4,3,1,1],[1,1,2,1,3,2,1,1],[2,2,3,2,5,4,2,2]]:
+      name==='round-16'?[[5,4,3],[4,3,2],[5,4,2]]:[];
+    const checks=fixedSequences.map(sequence=>({sequence,result:exactReferenceSearch(selected.flat(),{
+      ...settings,required:new Map(selected.flat().map((n,i)=>[n.id,sequence[i%sequence.length]]))
+    })}));
     return {name,first,last,startQ:String(entry.start),
       notes:selected.flat().map(n=>({id:n.id,midi:n.key,atQ:String(n.start),releaseQ:String(n.end),automatic:run.assignments[n.id]})),
-      before:trace.dfr.frames[trace.decisions[first].stateRef],paths,counts,samples,comparisons};
+      before:trace.dfr.frames[trace.decisions[first].stateRef],paths,counts,samples,comparisons,checks};
   }
   result.works[key]={title:doc.title,sourceHash:doc.sourceHash,summary:trace.summary,
     metrics:trace.dfr.metrics,windows:probes.map(window)};

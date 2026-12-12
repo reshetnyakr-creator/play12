@@ -49,7 +49,7 @@ function evaluateMove(state,records,held,layer,options) {
 export function exactReferenceSearch(contacts,{
   initial={},exit={},required=new Map(),blocked=new Map(),patternsForWindow,
   handProfile=experimentalProfile,evaluateTransition=contextualBeginnerTransitions,
-  secondsBetween,skillProfile,libraryEdge,externalLocks=[],dfr=false,allowPartial=false,octavePolicy='profile',maxChecks=200000,onRoute,onReject
+  secondsBetween,skillProfile,libraryEdge,externalLocks=[],dfr=false,allowPartial=false,octavePolicy='profile',maxChecks=200000,transitionFilter,onRoute,onReject
 }={}) {
   if (!Number.isSafeInteger(maxChecks)||maxChecks<1) throw Error('Invalid exact search budget');
   if ([...required.values()].some(f=>!isFinger(f))) throw Error('Invalid required fingering');
@@ -107,7 +107,9 @@ export function exactReferenceSearch(contacts,{
       const dfrEvidence=dfr?assessDfrLayer(makeHandState({hand:layer[0].hand,at:layer[0].start,shape:state.shape,
         active:held,last:state.last,profile:handProfile}),picked):null;
       const quality=movementEvidence(layer[0].hand,state,picked,held,motion.shape,handProfile);
-      for (const transition of choices.length?choices:[null]) {
+      const variants=(choices.length?choices:[null]).filter(t=>!transitionFilter||transitionFilter(t,index));
+      if (!variants.length) reject(index,'TRANSITION_FILTER','DIAGNOSTIC',path,records,motion.transitions);
+      for (const transition of variants) {
         const unverified=Boolean(physical.unknown||motion.fit.status==='UNKNOWN'||transition?.applicability==='UNKNOWN'||
           (!transition&&motion.unknown));
         visit(index+1,{active,shape:motion.shape,reach:motion.reach,
