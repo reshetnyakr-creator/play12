@@ -4,7 +4,7 @@ const fingers=[1,2,3,4,5];
 export const keyboard=Array.from({length:88},(_,index)=>21+index);
 const zones={NATURAL:'RELAXED',RELAXED:'RELAXED',COMFORTABLE:'COMFORTABLE',PASS:'COMFORTABLE',PRACTICAL:'PRACTICAL'};
 const pair=(a,b)=>a.key<b.key?{low:a,high:b}:{low:b,high:a};
-const contact=n=>({id:n.id,key:n.key,finger:n.finger,releaseQ:String(n.end)});
+const contact=n=>({id:n.id,key:n.key,finger:n.finger,releaseQ:n.end==null?null:String(n.end)});
 const confirmed=zone=>zone==='UNKNOWN'?'UNKNOWN':'CONFIRMED';
 
 export function makeHandState({hand,at,shape=[],active=[],last,groupId,profile,configurationId,
@@ -90,13 +90,17 @@ export function assessDfrLayer(state,notes,at=state.at) {
     return {status:'FAIL',reason:'ACTIVE_CONTACT_CONFLICT',entries:[]};
   const entries=notes.map(n=>reachability(state,n.finger,n.key,{at,lock:n.lock,target:n.id}));
   if (entries.some(e=>e.zone==='OUT_OF_RANGE')) return {status:'FAIL',reason:'OUTSIDE_CONFIGURATION',entries};
+  const joint=[];
   for(let i=0;i<all.length;i++) for(let j=i+1;j<all.length;j++) {
-    if (state.profile?.assessPair?.({hand:state.hand,...pair(all[i],all[j])})==='FORBIDDEN')
-      return {status:'FAIL',reason:'PAIR_LIMIT',entries};
+    const verdict=state.profile?.assessPair?.({hand:state.hand,...pair(all[i],all[j])});
+    if (verdict==='FORBIDDEN') return {status:'FAIL',reason:'PAIR_LIMIT',entries};
+    joint.push(zones[verdict]??'UNKNOWN');
   }
   const pose=state.profile?.assessPose?.({hand:state.hand,contacts:all,at,held:occupied});
   if (pose==='FORBIDDEN') return {status:'FAIL',reason:'WHOLE_HAND_LIMIT',entries};
-  return {status:!zones[pose]||entries.some(e=>e.zone==='UNKNOWN')?'UNKNOWN':'PASS',entries};
+  const evidence=[zones[pose]??'UNKNOWN',...joint,...entries.map(e=>e.zone)];
+  if (evidence.includes('UNKNOWN')) return {status:'UNKNOWN',entries};
+  return {status:'PASS',zone:evidence.includes('PRACTICAL')?'PRACTICAL':'COMFORTABLE',entries};
 }
 
 export function assessDfrTransition(profile,{candidate,from,to,held,time}) {
@@ -127,7 +131,7 @@ export function forecastDfr(initial,layers,{maxChecks=128,repeatConstraints=new 
         if (key&&bindings.has(key)&&bindings.get(key)!==signature) return null;
         const result=assessDfrLayer(state,notes,at);
         if(result.status==='UNKNOWN') uncertain=true;
-        if(result.status!=='PASS'||result.entries.some(e=>e.zone==='PRACTICAL')) return null;
+        if(result.status!=='PASS'||result.zone==='PRACTICAL') return null;
         const keysUsed=new Set(notes.map(n=>n.key)), fingersUsed=new Set(notes.map(n=>n.finger));
         const shape=[...state.shape.filter(n=>!keysUsed.has(n.key)&&!fingersUsed.has(n.finger)),...notes];
         const next=makeHandState({...state,at,shape,active:[...state.held,...notes],configurationId:undefined});

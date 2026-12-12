@@ -53,7 +53,7 @@ export function positionAndTransition(state, picked, held, layer, hand, options)
     ? assessDfrLayer(makeHandState({hand,at:layer[0].start,shape:state.shape,active:held,profile:options.handProfile}),picked)
     : null;
   const change = picked.length>0 && fit.status==='REQUIRES_CHANGE' && state.shape.length>0 &&
-    !(adaptation?.status==='PASS'&&adaptation.entries.every(e=>e.zone!=='PRACTICAL'));
+    !(adaptation?.status==='PASS'&&adaptation.zone==='COMFORTABLE');
   const shape = change ? uniqueMapping([...held,...picked]) : proposed;
   const reach = options.handProfile?.reach?.({hand,shape});
   if (!old || !picked.length) return {fit,shape,reach,change:false,transitions:[],unknown:0};
