@@ -1,3 +1,4 @@
+import {compareFpa,decideFpa,preparationRequirements,ready,transitionContract,verification} from './fpa.mjs';
 import {compareDfrRoutes,compareDfrTransitions,forecastEvidence,planDfrEvidence,targetHypotheses} from './dfr-decision.mjs';
 import {assessDfrLayer,assessDfrTransition,forecastDfr,makeHandState} from './dfr.mjs';
 import {automaticOctaveViolation,decisionEvidence,describeMovement,movementEvidence,nextFingerPotential} from './movement-evidence.mjs';
@@ -188,6 +189,28 @@ export function searchHand(contacts, blocked, options) {
   if (!Array.isArray(portions) || portions.length>8 ||
       portions.some(n=>!Number.isSafeInteger(n)||n<1)) throw Error('Invalid budget portions');
   const first=runSearch(contacts,blocked,options,portions);
+  if (options.fpa && !options.diagnosticRequired && !options.diagnosticTransitions &&
+      first.fpaCheckpoint && first.results.every(row=>row.finger!=null)) {
+    const {index,state}=first.fpaCheckpoint;
+    const allowance=Math.min(first.recovery.limit-first.search.visited,2048);
+    if(allowance>0) {
+      const candidate=runSearch(contacts,blocked,{...options,fpaReplay:true,
+        startAt:{index,state},maxStates:allowance},[]);
+      const left=fpaHandRoute(first,'PRIMARY'), right=fpaHandRoute(candidate,'RESTORED');
+      const comparison=compareFpa(left,right);
+      const decision=decideFpa([left,right]);
+      const selected=right.complete&&decision.selected==='RESTORED'&&comparison.direction===-1?candidate:first;
+      const event={type:'FPA_QUALITY_REVIEW',checkpoint:index-1,visited:candidate.search.visited,
+        assignments:state.records.map(n=>({id:n.id,finger:n.finger})),comparison,
+        reason:selected===candidate?decision.reason:'TECHNICAL_FALLBACK',
+        selected:selected===candidate?'RESTORED':'PRIMARY',complete:right.complete};
+      return {...selected,fpaCheckpoint:undefined,search:{...selected.search,
+        visited:first.search.visited+candidate.search.visited,peak:Math.max(first.search.peak,candidate.search.peak)},
+        fpa:{...selected.fpa,decision:event},recovery:{...selected.recovery,limit:first.recovery.limit,
+          portionsUsed:first.recovery.portionsUsed,events:[...first.recovery.events,event]}};
+    }
+  }
+  delete first.fpaCheckpoint;
   if (!options.replayRepeatConflict || first.recovery?.terminalBlocker?.reason!=='FE10_CONFLICT' ||
       (options.diagnosticRequired||options.diagnosticTransitions)) return first;
 
@@ -207,11 +230,25 @@ export function searchHand(contacts, blocked, options) {
   const diagnostic={type:'FE10_ALTERNATIVE_TRAVERSAL',selected:secondWins?'REPLAY':'INITIAL',
     original:{visited:first.search.visited,assigned:assigned(first),blocker:first.recovery.terminalBlocker},
     replay:{visited:second.search.visited,assigned:assigned(second),blocker:second.recovery.terminalBlocker,rank:replayFields}};
-  return {...best,search:{...best.search,visited:first.search.visited+second.search.visited,
+  return {...best,fpaCheckpoint:undefined,search:{...best.search,visited:first.search.visited+second.search.visited,
     pruned:first.search.pruned+second.search.pruned,peak:Math.max(first.search.peak,second.search.peak)},
     recovery:{...best.recovery,events:[...first.recovery.events,diagnostic,...second.recovery.events],
       alternativeTraversal:diagnostic,limit:first.recovery.limit-unspent+second.recovery.limit,
       portionsUsed:first.recovery.portionsUsed+second.recovery.portionsUsed+Number(unspent<=0)}};
+}
+
+function fpaHandRoute(result,id) {
+  const complete=!result.recovery?.terminalBlocker&&result.results.every(row=>row.finger!=null);
+  const facts=result.decisionLayers.flatMap(layer=>{
+    const attack=layer.attackRefs.join('+');
+    return [
+      {id:attack+':active-comfort',criteria:['K01'],value:layer.physical.unknown?null:layer.physical.discomfort??0},
+      {id:attack+':retained-comfort',criteria:['K01'],
+        value:layer.movementEvidence?.positionalUnknown?null:layer.movementEvidence?.positionalDiscomfort??0}
+    ];
+  });
+  return {id,complete,scope:result.results.map(row=>[row.contact.id,String(row.contact.end),row.contact.lock??null]),
+    open:result.decisionLayers.some(layer=>layer.fpa?.checks.some(check=>check.status!=='PASS')),facts};
 }
 
 function runSearch(contacts,blocked,options,portions) {
@@ -290,7 +327,20 @@ export function* searchHandSteps(contacts, blocked, options) {
   const rank = options.rank??(cost=>cost);
   const initialCost = rank(Array(options.movementQuality?18:12).fill(0));
   let beam = [{cost:initialCost,active:[],shape:[],patterns:new Map(),plan:[],commitments:new Map(),arpEvidence:new Map(),group:0}];
-  let visited=0, pruned=0, peak=1, truncatedAt=null, index=0, stoppedReason=null, stopDecisions=[];
+  let visited=0, pruned=0, peak=1, truncatedAt=null, index=options.startAt?.index??0, stoppedReason=null, stopDecisions=[];
+  if(options.startAt) beam=[options.startAt.state];
+  const fpaStats={directChecked:0,mandatoryFiltered:0,archived:0,lostToCap:0,alternatives:0,reviewed:0};
+  const readinessMemo=new WeakMap();
+  function screen(state,note,finger,at) {
+    let cache=readinessMemo.get(state);
+    if(!cache){cache=new Map();readinessMemo.set(state,cache);}
+    const id=note.id+':'+finger+':'+String(at)+':'+String(note.start);
+    if(!cache.has(id)){
+      fpaStats.directChecked++;
+      cache.set(id,ready({...state,hand:note.hand},{finger,key:note.key,event:note.id,at,deadline:note.start},options.handProfile));
+    }
+    return cache.get(id);
+  }
   const lockedContacts = contacts.filter(n=>n.lock!=null&&!blocked.has(n.id));
   const futureLocks = new Map(lockedContacts.length ? layers.map(layer=>[layer,lockedContacts.filter(lock=>
     lock.start.cmp(layer[0].start)>0 && layer.some(n=>n.end.cmp(lock.start)>0))]) : []);
@@ -482,6 +532,12 @@ export function* searchHandSteps(contacts, blocked, options) {
         }
         for (const records of choice.records?[choice.records]:placements(layer,held,blocked)) {
           if (watched.size) watch(index,'GENERATED',state,records);
+          if(options.fpa&&!choice.move&&held.length&&records.some(n=>n.finger!=null&&
+            screen(state,n,n.finger,n.start).evidence?.source==='MUSICAL_OBLIGATION')) {
+            fpaStats.mandatoryFiltered++;
+            diagnostics.add('ACTIVE_CONTACT_CONFLICT');
+            continue;
+          }
           const checked = choice.move??(yield* inspectBudgeted(state,records,held,layer));
           if (watched.size) watch(index,checked.status,state,records,{reasons:checked.reasons.map(r=>r.code)});
           if (checked.status==='BUDGET') {truncatedAt=index;stopDecisions=choice.attempts;break budget;}
@@ -665,13 +721,17 @@ export function* searchHandSteps(contacts, blocked, options) {
     if (!options.exhaustive) {
       const seen = new Set();
       distinct = next.filter(state=>{
-        const key = JSON.stringify([...continuationKey(state),state.plan.map(move=>move.records.map(n=>n.finger)),
+        const key = JSON.stringify([...continuationKey(state),...(options.fpa?[...state.commitments].map(([at,required])=>[at,[...required]]):[]),state.plan.map(move=>move.records.map(n=>n.finger)),
           [...state.arpEvidence].map(([id,e])=>[id,e.variant??e.reasonCode])]);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
       });
       pruned += Math.max(0,distinct.length-width);
+      if(options.fpa&&distinct.length>width){
+        fpaStats.archived+=Math.min(reserveLimit,distinct.length-width);
+        fpaStats.lostToCap+=Math.max(0,distinct.length-width-reserveLimit);
+      }
       if (recover && distinct.length>width) {
         const archived = distinct.slice(width,width+reserveLimit);
         const markArchived = state=>{
@@ -757,6 +817,20 @@ export function* searchHandSteps(contacts, blocked, options) {
   const route=[];
   for (let s=beam[0];s.prev;s=s.prev) route.push(s);
   route.reverse();
+  let fpaCheckpoint;
+  if(options.fpa&&!options.fpaReplay&&index===layers.length&&layers.length<=256) {
+    // Existing reserve can be reopened after a complete solution. Prefer an
+    // earlier context which still has a library target, while bounding replay.
+    for(const [at,reserve] of [...reserves].reverse()) {
+      if(!future[at]||at>=layers.length-2) continue;
+      const state=reserve.ready.find(row=>row.prev===route[at]?.prev&&row.records.every(n=>n.finger!=null)&&
+        row.records.some((n,i)=>n.finger!==route[at].records[i]?.finger));
+      if(state){fpaCheckpoint={index:at+1,state};break;}
+    }
+  }
+  const closedLibrary=route.flatMap(state=>state.attempts)
+    .filter(row=>row.status==='APPLIED');
+
   const results=[],transitions=[],patternExceptions=[], patternOccurrences=[], libraryDecisions=[], decisionLayers=[];
   const chosenDecisions = traceIndexes.size ? route.flatMap(state=>state.attempts) : [];
   for (const [index,state] of route.entries()) {
@@ -824,6 +898,29 @@ export function* searchHandSteps(contacts, blocked, options) {
         active:state.prev.active,last:state.prev.last,played:state.picked}}:{}),
       testedAlternatives:[...state.sampled.values()], physical:state.physical, ...(state.quality?{movementEvidence:state.quality,...(options.preserveCoverage?{observations:
         describeMovement(contacts[0].hand+':'+state.records[0].start,state.physical,state.quality,state.motion)}:{})}:{}), positionFit:state.motion.fit, preparation:state.prep, ...(state.potential?{nextFingerPotential:state.potential}:{}),
+      ...(options.fpa?{fpa:(()=>{
+        const event=state.records[0];
+        const next=future[index];
+        const goals=next?layers[next.index].flatMap(note=>next.pose.filter(p=>p.key===note.key)
+          .map(p=>({...note,finger:p.finger}))):[];
+        const query=state.picked.map(n=>screen(state.prev,n,n.finger,n.start));
+        const prepare=preparationRequirements(next?.id,goals,next?.index);
+        const checks=[
+          verification('MUSICAL',state.records.every(n=>n.finger!=null)?'PASS':'FAIL','CANONICAL_CONTACTS'),
+          verification('PHYSICAL',state.physical.unknown||state.motion.fit.status==='UNKNOWN'?'UNKNOWN':'PASS','HAND_PROFILE'),
+          verification('TIMING',state.motion.unknown?'UNKNOWN':'PASS','MUSICAL_TIME'),
+          verification('PEDAGOGICAL',state.motion.selected?'UNKNOWN':'PASS','BEGINNER')
+        ];
+        return {event:event.id,phase:'ATTACK',atQ:String(event.start),profile:options.handProfile?.version??'author-1',
+          active:state.active.map(n=>({id:n.id,key:n.key,owner:n.finger,release:String(n.end)})),
+          landmarks:state.shape.map(n=>({key:n.key,finger:n.finger,obligatory:state.active.some(c=>c.id===n.id)})),
+          group:groupId,openStructures:(structures.motorCandidates??[]).filter(m=>m.attackRefs.includes(event.id)).map(m=>m.id),
+          repeat:[...state.patterns],last:state.last?.id,checks,ready:query,
+          requirements:prepare.map(r=>({...r,deadline:String(r.deadline),
+            readiness:screen(state,r,r.finger,event.start)})),
+          transitions:state.motion.transitions.map(tr=>transitionContract(tr,{ready:query,
+            window:tr.dfr?.L3?.time,requirements:[]}))};
+      })()}:{}),
       transitions:state.motion.transitions, rejectedReasons:[...state.diagnostics],
       libraryDecisions:state.attempts,...(state.contextualLibrary?{contextualLibrary:state.contextualLibrary}:{}), cumulativeOrder:state.cost
     });
@@ -845,7 +942,10 @@ export function* searchHandSteps(contacts, blocked, options) {
       options.traceLayers&&((truncatedAt==null&&offset>0)||(recover&&truncatedAt!=null&&index+offset>truncatedAt))?'UPSTREAM_UNRESOLVED':stoppedReason)});
   for (const [id,index] of traceIndexes) if (index>=route.length)
     traces[id]={...traces[id],status:truncatedAt!=null?'SEARCH_BUDGET':stoppedReason,layer:index};
-  return {results,...(traceIds.size?{addressed:traces}:{}),
+  const fpa=options.fpa?{stats:fpaStats,decision:{reason:'TECHNICAL_FALLBACK',
+    complete:false,scope:'BOUNDED_SEARCH',possibleLibrarySources:[...new Set(closedLibrary.map(row=>row.candidateId))]},
+    deferred:['TR06'],openChecks:decisionLayers.reduce((sum,layer)=>sum+layer.fpa.checks.filter(check=>check.status!=='PASS').length,0)}:null;
+  return {results,...(fpa?{fpa,fpaCheckpoint}:{}),...(traceIds.size?{addressed:traces}:{}),
     ...(options.functionalDfr?{dfrUsage}:{}),...(watched.size?{routeAudit:Object.fromEntries(watched)}:{}),libraryDecisions:[...libraryDecisions,...stopDecisions.map(d=>d.status==='APPLIED'?{...d,status:'FEASIBLE_UNCOMMITTED'}:d)],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,
     structures:{chords:[...structures.chords].map(([id,c])=>({id,matches:c.length})),arpeggios:structures.arps,brokenChords:structures.broken},
     ...(options.traceLayers?{motorCandidates:structures.motorCandidates,decisionLayers}:{}),
