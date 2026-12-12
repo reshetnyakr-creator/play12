@@ -48,6 +48,7 @@ for(const doc of selected.values()) {
       canonicalLockOmissions:canon.filter(c=>c.lock!=null&&run.contactAssignments[c.id]==null).map(c=>c.id),
       canonicalLockViolations:canon.filter(c=>c.lock!=null&&run.contactAssignments[c.id]!=null&&run.contactAssignments[c.id]!==c.lock).map(c=>c.id),
       hands:{}};
+    if (run.decisionTrace?.dfr) metric.dfr=run.decisionTrace.dfr.metrics;
     for(const [hand,d] of Object.entries(run.diagnostics)) {
       const signatures=new Map();
       for(const row of d.patternOccurrences) {
