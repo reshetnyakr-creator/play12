@@ -522,6 +522,10 @@ export function* searchHandSteps(contacts, blocked, options) {
           {...d,status:'PARTIAL_TEMPLATE_BYPASSED'}:d),marks:new Map(state.arpEvidence),
           plan:[],commitments:new Map()});
       }
+      if(options.fpa&&layers.length<=256&&!initialChoice.budget) {
+        const overlap=yield* prioritize.competingCoverages(index,state,initialChoice.attempts.find(row=>row.status==='APPLIED'));
+        if(overlap) choices.push(...overlap);
+      }
       for (const choice of choices) {
         if(choice.fpaDeferred) fpaStats.deferredByContext++;
         if (choice.budget) {
@@ -595,7 +599,9 @@ export function* searchHandSteps(contacts, blocked, options) {
           next.push({cost,...position,patterns:registeredPatterns,plan:choice.plan,commitments:choice.commitments,
             arpEvidence:marks,attempts:choice.attempts,group,prev:state,records,picked,evidence,motion,physical,pattern,different,
             omissionReasons:choice.marks,prep,quality,potential,localCost,contextualLibrary:choice.context,
-            fpaDeferred:choice.fpaDeferred});
+            fpaDeferred:choice.fpaDeferred,
+            ...(options.fpa?{origins:[...new Set(choice.attempts.map(row=>row.candidateId).concat(evidence.map(fact=>
+              fact.provenance?.rowId??fact.kind)))]}:{})});
         }
         if (choice.comparisonStopped) {truncatedAt=index;break budget;}
       }
@@ -722,12 +728,18 @@ export function* searchHandSteps(contacts, blocked, options) {
     // histories that differ only in completed notes and their output metadata.
     let distinct = next;
     if (!options.exhaustive) {
-      const seen = new Set();
+      const seen = new Map();
       distinct = next.filter(state=>{
         const key = JSON.stringify([...continuationKey(state),...(options.fpa?[...state.commitments].map(([at,required])=>[at,[...required]]):[]),state.plan.map(move=>move.records.map(n=>n.finger)),
           [...state.arpEvidence].map(([id,e])=>[id,e.variant??e.reasonCode])]);
-        if (seen.has(key)) return false;
-        seen.add(key);
+        if (seen.has(key)) {
+          if(options.fpa) {
+            const prior=seen.get(key);
+            prior.origins=[...new Set([...prior.origins,...state.origins])];
+          }
+          return false;
+        }
+        seen.set(key,state);
         return true;
       });
       pruned += Math.max(0,distinct.length-width);
@@ -921,7 +933,7 @@ export function* searchHandSteps(contacts, blocked, options) {
         return {event:event.id,phase:'ATTACK',atQ:String(event.start),profile:options.handProfile?.version??'author-1',
           active:state.active.map(n=>({id:n.id,key:n.key,owner:n.finger,release:String(n.end)})),
           landmarks:state.shape.map(n=>({key:n.key,finger:n.finger,obligatory:state.active.some(c=>c.id===n.id)})),
-          group:groupId,openStructures:(structures.motorCandidates??[]).filter(m=>m.attackRefs.includes(event.id)).map(m=>m.id),
+          group:groupId,origins:state.origins,openStructures:(structures.motorCandidates??[]).filter(m=>m.attackRefs.includes(event.id)).map(m=>m.id),
           repeat:[...state.patterns],last:state.last?.id,checks,ready:query,
           requirements:prepare.map(r=>({...r,deadline:String(r.deadline),
             readiness:screen(state,{id:r.event,start:r.deadline,key:r.key,hand:event.hand},r.finger,event.start)})),

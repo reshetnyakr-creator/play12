@@ -181,5 +181,31 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
     }
     return choices;
   };
+  choose.competingCoverages = function* (index,state,selected) {
+    if(state.plan.length||state.commitments.size) return [];
+    const simultaneous=starts.get(index)??[];
+    if(simultaneous.length<2||!selected) return [];
+    const alternatives=[];
+    for(const segment of simultaneous) {
+      if(segment.id===selected.structureId) continue;
+      for(const candidate of segment.candidates) {
+        const ids=segment.ids.slice(candidate.offset,candidate.offset+candidate.fingers.length);
+        const {required}=addRequirement(state.commitments,ids,candidate.fingers);
+        if(!required) continue;
+        const result=yield* prove(index,Math.max(...required.keys()),state,required);
+        if(result.status==='BUDGET') return null;
+        if(result.status!=='APPLIED'||result.plan.some(step=>step.records.some(n=>n.finger==null))) continue;
+        const row=decision(segment.id,candidate,result);
+        const marks=new Map(state.arpEvidence);
+        for(const id of ids) marks.set(id,{kind:row.kind,rank:row.rank,provenance:row.provenance,
+          structureId:row.structureId,variant:row.candidateId});
+        alternatives.push({records:result.plan[0].records,move:result.plan[0],plan:result.plan.slice(1),marks,
+          commitments:new Map([...required].filter(([at])=>at>index)),attempts:[row],
+          fpaDeferred:true,context:{outcome:'LIBRARY_COVERAGE_CONFLICT',primary:selected.structureId,other:segment.id}});
+        break;
+      }
+    }
+    return alternatives;
+  };
   return choose;
 }
