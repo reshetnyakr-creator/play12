@@ -1,3 +1,4 @@
+import {automaticOctaveViolation,movementEvidence} from './movement-evidence.mjs';
 import {contextualChoices} from './contextual-priority.mjs';
 import {intervalPair} from './libraries.mjs';
 import {assessPose, evaluateTransition} from './model.mjs';
@@ -218,6 +219,10 @@ export function* searchHandSteps(contacts, blocked, options) {
     const physical = picked.length ? assessPose(layer[0].hand,[...held,...picked],options.handProfile) : {};
     if (physical.reason) return {status:'REJECTED',reasons:[{at:String(layer[0].start),code:physical.reason,
       held:held.map(n=>({id:n.id,finger:n.finger,key:n.key}))}]};
+    if (options.movementQuality) {
+      const ids=automaticOctaveViolation(layer[0].hand,[...held,...picked]);
+      if (ids) return {status:'REJECTED',reasons:[{at:String(layer[0].start),code:'BEGINNER_OCTAVE_FINGERING_VIOLATION',ids}]};
+    }
     let motion = positionAndTransition(state,picked,held,layer,layer[0].hand,library&&options.evaluateTransition?{...options,library:true}:options);
     const reasons = [];
     if (motion.reason==='TRANSITION_UNMODELLED' && options.mode!=='strict') {
@@ -228,7 +233,9 @@ export function* searchHandSteps(contacts, blocked, options) {
       reasons:[{at:String(layer[0].start),code:motion.reason,from:state.last?.id,to:picked[0]?.id,transitions:motion.transitions}]};
     if ((physical.unknown || motion.fit.status==='UNKNOWN') && options.mode==='strict') return {status:'UNRESOLVED',reasons:[{at:String(layer[0].start),code:'UNKNOWN_GEOMETRY'}]};
     if (library && physical.unknown) reasons.push({at:String(layer[0].start),code:'UNKNOWN_GEOMETRY'});
-    return {status:'APPLIED',reasons,records,picked,physical,motion,position:{patterns:carried,active:[...held,...picked],shape:motion.shape,
+    const quality=options.movementQuality
+      ? movementEvidence(layer[0].hand,state,picked,held,motion.shape,options.handProfile) : null;
+    return {status:'APPLIED',reasons,records,picked,physical,motion,quality,position:{patterns:carried,active:[...held,...picked],shape:motion.shape,
       reach:motion.reach,last:picked.at(-1)??state.last}};
   }
   const traceIds = new Set((options.diagnosticNoteIds??[]).slice(0,12));
@@ -283,7 +290,7 @@ export function* searchHandSteps(contacts, blocked, options) {
             sampled.get(key).count++;
           }
           if (checked.status!=='APPLIED') {diagnostics.add(checked.reasons[0].code);continue;}
-          const {picked,physical,motion,position} = checked;
+          const {picked,physical,motion,quality,position} = checked;
           if (options.exactRepeats && pattern) {
             const prior=state.patterns.get(pattern.key+'#'+pattern.phase);
             if(prior!=null && prior!==records.map(n=>n.finger??0).join('')) {
@@ -313,13 +320,15 @@ export function* searchHandSteps(contacts, blocked, options) {
             choice.contextRank+accepted.filter(d=>d.structureId!==choice.context.structureId).reduce((sum,d)=>sum+d.rank,0);
           const cost = (options.rank??(cost=>cost))([records.filter(n=>n.finger==null && n.lock!=null).length,
             fallbacks+unresolved.length,templateRank,records.length-picked.length,
-            Number(different),physical.discomfort??0,prep.cost,motion.fit.softStretch,motion.unknown,Number(motion.change),libraryMiss,libraryRank])
+            Number(different),physical.discomfort??0,prep.cost,motion.fit.softStretch,motion.unknown,Number(motion.change),libraryMiss,libraryRank,
+            quality?.positionalDiscomfort??0,quality?.comfortExtension??0,quality?.octaveDeviation??0,
+            quality?.sameFingerRelocation??0,quality?.positionalUnknown??0])
             .map((value,i)=>value+state.cost[i]);
           const marks = new Map(choice.marks);
           for (const n of records) marks.delete(n.id);
           next.push({cost,...position,patterns:registeredPatterns,plan:choice.plan,commitments:choice.commitments,
             arpEvidence:marks,attempts:choice.attempts,group,prev:state,records,picked,evidence,motion,physical,pattern,different,
-            omissionReasons:choice.marks,prep,contextualLibrary:choice.context});
+            omissionReasons:choice.marks,prep,quality,contextualLibrary:choice.context});
         }
         if (choice.comparisonStopped) {truncatedAt=index;break budget;}
       }
@@ -481,7 +490,7 @@ export function* searchHandSteps(contacts, blocked, options) {
       const held=state.prev.active.filter(n=>n.end.cmp(contact.start)>0);
       trace.selected=state.records.find(n=>n.id===contact.id)?.finger;
       trace.ranking=state.cost.map((value,i)=>value-state.prev.cost[i]);
-      trace.rankingFields=['lockMiss','structureMiss','libraryRank','missing','patternChange','activeDiscomfort',
+      trace.rankingFields=options.rankingFields??['lockMiss','structureMiss','libraryRank','missing','patternChange','activeDiscomfort',
         'preparation','positionStretch','unknownTransition','positionChange','intervalMiss','intervalRank'];
       const evidence=state.picked.map((n,i)=>[n.id,state.evidence[i]]).find(([id])=>id===contact.id)?.[1];
       trace.selectedEvidence=evidence;
@@ -500,6 +509,7 @@ export function* searchHandSteps(contacts, blocked, options) {
         candidate.position=checked.motion?.fit;
         candidate.incoming=checked.motion?.transitions;
         candidate.active=checked.physical;
+        if (checked.quality) candidate.movementEvidence=checked.quality;
         if (checked.position && upcoming) {
           candidate.preparation=preparation(contact.hand,checked.position.shape,upcoming,options.handProfile);
           const entry=layers[upcoming.index];
@@ -531,7 +541,7 @@ export function* searchHandSteps(contacts, blocked, options) {
       priorContacts:state.prev.active.filter(n=>n.end.cmp(state.records[0].start)>0)
         .map(n=>({id:n.id,key:n.key,finger:n.finger,end:String(n.end)})),
       selected:state.records.map(n=>({id:n.id,finger:n.finger})),
-      testedAlternatives:[...state.sampled.values()], physical:state.physical, positionFit:state.motion.fit, preparation:state.prep,
+      testedAlternatives:[...state.sampled.values()], physical:state.physical, ...(state.quality?{movementEvidence:state.quality}:{}), positionFit:state.motion.fit, preparation:state.prep,
       transitions:state.motion.transitions, rejectedReasons:[...state.diagnostics],
       libraryDecisions:state.attempts,...(state.contextualLibrary?{contextualLibrary:state.contextualLibrary}:{}), cumulativeOrder:state.cost
     });

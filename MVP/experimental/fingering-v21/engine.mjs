@@ -5,9 +5,12 @@ import manifest from '../fingering-v2/data/manifest.json' with {type:'json'};
 import {recognize} from './recognition.mjs';
 import {experimentalProfile, profileInfo, fingerPotential} from './profile.mjs';
 
-export const VERSION='2.1.3-experimental';
+export const VERSION='2.1.4-experimental';
 export const PROFILE='experimental-v21';
 const deferred=['TR06','PEDAL_PLANNING','COMPLEX_ORNAMENTS','HAND_CROSSING','SKILL_BANK','ANTICIPATORY_HAND_STATE'];
+const rankingFields=['manual','libraryTier','libraryRank','missing','activeDiscomfort',
+  'octaveDeviation','positionalDiscomfort','comfortExtension','sameFingerRelocation',
+  'positionalUnknown','preparation','unknownTransition'];
 const verdict={UNSUPPORTED:'NOT_EVALUATED'};
 export function beginnerTransitions(from,to,contacts,time,context) {
   return evaluateTransition(from,to,contacts,time,context).map(t=>{
@@ -21,6 +24,21 @@ export function beginnerTransitions(from,to,contacts,time,context) {
       return {...t,eligible:false,applicability:'UNKNOWN',reasons:[...t.reasons,'TR05_PREPARATION_NOT_ESTABLISHED']};
     return reason ? {...t,applicability:'FAIL',reasons:[...t.reasons,reason]} : t;
   }).map(t=>({...t,applicability:verdict[t.applicability]??t.applicability}));
+}
+
+// FE–14: a non-library crossing remains visible as a candidate. A
+// confirmed crossing is a fallback only if the move has no simpler route.
+export function contextualBeginnerTransitions(from,to,contacts,time,context) {
+  const rows=beginnerTransitions(from,to,contacts,time,context);
+  if (context.library || ![from.contact.finger,to.contact.finger].includes(1)) return rows;
+  const simple=rows.some(row=>['TR01','TR02'].includes(row.TR)&&['PASS','UNKNOWN'].includes(row.applicability));
+  const crossing=evaluateTransition(from,to,contacts,time,context).find(row=>row.TR==='TR03');
+  if (crossing.applicability==='FAIL') return rows.map(row=>row.TR==='TR03'?crossing:row);
+  const variant=to.contact.finger===1?'TR03-A':'TR03-B';
+  const eligible=!simple&&crossing.applicability==='PASS';
+  return rows.map(row=>row.TR==='TR03'?{...crossing,variant,eligible,
+    reasons:[...crossing.reasons,...(simple?['SIMPLER_TRANSFER_AVAILABLE']:
+      eligible?[]:['NON_LIBRARY_CROSSING_NOT_CONFIRMED'])]}:row);
 }
 
 // Older backups can omit fermata data and mark a valid tie start unsupported.
@@ -67,10 +85,10 @@ export function calculateV21(editor,score,locks={},options={}) {
   const handProfile=options.handProfile??experimentalProfile;
   const beamWidth=options.beamWidth??16;
   const run=calculateExperimental(editor,score,locks,{...options,beamWidth,handProfile,
-    searchHand,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:beginnerTransitions,
+    searchHand,movementQuality:true,rankingFields,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:contextualBeginnerTransitions,
     // Preserve locks and library tiers, then completeness and observed discomfort.
     // Remaining equal paths use stable enumeration; no sum of K criteria.
-    rank:c=>[c[0],c[1],c[2],c[3],c[5],c[6],c[8]]
+    rank:c=>[c[0],c[1],c[2],c[3],c[5],c[14],c[12],c[13],c[15],c[16],c[6],c[8]]
   });
   const attacks={}, decisions={}, motorCandidates={}, groups={}, states=[];
   const rawEvents=new Map(editor.events(score).map(n=>[n.id,n]));
@@ -115,7 +133,7 @@ export function calculateV21(editor,score,locks={},options={}) {
     policy:{width:beamWidth,budgetPerHand:options.maxStates??1000000,
       exactRepeats:'fixed non-overlapping three-layer windows, exact timing and pitches',
       libraryPriority:'primary unless an equally feasible contextual route strictly improves the measured evidence',
-      rank:['manual','libraryTier','libraryRank','missing','activeDiscomfort','preparation','unknownTransition'],
+      rank:rankingFields,
       search:options.exhaustive?'exhaustive candidate traversal':'bounded beam with recovery',
       budgetPortions:options.budgetPortions??[],
       unknownTiming:'no universal threshold',skillRatio:'experimental, not a filter'},

@@ -1,14 +1,20 @@
 // The experiment uses a componentwise comparison, with no conversion of
 // uncertainty, discomfort, and movement into a single score.
 const complete = move=>move?.status==='APPLIED' && move.records.every(note=>note.finger!=null);
+const dimensions=['activeDiscomfort','activeUnknown','positionalDiscomfort','comfortExtension','octaveDeviation',
+  'sameFingerRelocation','positionalUnknown','transitionRequired','transitionUnknown'];
+const zero=dimensions.map(()=>0);
 const figures = move=>[move.physical.discomfort??0,move.physical.unknown??0,
-  Number(move.motion.change),Number(move.motion.transitions.length>0),move.motion.unknown];
+  move.quality?.positionalDiscomfort??0,move.quality?.comfortExtension??0,move.quality?.octaveDeviation??0,
+  move.quality?.sameFingerRelocation??0,move.quality?.positionalUnknown??0,
+  Number(move.motion.change||move.motion.transitions.length>0),move.motion.unknown];
+const comfortColumns=7;
 const sum = (a,b)=>a.map((value,i)=>value+b[i]);
 const signature = move=>move.records.map(note=>note.finger).join('');
 const heldSignature = notes=>JSON.stringify(notes.map(note=>[note.id,note.finger]));
 
 function evidence(plan,edge) {
-  return [figures(plan[0]),plan.slice(1).map(figures).reduce(sum,[0,0,0,0,0]),edge?figures(edge):[0,0,0,0,0]];
+  return [figures(plan[0]),plan.slice(1).map(figures).reduce(sum,zero),edge?figures(edge):zero];
 }
 
 const noWorse = (a,b)=>a.every((value,i)=>value<=b[i]);
@@ -17,7 +23,7 @@ const better = (a,b)=>noWorse(a,b)&&a.some((value,i)=>value<b[i]);
 function dominates(a,b) {
   // Comfort and physical evidence must hold at each phase. A required
   // movement can move between phases if the whole phrase is simpler.
-  const comparable = a.every((phase,p)=>noWorse(phase.slice(0,2),b[p].slice(0,2)));
+  const comparable = a.every((phase,p)=>noWorse(phase.slice(0,comfortColumns),b[p].slice(0,comfortColumns)));
   return comparable && better(a.reduce(sum),b.reduce(sum));
 }
 
@@ -66,7 +72,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
     return [{...primary,context:{outcome:baseline.length?'REFERENCE_AT_LOWER_BOUND':'EXIT_UNRESOLVED',
       structureId:subject.structureId,baseline}}];
 
-  let frontier=[{plan:[],position:state,criteria:[0,0,0,0,0]}];
+  let frontier=[{plan:[],position:state,criteria:zero}];
   for (let at=index;at<=end;at++) {
     const layer=layers[at], next=[];
     for (const branch of frontier) {
@@ -92,6 +98,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
   const candidates=[...variants,...frontier];
   const alternatives=[], comparisons=[];
   const primaryPlan=reference.map(signature).join('/');
+  const baselinePlanComfort=reference.map(move=>figures(move).slice(0,comfortColumns));
   for (const {plan,decision,marks} of candidates) {
     if (plan.length!==reference.length || !plan.every(complete) || plan.map(signature).join('/')===primaryPlan) continue;
     const outgoing=yield* exits(plan.at(-1).position);
@@ -101,7 +108,8 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
       const reference=baseline.find(row=>row.exit===exitFinger && row.held===heldSignature(held) && row.library===library);
       const observed=evidence(plan,move);
       return reference?{exit:exitFinger,library,alternative:observed,primary:reference.evidence,
-        dominates:dominates(observed,reference.evidence)}:null;
+        dominates:dominates(observed,reference.evidence) && plan.every((step,i)=>
+          noWorse(figures(step).slice(0,comfortColumns),baselinePlanComfort[i]))}:null;
     }).filter(Boolean);
     const witness=comparisonsForPlan.find(row=>row.dominates);
     const contextual={candidateId:decision?.candidateId??null, fingers:plan.map(signature),
@@ -116,7 +124,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
       commitments:new Map(),marks:marks??new Map(state.arpEvidence),attempts,context:contextual,contextRank:subject.rank});
   }
   const context={structureId:subject.structureId,primaryCandidate:subject.candidateId,
-    dimensions:['activeDiscomfort','activeUnknown','positionChange','transitionRequired','transitionUnknown'],
+    dimensions,
     phases:['entry','interior','exit'],baseline,comparisons};
   return [{...primary,context:{...context,outcome:'PRIMARY_RETAINED_IN_SEARCH'}},
     ...alternatives.slice(0,width).map(choice=>({...choice,context:{...context,outcome:'CONTEXTUAL_ALTERNATIVE',
