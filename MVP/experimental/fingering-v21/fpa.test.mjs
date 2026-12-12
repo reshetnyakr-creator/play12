@@ -152,6 +152,10 @@ test('FPA–T14 complete window invariant under order and budget portions',()=>{
 });
 test('FPA–T15 exact archived Happy Birthday probes and joint FE–10',{skip:!process.env.PLAY12_FPA_BACKUP},()=>{
   const doc=loadHappyBirthday(process.env.PLAY12_FPA_BACKUP);
+  const automatic=calculateV21(editor,doc.score,doc.manual,settings);
+  assert.equal(automatic.decisionTrace.fpa.hands.R.decision.type,'FPA_QUALITY_REVIEW');
+  assert(automatic.decisionTrace.fpa.hands.R.decision.visited>0);
+  assert.equal(automatic.decisionTrace.summary.assignedAttacks,128);
   for(const [label,joint,count,path] of [['A',false,117,null],['A',true,128,'4155423211542'],
     ['B',true,128,'4155423211531'],['C',true,128,'4155312311531']]){
     const result=calculateV21(editor,doc.score,doc.manual,{...settings,diagnosticRequired:diagnosticConstraint(doc,label,joint)});

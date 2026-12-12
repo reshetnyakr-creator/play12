@@ -63,6 +63,20 @@ export function verification(domain,status,source,code=null) {
   return {domain,status,source,code};
 }
 
+export function rejectionEvidence(code) {
+  if(code==='BEGINNER_OCTAVE_FINGERING_VIOLATION'||code==='BEGINNER_EXCLUDED')
+    return verification('PEDAGOGICAL','FAIL','BEGINNER',code);
+  if(code==='UNKNOWN_TIME') return verification('TIMING','UNKNOWN','SCORE_TIME',code);
+  if(code==='UNKNOWN_GEOMETRY') return verification('PHYSICAL','UNKNOWN','HAND_PROFILE',code);
+  if(code==='HAND_LIMIT') return verification('PHYSICAL','FAIL','HAND_PROFILE',code);
+  if(code==='ACTIVE_CONTACT_CONFLICT') return verification('MUSICAL','FAIL','CANONICAL_CONTACTS',code);
+  if(code==='FE10_CONFLICT'||code==='LOCK_CONFLICT'||code==='INVALID_INPUT')
+    return verification('MUSICAL','FAIL',code==='FE10_CONFLICT'?'FE10':code==='LOCK_CONFLICT'?'MANUAL_LOCK':'SOURCE',code);
+  if(code==='SEARCH_BUDGET'||code==='UPSTREAM_UNRESOLVED')
+    return verification('SEARCH','NOT_EVALUATED','BEAM',code);
+  return verification('TRANSITION','UNKNOWN','SEARCH_CANDIDATE',code);
+}
+
 export function transitionContract(tr,{ready:prepared=[],requirements=[],simpler='UNKNOWN',window=null}={}) {
   const preconditions=[verification('PHYSICAL',tr?.applicability??'NOT_EVALUATED','TRANSITION_MODEL'),
     verification('PEDAGOGICAL','PASS','BEGINNER')];

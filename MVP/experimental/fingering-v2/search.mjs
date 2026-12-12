@@ -1,4 +1,4 @@
-import {compareFpa,decideFpa,preparationRequirements,ready,transitionContract,verification} from './fpa.mjs';
+import {compareFpa,decideFpa,preparationRequirements,ready,rejectionEvidence,transitionContract,verification} from './fpa.mjs';
 import {compareDfrRoutes,compareDfrTransitions,forecastEvidence,planDfrEvidence,targetHypotheses} from './dfr-decision.mjs';
 import {assessDfrLayer,assessDfrTransition,forecastDfr,makeHandState} from './dfr.mjs';
 import {automaticOctaveViolation,decisionEvidence,describeMovement,movementEvidence,nextFingerPotential} from './movement-evidence.mjs';
@@ -203,7 +203,8 @@ export function searchHand(contacts, blocked, options) {
       const event={type:'FPA_QUALITY_REVIEW',checkpoint:index-1,visited:candidate.search.visited,
         assignments:state.records.map(n=>({id:n.id,finger:n.finger})),comparison,
         reason:selected===candidate?decision.reason:'TECHNICAL_FALLBACK',
-        selected:selected===candidate?'RESTORED':'PRIMARY',complete:right.complete};
+        selected:selected===candidate?'RESTORED':'PRIMARY',complete:right.complete,
+        searchComplete:false,alternatives:[selected===candidate?'PRIMARY':'RESTORED']};
       return {...selected,fpaCheckpoint:undefined,search:{...selected.search,
         visited:first.search.visited+candidate.search.visited,peak:Math.max(first.search.peak,candidate.search.peak)},
         fpa:{...selected.fpa,decision:event},recovery:{...selected.recovery,limit:first.recovery.limit,
@@ -934,7 +935,11 @@ export function* searchHandSteps(contacts, blocked, options) {
           active:state.active.map(n=>({id:n.id,key:n.key,owner:n.finger,release:String(n.end)})),
           landmarks:state.shape.map(n=>({key:n.key,finger:n.finger,obligatory:state.active.some(c=>c.id===n.id)})),
           group:groupId,origins:state.origins,openStructures:(structures.motorCandidates??[]).filter(m=>m.attackRefs.includes(event.id)).map(m=>m.id),
-          repeat:[...state.patterns],last:state.last?.id,checks,ready:query,
+          repeat:[...state.patterns],last:state.last?.id,checks,
+          rejections:[...state.diagnostics].map(rejectionEvidence),ready:query,
+          basis:state.contextualLibrary?.outcome==='REFERENCE_AT_LOWER_BOUND'&&state.attempts.some(row=>row.status==='APPLIED')?
+            {reason:'DEFAULT_BY_POLICY',rule:'FE19_CONTEXTUAL_LIBRARY_PRIORITY',scope:'LOCAL_TEMPLATE_AND_EXIT'}:
+            {reason:'TECHNICAL_FALLBACK',scope:'BOUNDED_SEARCH',comparisonComplete:false},
           requirements:prepare.map(r=>({...r,deadline:String(r.deadline),
             readiness:screen(state,{id:r.event,start:r.deadline,key:r.key,hand:event.hand},r.finger,event.start)})),
           transitions:state.motion.transitions.map(tr=>transitionContract(tr,{ready:query,
