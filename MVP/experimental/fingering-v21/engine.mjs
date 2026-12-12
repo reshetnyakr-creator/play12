@@ -10,7 +10,7 @@ export const PROFILE='experimental-v21';
 const deferred=['TR06','PEDAL_PLANNING','COMPLEX_ORNAMENTS','HAND_CROSSING','SKILL_BANK','ANTICIPATORY_HAND_STATE'];
 const rankingFields=['manual','libraryTier','libraryRank','missing','activeDiscomfort',
   'octaveDeviation','positionalDiscomfort','comfortExtension','sameFingerRelocation',
-  'positionalUnknown','preparation','unknownTransition'];
+  'unknownTransition','nextAttackComfortUnconfirmed','positionalUnknown','preparation'];
 const verdict={UNSUPPORTED:'NOT_EVALUATED'};
 export function beginnerTransitions(from,to,contacts,time,context) {
   return evaluateTransition(from,to,contacts,time,context).map(t=>{
@@ -31,14 +31,16 @@ export function beginnerTransitions(from,to,contacts,time,context) {
 export function contextualBeginnerTransitions(from,to,contacts,time,context) {
   const rows=beginnerTransitions(from,to,contacts,time,context);
   if (context.library || ![from.contact.finger,to.contact.finger].includes(1)) return rows;
-  const simple=rows.some(row=>['TR01','TR02'].includes(row.TR)&&['PASS','UNKNOWN'].includes(row.applicability));
+  const transfers=rows.filter(row=>['TR01','TR02'].includes(row.TR));
+  const simple=transfers.some(row=>row.applicability==='PASS');
+  const simplerUnresolved=transfers.some(row=>row.applicability==='UNKNOWN');
   const crossing=evaluateTransition(from,to,contacts,time,context).find(row=>row.TR==='TR03');
   if (crossing.applicability==='FAIL') return rows.map(row=>row.TR==='TR03'?crossing:row);
   const variant=to.contact.finger===1?'TR03-A':'TR03-B';
-  const eligible=!simple&&crossing.applicability==='PASS';
+  const eligible=!simple&&!simplerUnresolved&&crossing.applicability==='PASS';
   return rows.map(row=>row.TR==='TR03'?{...crossing,variant,eligible,
     reasons:[...crossing.reasons,...(simple?['SIMPLER_TRANSFER_AVAILABLE']:
-      eligible?[]:['NON_LIBRARY_CROSSING_NOT_CONFIRMED'])]}:row);
+      simplerUnresolved?['SIMPLER_TRANSFER_UNRESOLVED']:eligible?[]:['NON_LIBRARY_CROSSING_NOT_CONFIRMED'])]}:row);
 }
 
 // Older backups can omit fermata data and mark a valid tie start unsupported.
@@ -86,9 +88,9 @@ export function calculateV21(editor,score,locks={},options={}) {
   const beamWidth=options.beamWidth??16;
   const run=calculateExperimental(editor,score,locks,{...options,beamWidth,handProfile,
     searchHand,movementQuality:true,rankingFields,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:contextualBeginnerTransitions,
-    // Preserve locks and library tiers, then completeness and observed discomfort.
+    // Preserve locks and library tiers, then coverage and observed discomfort.
     // Remaining equal paths use stable enumeration; no sum of K criteria.
-    rank:c=>[c[0],c[1],c[2],c[3],c[5],c[14],c[12],c[13],c[15],c[16],c[6],c[8]]
+    rank:c=>[c[0],c[1],c[2],c[3],c[5],c[14],c[12],c[13],c[15],c[8],c[17],c[16],c[6]]
   });
   const attacks={}, decisions={}, motorCandidates={}, groups={}, states=[];
   const rawEvents=new Map(editor.events(score).map(n=>[n.id,n]));

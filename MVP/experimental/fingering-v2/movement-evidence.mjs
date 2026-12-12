@@ -43,3 +43,28 @@ export function movementEvidence(hand,previous,picked,held,shape,profile) {
     octave,octaveDeviation:Number(octave===false),
     sameFingerRelocation:Number(Boolean(sequential&&from.key!==to.key&&from.finger===to.finger))};
 }
+
+
+// Only measured support for the nearest different attack influences ranking.
+// Unknown geometry and unsupported mappings are reported separately.
+export function nextFingerPotential(hand,position,target,profile) {
+  if (!target || position.shape.length===0) return null;
+  const held=position.active.filter(note=>note.end.cmp(target.start)>0);
+  const result={attackId:target.id,comfortable:[],practical:[],unknown:[]};
+  for (const finger of target.lock==null?[1,2,3,4,5]:[target.lock]) {
+    if (held.some(note=>note.finger===finger||note.key===target.key)) continue;
+    if (position.shape.some(note=>(note.finger===finger)!==(note.key===target.key))) continue;
+    let status='comfortable';
+    for (const anchor of position.shape) {
+      if (anchor.key===target.key) continue;
+      const [low,high]=ordered(anchor,{key:target.key,finger});
+      if ((high.finger-low.finger)*(hand==='L'?-1:1)<=0) {status=null;break;}
+      const evidence=profile?.assessPair?.({hand,low,high});
+      if (evidence==='FORBIDDEN') {status=null;break;}
+      if (evidence==='PRACTICAL' && status==='comfortable') status='practical';
+      else if (!['PASS','NATURAL','COMFORTABLE','PRACTICAL'].includes(evidence)) status='unknown';
+    }
+    if (status) result[status].push(finger);
+  }
+  return result;
+}

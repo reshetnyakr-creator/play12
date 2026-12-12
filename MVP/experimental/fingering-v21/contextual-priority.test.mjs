@@ -18,11 +18,14 @@ function experiment(mode) {
     },
     inspect:function*(state,records) {
       const note=records[0];
-      if (note.id==='exit') return scoreMove(records,(state.finger===1||mode==='tie')?1:0);
+      if (note.id==='exit') return scoreMove(records,(state.finger===1||mode==='tie'||mode==='unmeasured')?1:0);
       if (note.finger===1) return scoreMove(records,note.id==='one'?1:0);
       if (mode==='hard') return scoreMove(records,0,0,'REJECTED');
       if (mode==='budget') return scoreMove(records,0,0,'BUDGET');
-      return scoreMove(records,mode==='tie'&&note.id==='one'?1:0,mode==='comfort'?1:0);
+      const result=scoreMove(records,['tie','unmeasured'].includes(mode)&&note.id==='one'?1:0,mode==='comfort'?1:0);
+      if (mode==='positional') result.quality={positionalDiscomfort:1};
+      if (mode==='unmeasured') result.quality={positionalUnknown:1};
+      return result;
     }
   }).next().value;
   return {primary,choices};
@@ -35,7 +38,7 @@ test('complete contextual improvement preserves primary and records its exit wit
   assert(choices.slice(1).every(choice=>choice.plan.at(-1).records[0].id==='exit'));
 });
 
-for (const mode of ['tie','hard','comfort','budget']) test('retains the primary on '+mode,()=>{
+for (const mode of ['tie','hard','comfort','positional','unmeasured','budget']) test('retains the primary on '+mode,()=>{
   const {primary,choices}=experiment(mode);
   assert.equal(choices[0].move,primary.move);
   assert.equal(choices.length,1);

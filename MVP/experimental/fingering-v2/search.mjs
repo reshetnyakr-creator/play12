@@ -1,4 +1,4 @@
-import {automaticOctaveViolation,movementEvidence} from './movement-evidence.mjs';
+import {automaticOctaveViolation,movementEvidence,nextFingerPotential} from './movement-evidence.mjs';
 import {contextualChoices} from './contextual-priority.mjs';
 import {intervalPair} from './libraries.mjs';
 import {assessPose, evaluateTransition} from './model.mjs';
@@ -59,8 +59,8 @@ export function positionAndTransition(state, picked, held, layer, hand, options)
   const transitions = (options.evaluateTransition??evaluateTransition)({contact:old,reach:state.reach},
     {contact:next,reach,change},held,time,{assessTransition:options.handProfile?.assessTransition,
       skills:options.skillProfile,library:options.library});
-  const viable = transitions.filter(t=>t.applicability==='PASS' ||
-    (t.applicability==='UNKNOWN' && options.mode!=='strict' && t.eligible!==false));
+  const viable = transitions.filter(t=>t.eligible!==false &&
+    (t.applicability==='PASS' || (t.applicability==='UNKNOWN' && options.mode!=='strict')));
   if (!viable.length) {
     const unknown = transitions.filter(t=>t.applicability==='UNKNOWN');
     const unmodelled = transitions.every(t=>t.reasons.includes('STRUCTURAL_CRITERIA'));
@@ -157,7 +157,9 @@ export function* searchHandSteps(contacts, blocked, options) {
   if (!Number.isInteger(width) || width<1) throw Error('Invalid beam width');
   let limit = options.maxStates ?? 1_000_000;
   if (!Number.isSafeInteger(limit) || limit<1) throw Error('Invalid state budget');
-  let beam = [{cost:Array(12).fill(0),active:[],shape:[],patterns:new Map(),plan:[],commitments:new Map(),arpEvidence:new Map(),group:0}];
+  const rank = options.rank??(cost=>cost);
+  const initialCost = rank(Array(options.movementQuality?18:12).fill(0));
+  let beam = [{cost:initialCost,active:[],shape:[],patterns:new Map(),plan:[],commitments:new Map(),arpEvidence:new Map(),group:0}];
   let visited=0, pruned=0, peak=1, truncatedAt=null, index=0, stoppedReason=null, stopDecisions=[];
   const lockedContacts = contacts.filter(n=>n.lock!=null&&!blocked.has(n.id));
   const futureLocks = new Map(lockedContacts.length ? layers.map(layer=>[layer,lockedContacts.filter(lock=>
@@ -298,6 +300,9 @@ export function* searchHandSteps(contacts, blocked, options) {
             }
           }
           const upcoming=future[index];
+          const adjacent=layers[index+1];
+          const potential=options.movementQuality && picked.length===1 && adjacent?.length===1 &&
+            adjacent[0].key!==picked[0].key ? nextFingerPotential(layer[0].hand,position,adjacent[0],options.handProfile) : null;
           const prep=upcoming&&!upcoming.passing&&picked.length ?
             preparation(layer[0].hand,position.shape,upcoming,options.handProfile) : {status:'NO_TARGET',cost:0};
           const {evidence,libraryMiss,libraryRank} = localEvidence(state,picked,held,choice.move?.evidence,choice.marks);
@@ -318,17 +323,18 @@ export function* searchHandSteps(contacts, blocked, options) {
             .map(d=>d.structureId)).size;
           const templateRank = choice.contextRank==null ? accepted.reduce((sum,d)=>sum+d.rank,0) :
             choice.contextRank+accepted.filter(d=>d.structureId!==choice.context.structureId).reduce((sum,d)=>sum+d.rank,0);
-          const cost = (options.rank??(cost=>cost))([records.filter(n=>n.finger==null && n.lock!=null).length,
+          const criteria = [records.filter(n=>n.finger==null && n.lock!=null).length,
             fallbacks+unresolved.length,templateRank,records.length-picked.length,
             Number(different),physical.discomfort??0,prep.cost,motion.fit.softStretch,motion.unknown,Number(motion.change),libraryMiss,libraryRank,
             quality?.positionalDiscomfort??0,quality?.comfortExtension??0,quality?.octaveDeviation??0,
-            quality?.sameFingerRelocation??0,quality?.positionalUnknown??0])
-            .map((value,i)=>value+state.cost[i]);
+            quality?.sameFingerRelocation??0,quality?.positionalUnknown??0,
+            Number(Boolean(potential && !potential.comfortable.length))];
+          const cost = rank(options.movementQuality?criteria:criteria.slice(0,12)).map((value,i)=>value+state.cost[i]);
           const marks = new Map(choice.marks);
           for (const n of records) marks.delete(n.id);
           next.push({cost,...position,patterns:registeredPatterns,plan:choice.plan,commitments:choice.commitments,
             arpEvidence:marks,attempts:choice.attempts,group,prev:state,records,picked,evidence,motion,physical,pattern,different,
-            omissionReasons:choice.marks,prep,quality,contextualLibrary:choice.context});
+            omissionReasons:choice.marks,prep,quality,potential,contextualLibrary:choice.context});
         }
         if (choice.comparisonStopped) {truncatedAt=index;break budget;}
       }
@@ -541,7 +547,7 @@ export function* searchHandSteps(contacts, blocked, options) {
       priorContacts:state.prev.active.filter(n=>n.end.cmp(state.records[0].start)>0)
         .map(n=>({id:n.id,key:n.key,finger:n.finger,end:String(n.end)})),
       selected:state.records.map(n=>({id:n.id,finger:n.finger})),
-      testedAlternatives:[...state.sampled.values()], physical:state.physical, ...(state.quality?{movementEvidence:state.quality}:{}), positionFit:state.motion.fit, preparation:state.prep,
+      testedAlternatives:[...state.sampled.values()], physical:state.physical, ...(state.quality?{movementEvidence:state.quality}:{}), positionFit:state.motion.fit, preparation:state.prep, ...(state.potential?{nextFingerPotential:state.potential}:{}),
       transitions:state.motion.transitions, rejectedReasons:[...state.diagnostics],
       libraryDecisions:state.attempts,...(state.contextualLibrary?{contextualLibrary:state.contextualLibrary}:{}), cumulativeOrder:state.cost
     });

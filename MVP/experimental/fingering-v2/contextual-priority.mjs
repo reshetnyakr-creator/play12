@@ -2,13 +2,13 @@
 // uncertainty, discomfort, and movement into a single score.
 const complete = move=>move?.status==='APPLIED' && move.records.every(note=>note.finger!=null);
 const dimensions=['activeDiscomfort','activeUnknown','positionalDiscomfort','comfortExtension','octaveDeviation',
-  'sameFingerRelocation','positionalUnknown','transitionRequired','transitionUnknown'];
+  'sameFingerRelocation','transitionRequired','unconfirmedMovement'];
 const zero=dimensions.map(()=>0);
 const figures = move=>[move.physical.discomfort??0,move.physical.unknown??0,
   move.quality?.positionalDiscomfort??0,move.quality?.comfortExtension??0,move.quality?.octaveDeviation??0,
-  move.quality?.sameFingerRelocation??0,move.quality?.positionalUnknown??0,
-  Number(move.motion.change||move.motion.transitions.length>0),move.motion.unknown];
-const comfortColumns=7;
+  move.quality?.sameFingerRelocation??0,Number(move.motion.change||move.motion.transitions.length>0),
+  Number(Boolean(move.motion.unknown||move.quality?.positionalUnknown))];
+const comfortColumns=6;
 const sum = (a,b)=>a.map((value,i)=>value+b[i]);
 const signature = move=>move.records.map(note=>note.finger).join('');
 const heldSignature = notes=>JSON.stringify(notes.map(note=>[note.id,note.finger]));
@@ -98,6 +98,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
   const candidates=[...variants,...frontier];
   const alternatives=[], comparisons=[];
   const primaryPlan=reference.map(signature).join('/');
+  const referencePositionUnknown=reference.map(step=>step.quality?.positionalUnknown??0);
   const baselinePlanComfort=reference.map(move=>figures(move).slice(0,comfortColumns));
   for (const {plan,decision,marks} of candidates) {
     if (plan.length!==reference.length || !plan.every(complete) || plan.map(signature).join('/')===primaryPlan) continue;
@@ -109,7 +110,8 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
       const observed=evidence(plan,move);
       return reference?{exit:exitFinger,library,alternative:observed,primary:reference.evidence,
         dominates:dominates(observed,reference.evidence) && plan.every((step,i)=>
-          noWorse(figures(step).slice(0,comfortColumns),baselinePlanComfort[i]))}:null;
+          noWorse(figures(step).slice(0,comfortColumns),baselinePlanComfort[i]) &&
+          (!i || (step.quality?.positionalUnknown??0)<=referencePositionUnknown[i]))}:null;
     }).filter(Boolean);
     const witness=comparisonsForPlan.find(row=>row.dominates);
     const contextual={candidateId:decision?.candidateId??null, fingers:plan.map(signature),
