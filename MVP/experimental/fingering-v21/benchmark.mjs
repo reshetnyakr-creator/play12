@@ -49,6 +49,7 @@ for(const doc of selected.values()) {
       canonicalLockOmissions:canon.filter(c=>c.lock!=null&&run.contactAssignments[c.id]==null).map(c=>c.id),
       canonicalLockViolations:canon.filter(c=>c.lock!=null&&run.contactAssignments[c.id]!=null&&run.contactAssignments[c.id]!==c.lock).map(c=>c.id),
       hands:{},...(run.decisionTrace?.fpa?{fpa:run.decisionTrace.fpa}: {})};
+    if(process.env.PLAY12_ASSIGNMENT_DETAILS) metric.assignments=run.contactAssignments;
     if (run.decisionTrace?.dfr) {
       metric.dfr=run.decisionTrace.dfr.metrics;
       if(run.decisionTrace.dfr.mode) metric.dfrMode=run.decisionTrace.dfr.mode;

@@ -6,7 +6,7 @@ const shapeKey=shape=>shape.map(n=>[n.key,n.finger].join(':')).sort().join(',');
 const includes=(a,b)=>a?.includes?.(b);
 
 export function movementFacts(node,options) {
-  const {records,picked,motion,quality,physical,prep,pattern}=node;
+  const {records,motion,quality,physical}=node;
   const scope=records.map(n=>n.id).join('+');
   const fact=(id,criteria,source,value)=>observation(scope+':'+id,criteria,source,value);
   const transition=motion.selected;
@@ -29,13 +29,25 @@ export function movementFacts(node,options) {
       -transition.evidence.marginSeconds:null),
     fact('skill',['K05'],'SKILL_PROFILE',learned),
     fact('readiness',['K06'],'READY_AT_TARGET',readiness?.status==='PASS'?0:readiness?.status==='FAIL'?1:null),
-    fact('joint-exit',['K07'],'VERIFIED_CONTINUATION',continuity==='CONTINUOUS'?0:continuity==='RECONFIGURED'?1:null),
-    fact('repeat',['K08'],'CLOSED_REPEAT',pattern?.count>1&&picked.length===records.length?Number(Boolean(node.different)):null)
+    fact('joint-exit',['K07'],'VERIFIED_CONTINUATION',continuity==='CONTINUOUS'?0:continuity==='RECONFIGURED'?1:null)
   ];
 }
 
 export function routeEvidence(path,options) {
   const facts=path.flatMap(node=>movementFacts(node,options));
+  const repeats=new Map();
+  for(const node of path) {
+    const p=node.pattern;
+    if(!p||p.count<2)continue;
+    const key=p.key+'#'+p.phase;
+    const group=repeats.get(key)??[];
+    group.push({effect:node.motion.effect,known:!node.motion.unknown&&
+      node.motion.fit?.status==='COMPATIBLE'&&node.picked.length===node.records.length,count:p.count});
+    repeats.set(key,group);
+  }
+  for(const [id,group] of repeats) facts.push(observation('repeat:'+id,['K08'],'CHECKED_REPEAT_EFFECT',
+    group.length===group[0].count&&group.every(row=>row.known)?
+      Number(new Set(group.map(row=>row.effect)).size>1):null));
   const skills=new Set(path.flatMap(n=>[n.motion.selected?.skillId??n.motion.selected?.TR,n.substitution?.TR].filter(Boolean)));
   // A route's unique skills are one observation. Do not count K05 as a
   // second vote for the same inventory when evaluating learning load.
@@ -43,7 +55,7 @@ export function routeEvidence(path,options) {
   const known=mastered&&newSkills&&[...skills].every(s=>mastered.includes(s)||newSkills.includes(s));
   if(known) {
     facts.push(observation('learning-load',['K05','K09'],'UNIQUE_SKILL_INVENTORY',
-      [...skills].filter(s=>newSkills.includes(s)&&!mastered.includes(s)).length));
+      [...skills].filter(s=>newSkills.includes(s)&&!mastered.includes(s)).length/Math.max(1,skills.size)));
   } else facts.push(observation('learning-load',['K09'],'UNIQUE_SKILL_INVENTORY',null));
   return {facts:known?facts.filter(f=>!f.id.endsWith(':skill')):facts,
     scope:path.flatMap(n=>n.records.map(r=>r.id)),coverage:path.reduce((n,s)=>n+s.picked.length,0),
@@ -109,7 +121,7 @@ export function pickFpaRoute(routes,{compare=true,library=true}={}) {
   const selected=byPolicy??single??remaining[0];
   const comparative=comparisons.filter(c=>
     c.direction===1&&c.left===selected.id||c.direction===-1&&c.right===selected.id);
-  const reason=comparative.length?comparative.every(c=>c.status==='CONFIRMED_PREFERENCE')?
+  const reason=byPolicy&&remaining.length>1?'DEFAULT_BY_POLICY':comparative.length?comparative.every(c=>c.status==='CONFIRMED_PREFERENCE')?
     'CONFIRMED_PREFERENCE':'PROVISIONAL_PREFERENCE':byPolicy?'DEFAULT_BY_POLICY':'TECHNICAL_FALLBACK';
   return {selected:selected.id,reason,rule:byPolicy?'FE19_CONTEXTUAL_LIBRARY_PRIORITY':null,
     tieBreak:remaining.length>1?'RETAINED_ORDER_WITHOUT_STRICT_WINNER':null,

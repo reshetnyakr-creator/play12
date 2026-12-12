@@ -277,11 +277,13 @@ function reviewCompleteRoutes(first,contacts,blocked,options,portions) {
     selected:finish.selected?'RESTORED':'PRIMARY',reason:finish.reason??selected.fpa.decision.reason,
     complete:reviews.every(r=>r.status==='COMPLETE_CONTINUATION'),comparison:finish.comparisons??[],
     available:capacity,visited,pending:first.fpaCheckpoints.length-reviews.length};
+  let {limit,portionsUsed}=first.recovery;
+  while(first.search.visited+visited>limit&&portionsUsed<portions.length)limit+=portions[portionsUsed++];
   const result={...selected,fpa:{...selected.fpa,decision:{...selected.fpa.decision,qualityReview:event},
     stageMs:{...selected.fpa.stageMs,recovery:performance.now()-timer}},
     search:{...selected.search,visited:first.search.visited+visited,
       peak:Math.max(...audited.map(r=>r.result.search.peak))},
-    recovery:{...selected.recovery,limit:first.recovery.limit,
+    recovery:{...selected.recovery,limit,portionsUsed,
       events:[...first.recovery.events,event]}};
   delete result.fpaRoute;delete result.fpaCheckpoints;delete result.fpaCheckpoint;
   return result;
@@ -1035,6 +1037,7 @@ export function* searchHandSteps(contacts, blocked, options) {
     fpaDecision=pickFpaRoute(candidates,{compare:enabled('comparator'),library:enabled('library')});
     fpaDecision.horizon={first:candidates[0].scope[0],last:candidates[0].scope.at(-1),
       reason:index===layers.length?'END_OF_HAND':'SEARCH_INCOMPLETE',
+      releaseThroughQ:String(contacts.reduce((last,n)=>last.cmp(n.end)<0?n.end:last,contacts[0].end)),
       openRepeats:[...beam[fpaDecision.selected].patterns.keys()],
       openChecks:candidates[fpaDecision.selected].open,complete:!pruned&&index===layers.length};
     const {path,...objective}=candidates[fpaDecision.selected];
