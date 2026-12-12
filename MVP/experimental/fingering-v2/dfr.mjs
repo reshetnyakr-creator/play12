@@ -106,3 +106,47 @@ export function assessDfrTransition(profile,{candidate,from,to,held,time}) {
   return {status,source:evidence?.source??'HAND_PROFILE',intermediate:evidence?.intermediate??null,
     reason:evidence?.reason??(status==='UNKNOWN'?'TRAJECTORY_UNMEASURED':null)};
 }
+
+// In-position forecast. Only branches that have passed the joint posture
+// check advance. Independent key maps are never combined into a route.
+export function forecastDfr(initial,layers,{maxChecks=128,repeatConstraints=new Map()}={}) {
+  let checks=0;
+  let uncertain=false;
+  const path=[];
+  function visit(state,index) {
+    if (index===layers.length) return path.slice();
+    const layer=layers[index];
+    const at=layer[0].start;
+    let incomplete=false;
+    function assign(notes,indexInLayer) {
+      if (checks>=maxChecks) {incomplete=true;return null;}
+      if (indexInLayer===layer.length) {
+        checks++;
+        const key=layer[0].repeatPhase;
+        if (key&&repeatConstraints.has(key)&&repeatConstraints.get(key)!==notes.map(n=>n.finger).join('')) return null;
+        const result=assessDfrLayer(state,notes,at);
+        if(result.status==='UNKNOWN') uncertain=true;
+        if(result.status!=='PASS'||result.entries.some(e=>e.zone==='PRACTICAL')) return null;
+        const keysUsed=new Set(notes.map(n=>n.key)), fingersUsed=new Set(notes.map(n=>n.finger));
+        const shape=[...state.shape.filter(n=>!keysUsed.has(n.key)&&!fingersUsed.has(n.finger)),...notes];
+        const next=makeHandState({...state,at,shape,active:[...state.held,...notes],configurationId:undefined});
+        path.push({atQ:String(at),configurationId:next.configurationId,
+          assignments:notes.map(n=>({id:n.id,finger:n.finger,key:n.key}))});
+        const complete=visit(next,index+1);
+        path.pop();
+        return complete;
+      }
+      const note=layer[indexInLayer];
+      for(const finger of note.lock==null?fingers:[note.lock]){
+        if(notes.some(n=>n.finger===finger)) continue;
+        const found=assign([...notes,{...note,finger}],indexInLayer+1);
+        if(found||incomplete) return found;
+      }
+      return null;
+    }
+    return assign([],0);
+  }
+  const route=visit(initial,0);
+  return {status:route?'PASS':checks>=maxChecks?'INCOMPLETE':uncertain?'UNKNOWN':'NO_COMFORTABLE_IN_POSITION_ROUTE',
+    checks,route,goals:layers.map(layer=>layer.map(n=>n.id))};
+}

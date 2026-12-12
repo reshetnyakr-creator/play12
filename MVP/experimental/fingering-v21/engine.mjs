@@ -3,9 +3,10 @@ import {searchHand} from '../fingering-v2/search.mjs';
 import {evaluateTransition} from '../fingering-v2/model.mjs';
 import manifest from '../fingering-v2/data/manifest.json' with {type:'json'};
 import {recognize} from './recognition.mjs';
-import {experimentalProfile, profileInfo, fingerPotential} from './profile.mjs';
+import {experimentalProfile, profileInfo} from './profile.mjs';
+import {createDfrTrace} from './dfr-trace.mjs';
 
-export const VERSION='2.1.5-experimental';
+export const VERSION='2.1.6-experimental';
 export const PROFILE='experimental-v21';
 const deferred=['TR06','PEDAL_PLANNING','COMPLEX_ORNAMENTS','HAND_CROSSING','SKILL_BANK','ANTICIPATORY_HAND_STATE'];
 const rankingFields=['manual','missing','libraryTier','libraryRank','activeDiscomfort',
@@ -38,6 +39,10 @@ export function contextualBeginnerTransitions(from,to,contacts,time,context) {
   if (crossing.applicability==='FAIL') return rows.map(row=>row.TR==='TR03'?crossing:row);
   const variant=to.contact.finger===1?'TR03-A':'TR03-B';
   const eligible=!simple&&!simplerUnresolved&&crossing.applicability==='PASS';
+  if (context.dfr) return rows.map(row=>row.TR==='TR03'?{
+    ...crossing,variant,eligible:true,policyComparison:'REQUIRED',
+    unresolvedAlternatives:transfers.filter(t=>t.applicability==='UNKNOWN').map(t=>t.TR)
+  }:row);
   return rows.map(row=>row.TR==='TR03'?{...crossing,variant,eligible,
     reasons:[...crossing.reasons,...(simple?['SIMPLER_TRANSFER_AVAILABLE']:
       simplerUnresolved?['SIMPLER_TRANSFER_UNRESOLVED']:eligible?[]:['NON_LIBRARY_CROSSING_NOT_CONFIRMED'])]}:row);
@@ -86,8 +91,9 @@ export function calculateV21(editor,score,locks={},options={}) {
   score=repair.score;
   const handProfile=options.handProfile??experimentalProfile;
   const beamWidth=options.beamWidth??16;
+  const dfr=createDfrTrace(handProfile,options.dfrDiagnostics??{});
   const run=calculateExperimental(editor,score,locks,{...options,beamWidth,handProfile,
-    searchHand,preserveCoverage:true,replayRepeatConflict:true,profileOctavePolicy:true,movementQuality:true,rankingFields,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:contextualBeginnerTransitions,
+    searchHand,dfr:true,preserveCoverage:true,replayRepeatConflict:true,profileOctavePolicy:true,movementQuality:true,rankingFields,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:contextualBeginnerTransitions,
     // Preserve locks and mandatory attacks before comparing library preferences.
     // Remaining equal paths use stable enumeration; no sum of K criteria.
     rank:c=>[c[0],c[3],c[1],c[2],c[5],c[14],c[12],c[13],c[15],c[8],c[17],c[16],c[6]]
@@ -104,10 +110,10 @@ export function calculateV21(editor,score,locks={},options={}) {
       }
     }
     const candidateByLayer=new Map();
-    for(const layer of diagnostic.decisionLayers) {
+    for(const [index,layer] of diagnostic.decisionLayers.entries()) {
       const stateId=hand+':'+layer.atQ;
-      const fingerprints=fingerPotential(hand,layer.priorContacts,handProfile,layer.atQ);
-      states.push({id:stateId,hand,fingers:fingerprints,contacts:layer.priorContacts});
+      const physicalState=dfr.record(stateId,hand,layer,diagnostic.decisionLayers[index+1]?.dfrFrame?.played);
+      states.push(physicalState);
       candidateByLayer.set(layer.atQ,{...layer,stateId});
       if(!groups[layer.groupId])groups[layer.groupId]={hand,attackRefs:[],stateRefs:[]};
       groups[layer.groupId].attackRefs.push(...layer.selected.filter(n=>n.finger!=null).map(n=>n.id));
@@ -139,7 +145,7 @@ export function calculateV21(editor,score,locks={},options={}) {
       search:options.exhaustive?'exhaustive candidate traversal':'bounded beam with recovery',
       budgetPortions:options.budgetPortions??[],
       unknownTiming:'no universal threshold',skillRatio:'experimental, not a filter'},
-    attacks,decisions,motorCandidates,groups,states,
+    attacks,decisions,motorCandidates,groups,states,dfr:dfr.result(),
     ...(repair.repaired.length ? {sourceRepair:{type:'LEGACY_FERMATA_TIE_REIMPORT',repairedStarts:repair.repaired}} : {}),
     sourceIssues:Object.fromEntries(Object.entries(run.unassignedReasons).filter(([id])=>!Object.hasOwn(attacks,id))),
     hands:run.diagnostics,deferred,

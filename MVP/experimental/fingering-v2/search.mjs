@@ -1,3 +1,4 @@
+import {assessDfrLayer,assessDfrTransition,forecastDfr,makeHandState} from './dfr.mjs';
 import {automaticOctaveViolation,decisionEvidence,describeMovement,movementEvidence,nextFingerPotential} from './movement-evidence.mjs';
 import {contextualChoices} from './contextual-priority.mjs';
 import {intervalPair} from './libraries.mjs';
@@ -47,7 +48,12 @@ export function positionAndTransition(state, picked, held, layer, hand, options)
     : assessedFit;
   // A genuinely occupied pose was checked separately. Released keys only
   // describe the old shape and can never prohibit relocating it.
-  const change = picked.length>0 && fit.status==='REQUIRES_CHANGE' && state.shape.length>0;
+  const hasCalibration=options.dfr&&options.handProfile?.assessPose&&options.handProfile?.assessAdaptation;
+  const adaptation=hasCalibration&&picked.length&&state.shape.length
+    ? assessDfrLayer(makeHandState({hand,at:layer[0].start,shape:state.shape,active:held,profile:options.handProfile}),picked)
+    : null;
+  const change = picked.length>0 && fit.status==='REQUIRES_CHANGE' && state.shape.length>0 &&
+    !(adaptation?.status==='PASS'&&adaptation.entries.every(e=>e.zone!=='PRACTICAL'));
   const shape = change ? uniqueMapping([...held,...picked]) : proposed;
   const reach = options.handProfile?.reach?.({hand,shape});
   if (!old || !picked.length) return {fit,shape,reach,change:false,transitions:[],unknown:0};
@@ -58,7 +64,29 @@ export function positionAndTransition(state, picked, held, layer, hand, options)
   const time = {quarters:String(layer[0].start.sub(origin)),seconds:options.secondsBetween?.(origin,layer[0].start)};
   const transitions = (options.evaluateTransition??evaluateTransition)({contact:old,reach:state.reach},
     {contact:next,reach,change},held,time,{assessTransition:options.handProfile?.assessTransition,
-      skills:options.skillProfile,library:options.library});
+      skills:options.skillProfile,library:options.library,dfr:options.dfr});
+  if (options.dfr) for (const candidate of transitions) {
+    if (!['TR01','TR02','TR03'].includes(candidate.TR)||candidate.applicability==='FAIL') continue;
+    if (!candidate.variant&&candidate.TR==='TR03') candidate.variant=next.finger===1?'TR03-A':'TR03-B';
+    candidate.dfr=assessDfrTransition(options.handProfile,{candidate,from:state.shape,to:shape,held,time});
+    if (candidate.dfr.status==='FAIL') {
+      candidate.applicability='FAIL';
+      candidate.reasons=[...candidate.reasons,candidate.dfr.reason??'TRAJECTORY_REJECTED'];
+    }
+    if (candidate.policyComparison==='REQUIRED'&&!options.dfrReference) {
+      // Explore and expose unconfirmed crossings, without promoting them to
+      // an executable choice under the off-template Beginner policy.
+      candidate.eligible=false;
+      const transfer=transitions.some(t=>['TR01','TR02'].includes(t.TR)&&t.applicability==='PASS');
+      if(candidate.dfr.status==='PASS'&&!transfer&&options.dfrGoals?.length){
+        const target=makeHandState({hand,at:layer[0].start,shape,active:[...held,...picked],profile:options.handProfile});
+        candidate.dfr.continuation=forecastDfr(target,options.dfrGoals,{repeatConstraints:state.patterns});
+        candidate.eligible=candidate.dfr.continuation.status==='PASS';
+      }
+      candidate.dfr.comparison=candidate.eligible?'CONFIRMED_CONTINUATION':'UNRESOLVED';
+      if (!candidate.eligible) candidate.reasons=[...candidate.reasons,'DFR_COMPARISON_UNRESOLVED'];
+    }
+  }
   const viable = transitions.filter(t=>t.eligible!==false &&
     (t.applicability==='PASS' || (t.applicability==='UNKNOWN' && options.mode!=='strict')));
   if (!viable.length) {
@@ -261,7 +289,24 @@ export function* searchHandSteps(contacts, blocked, options) {
       const ids=automaticOctaveViolation(layer[0].hand,[...held,...picked]);
       if (ids) return {status:'REJECTED',reasons:[{at:String(layer[0].start),code:'BEGINNER_OCTAVE_FINGERING_VIOLATION',ids}]};
     }
-    let motion = positionAndTransition(state,picked,held,layer,layer[0].hand,library&&options.evaluateTransition?{...options,library:true}:options);
+    let motionOptions=library&&options.evaluateTransition?{...options,library:true}:options;
+    if (options.dfr&&options.handProfile?.assessTrajectory) {
+      const index=layerIndex.get(layer);
+      const goals=[];
+      // A release gap or the next recognized structure is a comparison boundary.
+      // A computational cap yields no confirmed preference.
+      let end=layer.reduce((time,n)=>n.end.cmp(time)>0?n.end:time,layer[0].end);
+      for(let i=index+1;i<layers.length;i++){
+        const next=layers[i];
+        if(next[0].start.cmp(end)>0||targets.has(next[0].id)) break;
+        if(goals.length===12){goals.length=0;break;}
+        const repeated=patterns.get(i);
+        goals.push(next.map(n=>({...n,repeatPhase:repeated?repeated.key+'#'+repeated.phase:null})));
+        for(const n of next) if(n.end.cmp(end)>0) end=n.end;
+      }
+      motionOptions={...motionOptions,dfrGoals:goals};
+    }
+    let motion = positionAndTransition(state,picked,held,layer,layer[0].hand,motionOptions);
     const reasons = [];
     if (motion.reason==='TRANSITION_UNMODELLED' && options.mode!=='strict') {
       reasons.push({at:String(layer[0].start),code:motion.reason,from:state.last?.id,to:picked[0]?.id});
@@ -635,6 +680,8 @@ export function* searchHandSteps(contacts, blocked, options) {
       priorContacts:state.prev.active.filter(n=>n.end.cmp(state.records[0].start)>0)
         .map(n=>({id:n.id,key:n.key,finger:n.finger,end:String(n.end)})),
       selected:state.records.map(n=>({id:n.id,finger:n.finger})),
+      ...(options.dfr?{dfrFrame:{at:state.records[0].start,before:state.prev.shape,after:state.shape,
+        active:state.prev.active,last:state.prev.last,played:state.picked}}:{}),
       testedAlternatives:[...state.sampled.values()], physical:state.physical, ...(state.quality?{movementEvidence:state.quality,...(options.preserveCoverage?{observations:
         describeMovement(contacts[0].hand+':'+state.records[0].start,state.physical,state.quality,state.motion)}:{})}:{}), positionFit:state.motion.fit, preparation:state.prep, ...(state.potential?{nextFingerPotential:state.potential}:{}),
       transitions:state.motion.transitions, rejectedReasons:[...state.diagnostics],
