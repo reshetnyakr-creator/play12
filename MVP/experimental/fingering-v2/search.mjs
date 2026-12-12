@@ -225,7 +225,7 @@ export function searchHand(contacts, blocked, options) {
   const allowance=unspent>0?unspent:pending.shift();
   const replayFields=['manual','missing','libraryTier','libraryRank','activeDiscomfort','preparation','unknownTransition'];
   const second=runSearch(contacts,blocked,{...options,maxStates:allowance,contextualLibrary:false,
-    preserveCoverage:false,functionalDfr:false,rankingFields:replayFields,rank:c=>[c[0],c[3],c[1],c[2],c[5],c[6],c[8]]},pending);
+    preserveCoverage:false,functionalDfr:false,fpaScheduling:'binding',rankingFields:replayFields,rank:c=>[c[0],c[3],c[1],c[2],c[5],c[6],c[8]]},pending);
   const assigned=result=>result.results.filter(row=>row.finger!=null).length;
   const missedLocks=result=>result.results.filter(row=>row.contact.lock!=null&&row.finger!==row.contact.lock).length;
   const secondWins=assigned(second)>assigned(first)&&missedLocks(second)<=missedLocks(first);
@@ -364,7 +364,7 @@ export function* searchHandSteps(contacts, blocked, options) {
     return result;
   }
   function orderedFingers(state,held,note,available) {
-    if(!enabled('dfr'))return available;
+    if(!enabled('dfr')||options.fpaScheduling==='binding')return available;
     const reachable=availability(state,held,note);
     const order=['RELAXED','COMFORTABLE','PRACTICAL','UNKNOWN','OUT_OF_RANGE'];
     return available.slice().sort((a,b)=>order.indexOf(reachable[a-1].zone)-order.indexOf(reachable[b-1].zone)||a-b);
@@ -915,7 +915,7 @@ export function* searchHandSteps(contacts, blocked, options) {
             end:repeatEnd.get(pattern.key+'#'+pattern.phase),states:alternatives});
         }
       }
-      if(enabled('library')&&width>1) {
+      if(enabled('library')&&width>1&&options.fpaScheduling!=='binding') {
         const representative=distinct.find((s,i)=>i>=width&&s.fpaDeferred&&s.records.every(n=>n.finger!=null));
         if(representative&&!distinct.slice(0,width).some(s=>s.fpaDeferred)) distinct[width-1]=representative;
       }

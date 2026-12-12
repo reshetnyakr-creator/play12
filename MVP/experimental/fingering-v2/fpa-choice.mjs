@@ -53,7 +53,7 @@ export function routeEvidence(path,options) {
 }
 
 export function compareRouteEvidence(a,b) {
-  const criteria=Object.fromEntries(criteriaIds.map(k=>[k,{status:'NOT_APPLICABLE',sources:[],facts:[]}]));
+  const criteria=Object.fromEntries(criteriaIds.map(k=>[k,{status:'NOT_APPLICABLE',sources:[],facts:[],known:0,open:0}]));
   if(a.scope.length!==b.scope.length||a.scope.some((id,i)=>id!==b.scope[i]))
     return {status:'INCOMPARABLE',direction:0,criteria,reason:'DIFFERENT_HORIZON'};
   const counterparts=new Map(b.facts.map(f=>[f.id,f]));
@@ -68,7 +68,8 @@ export function compareRouteEvidence(a,b) {
     for(const k of new Set([...f.criteria,...(peer?.criteria??[])])){
       const entry=criteria[k];
       if(!entry.sources.includes(f.source))entry.sources.push(f.source);
-      if(direction!==0)entry.facts.push({id:f.id,left:f.value??null,right:peer?.value??null});
+      if(direction!==0&&entry.facts.length<8)entry.facts.push({id:f.id,left:f.value??null,right:peer?.value??null});
+      if(unknown)entry.open++;else entry.known++;
       if(unknown){if(entry.status==='NOT_APPLICABLE'||entry.status==='EQUIVALENT')entry.status='UNKNOWN';continue;}
       const step=direction>0?'BETTER':direction<0?'WORSE':'EQUIVALENT';
       if(entry.status==='CONFLICT')continue;
@@ -78,7 +79,7 @@ export function compareRouteEvidence(a,b) {
   }
   for(const f of a.facts) add(f,counterparts.get(f.id));
   for(const f of b.facts) if(!seen.has(f.id)) add({...f,value:null},f);
-  const open=a.open||b.open||Object.values(criteria).some(x=>x.status==='UNKNOWN');
+  const open=a.open||b.open||Object.values(criteria).some(x=>x.open>0);
   const conflict=directions.size>1;
   const direction=directions.size===1?[...directions][0]:0;
   return {status:conflict?'INCOMPARABLE':direction?open?'PROVISIONAL_PREFERENCE':'CONFIRMED_PREFERENCE':
@@ -101,12 +102,9 @@ export function pickFpaRoute(routes,{compare=true,library=true}={}) {
   const remaining=frontier.length?frontier:pool;
   // A comparison on a different or unfinished horizon is not a refutation.
   const considered=library?remaining.filter(r=>r.templateCount>0):[];
-  const maximum=Math.max(...considered.map(r=>r.templateCount));
-  const policies=considered.filter(r=>r.templateCount===maximum);
-  const bestRank=Math.min(...policies.map(r=>r.templateRank??0));
-  const tiedPolicies=policies.filter(r=>(r.templateRank??0)===bestRank);
-  const coverages=new Set(tiedPolicies.map(r=>r.templateScope));
-  const byPolicy=tiedPolicies.length&&coverages.size===1?tiedPolicies[0]:null;
+  const coverages=new Set(considered.map(r=>r.templateScope));
+  const byPolicy=considered.length&&coverages.size===1?
+    considered.reduce((best,route)=>route.templateRank<best.templateRank?route:best):null;
   const single=remaining.length===1?remaining[0]:null;
   const comparative=single&&comparisons.filter(c=>
     c.direction===1&&c.left===single.id||c.direction===-1&&c.right===single.id);
