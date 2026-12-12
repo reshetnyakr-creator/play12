@@ -78,6 +78,41 @@ export function compareDfrRoutes(a,b) {
   return 'INCOMPARABLE';
 }
 
+export function planDfrEvidence(initial,plan,profile) {
+  let state=initial;
+  const goals=[],steps=[];
+  for(const move of plan) {
+    if(move.picked.length!==1) return null;
+    const note=move.picked[0];
+    const held=state.active.filter(n=>n.end.cmp(note.start)>0);
+    const anchors=held.length?held:state.last&&state.last.key!==note.key&&state.last.finger!==note.finger?[state.last]:[];
+    const pairs=pairEvidence(profile,note.hand,anchors,note);
+    const reposition=Boolean(move.motion.change||move.motion.selected);
+    goals.push(note.id);
+    steps.push({attack:note.id,finger:String(note.finger),pairs,reposition,
+      zone:reposition&&!held.length?'UNKNOWN':zoneOf(pairs)});
+    state=move.position;
+  }
+  return {status:'REACHED',certainty:'CONDITIONAL',goals,paths:[{steps}]};
+}
+
+export function compareDfrTransitions(left,right,skills={}) {
+  if(left.applicability==='FAIL'||left.dfr?.status==='FAIL') return 'REJECTED';
+  if(right.applicability==='PASS'&&left.applicability!=='PASS'||
+      skills[right.TR]===true&&skills[left.TR]!==true) return 'INCOMPARABLE';
+  const a=left.dfr?.targets??[], b=right.dfr?.targets??[];
+  const observedA=a.find(t=>t.kind==='MEASURED'), observedB=b.find(t=>t.kind==='MEASURED');
+  const witnesses=observedA&&observedB?[observedA]:a.slice(0,1);
+  const peers=observedA&&observedB?[observedB]:b.filter(t=>t.kind!=='MEASURED');
+  if(!witnesses.length||!peers.length) return 'INCOMPARABLE';
+  const comparisons=peers.map(other=>compareDfrRoutes(witnesses[0].L4,other.L4));
+  if(comparisons.every(x=>x==='COMPARABLE')) return 'COMPARABLE';
+  if(comparisons.every(x=>x==='CONFIRMED_PREFERENCE')&&
+      left.dfr.status==='PASS'&&right.dfr.status==='PASS') return 'CONFIRMED_PREFERENCE';
+  if(comparisons.every(x=>x==='CONFIRMED_PREFERENCE'||x==='PROVISIONAL_PREFERENCE')) return 'PROVISIONAL_PREFERENCE';
+  return 'INCOMPARABLE';
+}
+
 // bounded look-ahead. Logical release never fixes the thumb to a key.
 // Current sounding contacts, the immediately completed note and the shape
 // hypothesis serve different purposes and are kept separate.
@@ -104,7 +139,8 @@ export function forecastEvidence({hand,profile,initial,goals,bindings=new Map(),
         }
         return;
       }
-      if(checked++===maxChecks){incomplete=true;return;}
+      if(checked===maxChecks){incomplete=true;return;}
+      checked++;
       const id=layer[0].repeatPhase;
       const signature=picked.map(n=>n.finger).join('');
       if(id&&patterns.has(id)&&patterns.get(id)!==signature) return;
@@ -120,7 +156,9 @@ export function forecastEvidence({hand,profile,initial,goals,bindings=new Map(),
       if(held.length&&facts.some(fact=>fact.zone==='FORBIDDEN')) return;
       // An earlier released anchor may be left by a move, but it cannot certify
       // that move or constitute a physical veto on the new target.
-      const zone=reposition&&facts.some(fact=>fact.zone==='FORBIDDEN')?'UNKNOWN':zoneOf(facts);
+      const adaptation=reposition&&profile?.assessAdaptation?.({hand,at:layer[0].start,from:shape,held,
+        contacts:active,target:picked[0]});
+      const zone=zoneOf(reposition&&adaptation!=='PASS'?facts.filter(fact=>held.some(h=>h.key===fact.low[0]||h.key===fact.high[0])):facts);
       const handState=summarize?null:makeHandState({hand,profile,at:layer[0].start,shape,active:held});
       const assessment=handState?assessDfrLayer(handState,picked):null;
       const whole=profile?.assessPose?.({hand,at:layer[0].start,contacts:active,held});

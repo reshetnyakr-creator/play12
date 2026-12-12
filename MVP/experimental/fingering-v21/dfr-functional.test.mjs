@@ -89,3 +89,19 @@ test('an unresolved transfer and crossing both receive L4 and exact retention',(
   assert.equal(result.routes.PASS,0);
   assert(result.routes.UNKNOWN>0);
 });
+
+test('an unknown transfer is not a veto when a matched exit establishes a real crossing advantage',()=>{
+  const prior=n('C5',72,0,1), entry=n('B4',71,1,2), goal=n('G4',67,2,undefined,1);
+  const profileWithObservedExits={...profile,assessAdaptation:()=> 'PASS',assessTrajectory:({family})=>({
+    status:'UNKNOWN',
+    targetShape:[entry,family==='TR01'?prior:{...prior,key:67}],
+    reason:'TIMING_UNMEASURED'
+  })};
+  const functional=positionAndTransition({shape:[prior],last:prior,active:[prior],patterns:new Map()},
+    [entry],[],[entry],'R',{...settings,handProfile:profileWithObservedExits,positionContinuity:true,
+      evaluateTransition:contextualBeginnerTransitions,functionalDfr:true,dfrGoals:[[goal]]});
+  assert.equal(functional.transitions.find(t=>t.TR==='TR01').applicability,'UNKNOWN');
+  assert.equal(functional.transitions.find(t=>t.TR==='TR03').dfr.comparisons[0].status,'PROVISIONAL_PREFERENCE');
+  assert.equal(functional.selected.variant,'TR03-B');
+  assert.equal(functional.selected.applicability,'UNKNOWN');
+});

@@ -31,7 +31,7 @@ function dominates(a,b) {
 
 // Only a full, feasible alternative with a compatible exit can compete.
 // Both branches still go through the ordinary search, repeat and lock checks.
-export function* contextualChoices(index,state,primary,{layers,width,placements,blocked,inspect,libraryVariants,ownsLayer,prioritize}) {
+export function* contextualChoices(index,state,primary,{layers,width,placements,blocked,inspect,libraryVariants,ownsLayer,prioritize,compareReach}) {
   const applied=primary.attempts.filter(d=>d.status==='APPLIED');
   const subject=applied[0];
   const reference=[primary.move,...primary.plan];
@@ -67,12 +67,12 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
   const referenceExits=yield* exits(reference.at(-1).position);
   if (!referenceExits) return incomplete();
   const baseline=referenceExits.map(({move,held,library})=>({
-    exit:move?signature(move):null,held:heldSignature(held),library,evidence:evidence(reference,move)
+    exit:move?signature(move):null,held:heldSignature(held),library,evidence:evidence(reference,move),move
   }));
   // A perfect measured reference cannot be strictly improved by this comparison.
-  if (!baseline.length || baseline.some(row=>row.evidence.flat().every(value=>value===0)))
+  if (!baseline.length || ((!compareReach||!reference.every(step=>step.picked.length===1))&&baseline.some(row=>row.evidence.flat().every(value=>value===0))))
     return [{...primary,context:{outcome:baseline.length?'REFERENCE_AT_LOWER_BOUND':'EXIT_UNRESOLVED',
-      structureId:subject.structureId,baseline}}];
+      structureId:subject.structureId,baseline:baseline.map(({move,...row})=>row)}}];
 
   const baselinePlanComfort=reference.map(move=>figures(move).slice(0,comfortColumns));
   const referencePositionUnknown=reference.map(step=>step.quality?.positionalUnknown??0);
@@ -120,10 +120,14 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
     if (!outgoing) return incomplete();
     const comparisonsForPlan=outgoing.map(({move,held,library})=>{
       const exitFinger=move?signature(move):null;
-      const reference=baseline.find(row=>row.exit===exitFinger && row.held===heldSignature(held) && row.library===library);
+      const standard=baseline.find(row=>row.exit===exitFinger && row.held===heldSignature(held) && row.library===library);
+      if(!standard) return null;
       const observed=evidence(plan,move);
-      return reference?{exit:exitFinger,library,alternative:observed,primary:reference.evidence,
-        dominates:dominates(observed,reference.evidence)}:null;
+      const tied=observed.every((phase,p)=>phase.every((value,i)=>value===standard.evidence[p][i]));
+      const reach=tied&&compareReach?compareReach(state,[...plan,...(move?[move]:[])],
+        [...reference,...(standard.move?[standard.move]:[])]):null;
+      return {exit:exitFinger,library,alternative:observed,primary:standard.evidence,reach,
+        dominates:dominates(observed,standard.evidence)||['CONFIRMED_PREFERENCE','PROVISIONAL_PREFERENCE'].includes(reach)};
     }).filter(Boolean);
     const witness=comparisonsForPlan.find(row=>row.dominates);
     const contextual={candidateId:decision?.candidateId??null, fingers:plan.map(signature),
@@ -139,7 +143,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
   }
   const context={structureId:subject.structureId,primaryCandidate:subject.candidateId,
     dimensions,
-    phases:['entry','interior','exit'],baseline,comparisons,filteredByComfort};
+    phases:['entry','interior','exit'],baseline:baseline.map(({move,...row})=>row),comparisons,filteredByComfort};
   return [{...primary,context:{...context,outcome:'PRIMARY_RETAINED_IN_SEARCH'}},
     ...alternatives.slice(0,width).map(choice=>({...choice,context:{...context,outcome:'CONTEXTUAL_ALTERNATIVE',
       selected:choice.context}}))];

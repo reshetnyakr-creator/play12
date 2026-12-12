@@ -1,4 +1,4 @@
-import {compareDfrRoutes,forecastEvidence,targetHypotheses} from './dfr-decision.mjs';
+import {compareDfrRoutes,compareDfrTransitions,forecastEvidence,planDfrEvidence,targetHypotheses} from './dfr-decision.mjs';
 import {assessDfrLayer,assessDfrTransition,forecastDfr,makeHandState} from './dfr.mjs';
 import {automaticOctaveViolation,decisionEvidence,describeMovement,movementEvidence,nextFingerPotential} from './movement-evidence.mjs';
 import {contextualChoices} from './contextual-priority.mjs';
@@ -10,6 +10,7 @@ import {positionFit, preparation, uniqueMapping} from './position.mjs';
 import {libraryPriority} from './priority.mjs';
 
 const fingers = [1,2,3,4,5];
+const preparationRank=10; // Current Beginner rank's next-attack preparation field.
 const isPreference=status=>['CONFIRMED_PREFERENCE','PROVISIONAL_PREFERENCE'].includes(status);
 const noRequirements = new Map();
 const compareCost = (a,b) => {
@@ -58,10 +59,12 @@ export function positionAndTransition(state, picked, held, layer, hand, options)
     !(adaptation?.status==='PASS'&&adaptation.zone==='COMFORTABLE');
   const shape = change ? uniqueMapping([...held,...picked]) : proposed;
   const reach = options.handProfile?.reach?.({hand,shape});
+  if ((!old||!picked.length)&&layer.some(note=>options.diagnosticTransitions?.has(note.id)))
+    return {fit,shape,reach,change:false,reason:'DIAGNOSTIC_TRANSITION_NOT_APPLICABLE',transitions:[]};
   if (!old || !picked.length) return {fit,shape,reach,change:false,transitions:[],unknown:0};
   const next = picked[0];
   const crossing = (next.key-old.key)*(next.finger-old.finger)*(hand==='L'?-1:1)<0;
-  if (!change && !crossing) return {fit,shape,reach,change,transitions:[],unknown:0};
+  if (!change && !crossing && !options.diagnosticTransitions?.has(next.id)) return {fit,shape,reach,change,transitions:[],unknown:0};
   const origin = held.some(c=>c.id===old.id) ? old.start : old.end;
   const time = {quarters:String(layer[0].start.sub(origin)),seconds:options.secondsBetween?.(origin,layer[0].start)};
   const transitions = (options.evaluateTransition??evaluateTransition)({contact:old,reach:state.reach},
@@ -93,10 +96,10 @@ export function positionAndTransition(state, picked, held, layer, hand, options)
   }
   if (options.functionalDfr && options.dfrGoals?.length) {
     const peers=transitions.filter(t=>['TR01','TR02','TR03'].includes(t.TR)&&t.applicability!=='FAIL');
-    if (options.dfrReference||peers.some(t=>t.policyComparison==='REQUIRED')) for (const candidate of peers) {
+    if (options.dfrReference||options.handProfile?.assessTrajectory||peers.some(t=>t.policyComparison==='REQUIRED')) for (const candidate of peers) {
       const hypotheses=targetHypotheses({family:candidate.TR,from:state.shape,active:[...held,...picked],
         hand,profile:options.handProfile,measured:candidate.dfr?.targetShape});
-      candidate.dfr.targets=hypotheses.map(({id,kind,shape})=>({id,kind,shape, L4:forecastEvidence({
+      candidate.dfr.targets=hypotheses.map(({id,kind,shape})=>({id,kind,shape:shape.map(({key,finger,id})=>({key,finger,id})), L4:forecastEvidence({
         hand,profile:options.handProfile,initial:{active:[...held,...picked],last:picked.at(-1),shape},
         goals:options.dfrGoals,bindings:state.patterns,maxChecks:options.dfrReference?150:30,summarize:!options.dfrReference
       })}));
@@ -111,25 +114,25 @@ export function positionAndTransition(state, picked, held, layer, hand, options)
       t.dfr?.continuation?.status==='NO_COMFORTABLE_IN_POSITION_ROUTE');
     candidate.dfr.comparison=candidate.eligible?'CONFIRMED_CONTINUATION':'UNRESOLVED';
     if (options.functionalDfr && candidate.dfr.targets?.length) {
-      const simpler=transfers.filter(other=>other.applicability==='PASS'&&candidate.applicability!=='PASS'||
-        options.skillProfile?.[other.TR]===true&&options.skillProfile?.TR03!==true);
-      const calibrated=candidate.dfr.targets.find(t=>t.kind==='MEASURED');
-      const results=transfers.map(other=>{
-        const neutral=other.dfr?.targets?.filter(t=>t.kind!=='MEASURED')??[];
-        const comparisons=neutral.map(exit=>compareDfrRoutes((calibrated??candidate.dfr.targets[0]).L4,exit.L4));
-        return {family:other.TR,status:comparisons.length&&comparisons.every(isPreference)?
-          (comparisons.every(status=>status==='CONFIRMED_PREFERENCE')?'CONFIRMED_PREFERENCE':'PROVISIONAL_PREFERENCE'):
-          'INCOMPARABLE'};
-      });
-      // A structural transfer with UNKNOWN is compared, rather than acting as a
-      // veto. Hypothetical reshaping cannot establish a crossing's advantage.
-      const result=!simpler.length&&results.length&&results.every(row=>isPreference(row.status));
+      const results=transfers.map(other=>({family:other.TR,
+        status:compareDfrTransitions(candidate,other,options.skillProfile)}));
+      // The comparison uses L4 under the same goals. Neither unconfirmed
+      // timing by itself nor a speculative crossing pose proves superiority.
+      const result=results.length&&results.every(row=>isPreference(row.status));
       candidate.eligible||=Boolean(result);
       if(result) candidate.dfr.comparison=results.every(row=>row.status==='CONFIRMED_PREFERENCE')?
         'CONFIRMED_PREFERENCE':'PROVISIONAL_PREFERENCE';
       candidate.dfr.comparisons=results;
     }
     if (!candidate.eligible) candidate.reasons=[...candidate.reasons,'DFR_COMPARISON_UNRESOLVED'];
+  }
+  const requiredTransition=options.diagnosticTransitions?.get(next.id);
+  if(requiredTransition) {
+    const candidate=transitions.find(t=>(t.variant??t.TR)===requiredTransition &&
+      (t.applicability==='PASS'||t.applicability==='UNKNOWN'&&options.mode!=='strict'));
+    return candidate?{fit,shape,reach,change,transitions,selected:{...candidate,diagnosticConstraint:true},
+      unknown:Number(candidate.applicability==='UNKNOWN')}:
+      {fit,shape,reach,change,transitions,reason:'DIAGNOSTIC_TRANSITION_NOT_APPLICABLE'};
   }
   const viable = transitions.filter(t=>t.eligible!==false &&
     (t.applicability==='PASS' || (t.applicability==='UNKNOWN' && options.mode!=='strict')));
@@ -143,9 +146,20 @@ export function positionAndTransition(state, picked, held, layer, hand, options)
   const preferred = options.preferenceProfile?.preferredSkills??[];
   const eligible = viable.filter(t=>t.applicability===(pass?'PASS':'UNKNOWN'));
   // Keep ties as alternatives. A neutral ID only serializes a tied display choice.
+  if (options.functionalDfr) for(const candidate of eligible) {
+    if(candidate.policyComparison==='REQUIRED'||!candidate.dfr?.targets?.length) continue;
+    const peers=eligible.filter(other=>other!==candidate);
+    const comparisons=peers.map(other=>({family:other.TR,
+      status:compareDfrTransitions(candidate,other,options.skillProfile)}));
+    if(!comparisons.length) continue;
+    candidate.dfr.comparisons=comparisons;
+    if(comparisons.every(row=>isPreference(row.status)))
+      candidate.dfr.comparison=comparisons.every(row=>row.status==='CONFIRMED_PREFERENCE')?
+        'CONFIRMED_PREFERENCE':'PROVISIONAL_PREFERENCE';
+  }
   const selected = eligible.find(t=>t.dfr?.comparison==='CONFIRMED_CONTINUATION'||isPreference(t.dfr?.comparison)) ??
     eligible.find(t=>preferred.includes(t.TR)) ?? eligible[0];
-  const target=selected.dfr?.continuation?.status==='PASS'?selected.dfr.targetShape:null;
+  const target=selected.dfr?.continuation?.status==='PASS'||isPreference(selected.dfr?.comparison)?selected.dfr.targetShape:null;
   return {fit,shape:target??shape,reach:target?options.handProfile?.reach?.({hand,shape:target}):reach,
     change,transitions,selected,unknown:pass?0:1};
 }
@@ -175,7 +189,7 @@ export function searchHand(contacts, blocked, options) {
       portions.some(n=>!Number.isSafeInteger(n)||n<1)) throw Error('Invalid budget portions');
   const first=runSearch(contacts,blocked,options,portions);
   if (!options.replayRepeatConflict || first.recovery?.terminalBlocker?.reason!=='FE10_CONFLICT' ||
-      options.diagnosticRequired) return first;
+      (options.diagnosticRequired||options.diagnosticTransitions)) return first;
 
   // A different traversal order can preserve an earlier compatible FE–10
   // binding. Charge every replay check against the same per-hand allowances.
@@ -443,7 +457,12 @@ export function* searchHandSteps(contacts, blocked, options) {
           library:initialChoice.attempts.map(d=>({id:d.candidateId,status:d.status}))});
       const choices = options.contextualLibrary && !initialChoice.budget && !initialChoice.unresolved
         ? yield* contextualChoices(index,state,initialChoice,{layers,width,placements,blocked,inspect:inspectBudgeted,
-          ownsLayer:prioritize.ownsLayer,libraryVariants:prioritize.libraryVariants,prioritize}) : [initialChoice];
+          ownsLayer:prioritize.ownsLayer,libraryVariants:prioritize.libraryVariants,prioritize,
+          compareReach:options.functionalDfr?(initial,alternative,reference)=>{
+            const a=planDfrEvidence(initial,alternative,options.handProfile);
+            const b=planDfrEvidence(initial,reference,options.handProfile);
+            return compareDfrRoutes(a,b);
+          }:null}) : [initialChoice];
       if (options.preserveCoverage && !state.plan.length && initialChoice.records &&
           [initialChoice.move,...initialChoice.plan].some(move=>!move||move.records.some(n=>n.finger==null))) {
         // An uncommitted template that withholds an attack cannot veto an
@@ -594,7 +613,7 @@ export function* searchHandSteps(contacts, blocked, options) {
         if(candidate.picked.length!==1||candidate.records.length!==1) continue;
         const cohort=cohorts.get(candidate.prev)??new Map();
         cohorts.set(candidate.prev,cohort);
-        const key=candidate.cost.slice(0,10).join(',')+'|'+candidate.plan.map(m=>m.records.map(n=>n.finger).join('')).join('/');
+        const key=candidate.cost.slice(0,preparationRank).join(',')+'|'+candidate.plan.map(m=>m.records.map(n=>n.finger).join('')).join('/');
         const group=cohort.get(key)??[];
         cohort.set(key,group);
         group.push(candidate);
@@ -628,12 +647,12 @@ export function* searchHandSteps(contacts, blocked, options) {
         }
         for(const {candidate} of trial) {
           if(!candidate.dfrOutranked&&!candidate.dfrPreference) continue;
-          candidate.cost[10]+=Number(Boolean(candidate.dfrOutranked))-candidate.localCost[10];
+          candidate.cost[preparationRank]+=Number(Boolean(candidate.dfrOutranked))-candidate.localCost[preparationRank];
         }
         for (const candidate of raw) {
           const preferred=group.find(move=>move.picked[0].finger===candidate.picked[0].finger);
           if(candidate===preferred) continue;
-          candidate.cost[10]=preferred.cost[10];
+          candidate.cost[preparationRank]=preferred.cost[preparationRank];
           if(preferred.dfrPreference) candidate.dfrPreference=preferred.dfrPreference;
         }
       }
