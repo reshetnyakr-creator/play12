@@ -600,7 +600,7 @@ export function* searchHandSteps(contacts, blocked, options) {
           next.push({cost,...position,patterns:registeredPatterns,plan:choice.plan,commitments:choice.commitments,
             arpEvidence:marks,attempts:choice.attempts,group,prev:state,records,picked,evidence,motion,physical,pattern,different,
             omissionReasons:choice.marks,prep,quality,potential,localCost,contextualLibrary:choice.context,
-            fpaDeferred:choice.fpaDeferred,
+            fpaDeferred:state.fpaDeferred||choice.fpaDeferred,
             ...(options.fpa?{origins:[...new Set(choice.attempts.map(row=>row.candidateId).concat(evidence.map(fact=>
               fact.provenance?.rowId??fact.kind)))]}:{})});
         }
