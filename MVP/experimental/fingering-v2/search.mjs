@@ -397,6 +397,7 @@ export function* searchHandSteps(contacts, blocked, options) {
   let furthestFailure = null;
   let furthest = {index:0,beam};
   let completing = [];
+  const transferChecks=new Map();
 
   function* inspectBudgeted(state,records,held,layer,library=false) {
     if (visited>=limit && recover) {
@@ -670,7 +671,7 @@ export function* searchHandSteps(contacts, blocked, options) {
           const preparedForAttack=integration&&picked.length===1&&pendingPreparation.get(picked[0].id)?.finger===picked[0].finger?
             pendingPreparation.get(picked[0].id):null;
           if(integration) for(const note of layer) pendingPreparation.delete(note.id);
-          const target=enabled('preparation')&&upcoming&&!upcoming.passing&&upcoming.pose.length===1?
+          const target=enabled('preparation')&&upcoming&&!upcoming.passing&&upcoming.pose.length?
             layers[upcoming.index].find(n=>n.key===upcoming.pose[0].key):null;
           const witnessed=target?prepareAction(position,motion,picked,{...target,finger:upcoming.pose[0].finger},
             options.handProfile,options.secondsBetween):null;
@@ -692,6 +693,43 @@ export function* searchHandSteps(contacts, blocked, options) {
           }
         }
         if (choice.comparisonStopped) {truncatedAt=index;break budget;}
+      }
+    }
+    if(enabled('substitution')&&truncatedAt==null&&!next.some(state=>state.cost[1]===0)) {
+      for(const state of beam) {
+        if(state.cost[1]!==0) continue;
+        const held=state.active.filter(n=>n.end.cmp(layer[0].start)>0);
+        if(!held.length)continue;
+        const exclusive=pruned||diagnostics.has('UNKNOWN_TIME')||diagnostics.has('UNKNOWN_GEOMETRY')?
+          'OPEN':'EXHAUSTED';
+        const transfers=contactTransfers(state,held,layer,options,exclusive);
+        if(transfers.length){
+          const current=transferChecks.get(index)??[];
+          if(current.length<width)transferChecks.set(index,[...current,...transfers.map(t=>t.event)]);
+        }
+        for(const {event,after,shape} of transfers) {
+          if(event.status!=='PASS') continue;
+          const previous={...state,active:after,shape,last:state.last?.id===event.contact?
+            after.find(n=>n.id===event.contact):state.last};
+          for(const records of placements(layer,after,blocked,undefined,true)) {
+            if(records.some(n=>n.finger==null))continue;
+            const checked=yield* inspectBudgeted(previous,records,after,layer);
+            if(checked.status==='BUDGET'){truncatedAt=index;break;}
+            if(checked.status!=='APPLIED'||!checked.motion.change)continue;
+            const patternKey=pattern&&pattern.key+'#'+pattern.phase;
+            const patterns=new Map(checked.position.patterns);
+            if(patternKey&&pattern.occurrence===pattern.count-1)patterns.delete(patternKey);
+            const motion={...checked.motion,effect:'TR06:'+event.contact+':'+event.to};
+            next.push({...checked.position,patterns,motion,records,picked:checked.picked,physical:checked.physical,
+              quality:checked.quality,group:state.group+1,cost:state.cost.slice(),pattern,different:false,
+              plan:[],commitments:new Map(),arpEvidence:new Map(),prev:state,attempts:[],origins:['FE17'],
+              evidence:records.map(()=>({kind:'calculated',rank:0})),
+              prep:{status:'SUBSTITUTION',cost:0},omissionReasons:new Map(),pendingPreparation:new Map(),
+              preparedCount:state.preparedCount??0,promisedCount:0,substitution:event});
+          }
+          if(truncatedAt!=null)break;
+        }
+        if(truncatedAt!=null)break;
       }
     }
     if (traceIndexes.size) for (const [id,i] of traceIndexes) if (i===index) {
@@ -1047,7 +1085,7 @@ export function* searchHandSteps(contacts, blocked, options) {
           landmarks:state.shape.map(n=>({key:n.key,finger:n.finger,obligatory:state.active.some(c=>c.id===n.id)})),
           group:groupId,origins:state.origins,openStructures:(structures.motorCandidates??[]).filter(m=>m.attackRefs.includes(event.id)).map(m=>m.id),
           repeat:[...state.patterns],last:state.last?.id,checks,
-          ...(integration?{early:state.early,effect:state.motion.effect,pending:state.newPreparation,prepared:state.preparedForAttack}:{}),
+          ...(integration?{early:state.early,effect:state.motion.effect,pending:state.newPreparation,prepared:state.preparedForAttack,substitution:state.substitution,transferChecks:transferChecks.get(index)??[]}:{}),
           rejections:[...state.diagnostics].map(rejectionEvidence),ready:query,
           basis:state.contextualLibrary?.outcome==='REFERENCE_AT_LOWER_BOUND'&&state.attempts.some(row=>row.status==='APPLIED')?
             {reason:'DEFAULT_BY_POLICY',rule:'FE19_CONTEXTUAL_LIBRARY_PRIORITY',scope:'LOCAL_TEMPLATE_AND_EXIT'}:
@@ -1078,10 +1116,11 @@ export function* searchHandSteps(contacts, blocked, options) {
       options.traceLayers&&((truncatedAt==null&&offset>0)||(recover&&truncatedAt!=null&&index+offset>truncatedAt))?'UPSTREAM_UNRESOLVED':stoppedReason)});
   for (const [id,index] of traceIndexes) if (index>=route.length)
     traces[id]={...traces[id],status:truncatedAt!=null?'SEARCH_BUDGET':stoppedReason,layer:index};
-  const fpa=options.fpa?{stats:fpaStats,stageMs,decision:fpaDecision??{reason:'TECHNICAL_FALLBACK',
+  const substitutions=route.flatMap(state=>state.substitution?[state.substitution]:[]);
+  const fpa=options.fpa?{stats:fpaStats,stageMs,transferChecks:[...transferChecks],decision:fpaDecision??{reason:'TECHNICAL_FALLBACK',
     complete:false,scope:'BOUNDED_SEARCH',possibleLibrarySources:[...new Set(closedLibrary.map(row=>row.candidateId))]},
-    deferred:['TR06'],openChecks:decisionLayers.reduce((sum,layer)=>sum+layer.fpa.checks.filter(check=>check.status!=='PASS').length,0)}:null;
-  return {results,...(fpa?{fpa,fpaCheckpoint}:{}),...(traceIds.size?{addressed:traces}:{}),
+    deferred:integration?[]:['TR06'],openChecks:decisionLayers.reduce((sum,layer)=>sum+layer.fpa.checks.filter(check=>check.status!=='PASS').length,0)}:null;
+  return {results,...(substitutions.length?{substitutions}:{}),...(fpa?{fpa,fpaCheckpoint}:{}),...(traceIds.size?{addressed:traces}:{}),
     ...(options.functionalDfr?{dfrUsage}:{}),...(watched.size?{routeAudit:Object.fromEntries(watched)}:{}),libraryDecisions:[...libraryDecisions,...stopDecisions.map(d=>d.status==='APPLIED'?{...d,status:'FEASIBLE_UNCOMMITTED'}:d)],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,
     structures:{chords:[...structures.chords].map(([id,c])=>({id,matches:c.length})),arpeggios:structures.arps,brokenChords:structures.broken},
     ...(options.traceLayers?{motorCandidates:structures.motorCandidates,decisionLayers}:{}),

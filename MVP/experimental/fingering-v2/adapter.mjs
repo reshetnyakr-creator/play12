@@ -75,11 +75,25 @@ function resolvePhysicalKeyConflicts(contacts,blocked) {
   }
 }
 
-export function validateResults(results,profile) {
+export function validateResults(results,profile,substitutions=[]) {
   const issues=[], active=[];
+  const transfers=[...substitutions];
   for (const row of results.filter(r=>r.finger!=null).sort((a,b)=>a.contact.start.cmp(b.contact.start))) {
     const {contact:c,finger} = row;
     for (let i=active.length-1;i>=0;i--) if (active[i].end.cmp(c.start)<=0) active.splice(i,1);
+    for(let i=transfers.length-1;i>=0;i--) {
+      const transfer=transfers[i];
+      if(c.start.cmp(transfer.atQ)<0)continue;
+      const held=active.find(n=>n.id===transfer.contact&&n.hand===c.hand);
+      if(!held)continue;
+      transfers.splice(i,1);
+      if(held.finger!==transfer.from||!isFinger(transfer.to)||held.end.cmp(transfer.atQ)<=0||
+          held.start.cmp(transfer.atQ)>=0||transfer.status!=='PASS'){
+        issues.push({code:'INVALID_CONTACT_TRANSFER',id:held.id});
+        continue;
+      }
+      held.finger=transfer.to;
+    }
     if (!isFinger(finger) || (c.lock!=null && c.lock!==finger)) issues.push({code:'LOCK_CONFLICT',id:c.id});
     const note = {...c,finger};
     const assessment = assessPose(c.hand,[...active.filter(a=>a.hand===c.hand),note],profile);
@@ -87,7 +101,7 @@ export function validateResults(results,profile) {
     if (active.some(a=>a.hand!==c.hand && a.key===c.key)) issues.push({code:'ACTIVE_CONTACT_CONFLICT',id:c.id});
     active.push(note);
   }
-  return issues;
+  return issues.concat(transfers.map(transfer=>({code:'INVALID_CONTACT_TRANSFER',id:transfer.contact})));
 }
 
 export function timing(editor,score) {
@@ -122,7 +136,7 @@ export function calculateExperimental(editor,score,locks={},options={}) {
     {secondsBetween:timing(editor,score),...options,handProfile,mode}
   )]));
   const results = [...hands.L.results,...hands.R.results];
-  const conflicts = validateResults(results,handProfile);
+  const conflicts = validateResults(results,handProfile,[...hands.L.substitutions??[],...hands.R.substitutions??[]]);
   if (conflicts.length) throw Error('Experimental assignment validation failed: '+JSON.stringify(conflicts));
   const assignments = Object.fromEntries([...input.sources.keys()].map(id=>[id,null]));
   const details = Object.fromEntries([...input.sources.keys()].map(id=>[id,{
