@@ -855,7 +855,9 @@ export function* searchHandSteps(contacts, blocked, options) {
   const chosenDecisions = traceIndexes.size ? route.flatMap(state=>state.attempts) : [];
   for (const [index,state] of route.entries()) {
     for (const [id,i] of traceIndexes) if (i===index) {
-      const trace=traces[id], layer=layers[index];
+      const layer=layers[index];
+      const trace=traces[id]??={contactId:layer.find(n=>n.ids.includes(id)).id,layer:index,
+        prefixNotReplayed:true,candidates:fingers.map(finger=>({finger}))};
       const contact=layer.find(n=>n.id===trace.contactId);
       const held=state.prev.active.filter(n=>n.end.cmp(contact.start)>0);
       trace.selected=state.records.find(n=>n.id===contact.id)?.finger;
@@ -900,7 +902,7 @@ export function* searchHandSteps(contacts, blocked, options) {
         }
         candidate.outcome=candidate.finger===trace.selected?'SELECTED':
           candidate.found && !candidate.retained?'SEARCH_PRUNED':
-          candidate.retained?'OTHER_PATH_SELECTED':checked.status==='APPLIED' && evidence?.structureId?
+          candidate.retained?'OTHER_PATH_SELECTED':trace.prefixNotReplayed?'PREFIX_NOT_REPLAYED':checked.status==='APPLIED' && evidence?.structureId?
             'NOT_ON_ADMITTED_LIBRARY_PATH':checked.status;
       }
     }
