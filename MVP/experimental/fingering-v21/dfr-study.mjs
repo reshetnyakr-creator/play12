@@ -105,7 +105,7 @@ for(const [key,pattern] of Object.entries(wanted)){
     const fixedSequences=name==='opening'?[[1,1,2,1,4,3,1,1],[1,1,2,1,3,2,1,1],[2,2,3,2,5,4,2,2]]:
       name==='round-16'?[[5,4,3],[4,3,2],[5,4,2]]:[];
     const checks=fixedSequences.map(sequence=>({sequence,result:exactReferenceSearch(selected.flat(),{
-      ...settings,required:new Map(selected.flat().map((n,i)=>[n.id,sequence[i%sequence.length]]))
+      ...settings,required:new Map(selected.flat().slice(0,sequence.length).map((n,i)=>[n.id,sequence[i]]))
     })}));
     return {name,first,last,startQ:String(entry.start),
       notes:selected.flat().map(n=>({id:n.id,midi:n.key,atQ:String(n.start),releaseQ:String(n.end),automatic:run.assignments[n.id]})),
