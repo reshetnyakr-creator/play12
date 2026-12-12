@@ -70,7 +70,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
     exit:move?signature(move):null,held:heldSignature(held),library,evidence:evidence(reference,move),move
   }));
   // A perfect measured reference cannot be strictly improved by this comparison.
-  if (!baseline.length || ((!compareReach||!reference.every(step=>step.picked.length===1))&&baseline.some(row=>row.evidence.flat().every(value=>value===0))))
+  if (!baseline.length || baseline.some(row=>row.evidence.flat().every(value=>value===0)))
     return [{...primary,context:{outcome:baseline.length?'REFERENCE_AT_LOWER_BOUND':'EXIT_UNRESOLVED',
       structureId:subject.structureId,baseline:baseline.map(({move,...row})=>row)}}];
 
