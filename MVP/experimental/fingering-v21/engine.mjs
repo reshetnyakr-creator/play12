@@ -6,7 +6,7 @@ import {recognize} from './recognition.mjs';
 import {experimentalProfile, profileInfo} from './profile.mjs';
 import {createDfrTrace} from './dfr-trace.mjs';
 
-export const VERSION='2.1.6-experimental';
+export const VERSION='2.1.7-experimental';
 export const PROFILE='experimental-v21';
 const deferred=['TR06','PEDAL_PLANNING','COMPLEX_ORNAMENTS','HAND_CROSSING','SKILL_BANK','ANTICIPATORY_HAND_STATE'];
 const rankingFields=['manual','missing','libraryTier','libraryRank','activeDiscomfort',
@@ -93,7 +93,7 @@ export function calculateV21(editor,score,locks={},options={}) {
   const beamWidth=options.beamWidth??16;
   const dfr=createDfrTrace(handProfile,options.dfrDiagnostics??{});
   const run=calculateExperimental(editor,score,locks,{...options,beamWidth,handProfile,
-    searchHand,dfr:true,preserveCoverage:true,replayRepeatConflict:true,profileOctavePolicy:true,movementQuality:true,rankingFields,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:contextualBeginnerTransitions,
+    searchHand,dfr:options.dfrMode!=='off',functionalDfr:(options.dfrMode??'functional')==='functional',preserveCoverage:true,replayRepeatConflict:true,profileOctavePolicy:true,movementQuality:true,rankingFields,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:contextualBeginnerTransitions,
     // Preserve locks and mandatory attacks before comparing library preferences.
     // Remaining equal paths use stable enumeration; no sum of K criteria.
     rank:c=>[c[0],c[3],c[1],c[2],c[5],c[14],c[12],c[13],c[15],c[8],c[17],c[16],c[6]]
@@ -112,7 +112,8 @@ export function calculateV21(editor,score,locks={},options={}) {
     const candidateByLayer=new Map();
     for(const [index,layer] of diagnostic.decisionLayers.entries()) {
       const stateId=hand+':'+layer.atQ;
-      const physicalState=dfr.record(stateId,hand,layer,diagnostic.decisionLayers[index+1]?.dfrFrame?.played);
+      const physicalState=layer.dfrFrame?dfr.record(stateId,hand,layer,diagnostic.decisionLayers[index+1]?.dfrFrame?.played):
+        {id:stateId,hand,contacts:layer.priorContacts};
       states.push(physicalState);
       candidateByLayer.set(layer.atQ,{...layer,stateId});
       if(!groups[layer.groupId])groups[layer.groupId]={hand,attackRefs:[],stateRefs:[]};
@@ -130,6 +131,7 @@ export function calculateV21(editor,score,locks={},options={}) {
         groupRef:detail?.groupId??null,selected:attacks[c.id].assignment,
         source:detail?.evidence??null,reason:detail?.reasonCode??null,
         physical:layer?(layer.physical.unknown?'UNKNOWN':'PASS'):'NOT_EVALUATED',
+        ...(layer?.dfrPreference?{dfrPreference:layer.dfrPreference}:{}),
         alternatives:layer?'SEE_LAYER_AND_LIBRARY_DECISIONS':'NOT_EVALUATED'};
     }
   }
@@ -145,7 +147,7 @@ export function calculateV21(editor,score,locks={},options={}) {
       search:options.exhaustive?'exhaustive candidate traversal':'bounded beam with recovery',
       budgetPortions:options.budgetPortions??[],
       unknownTiming:'no universal threshold',skillRatio:'experimental, not a filter'},
-    attacks,decisions,motorCandidates,groups,states,dfr:dfr.result(),
+    attacks,decisions,motorCandidates,groups,states,dfr:{...dfr.result(),mode:options.dfrMode??'functional',usage:Object.fromEntries(Object.entries(run.diagnostics).map(([hand,row])=>[hand,row.dfrUsage??null]))},
     ...(repair.repaired.length ? {sourceRepair:{type:'LEGACY_FERMATA_TIE_REIMPORT',repairedStarts:repair.repaired}} : {}),
     sourceIssues:Object.fromEntries(Object.entries(run.unassignedReasons).filter(([id])=>!Object.hasOwn(attacks,id))),
     hands:run.diagnostics,deferred,

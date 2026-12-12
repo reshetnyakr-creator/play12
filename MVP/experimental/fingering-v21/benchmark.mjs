@@ -11,6 +11,7 @@ const require=createRequire(import.meta.url);
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const tally=list=>list.reduce((out,key)=>(out[key]=(out[key]??0)+1,out),{});
 const options={beamWidth:Number(process.env.PLAY12_BEAMS??16),maxStates:Number(process.env.PLAY12_MAX_STATES??250000)};
+if(process.env.PLAY12_DFR_MODE) options.dfrMode=process.env.PLAY12_DFR_MODE;
 if(process.env.PLAY12_BUDGET_PORTIONS) options.budgetPortions=process.env.PLAY12_BUDGET_PORTIONS.split(',').map(Number);
 const target=process.env.PLAY12_ENGINE_PATH
   ? (await import(pathToFileURL(process.env.PLAY12_ENGINE_PATH))).calculateV21 : calculateV21;
@@ -48,7 +49,11 @@ for(const doc of selected.values()) {
       canonicalLockOmissions:canon.filter(c=>c.lock!=null&&run.contactAssignments[c.id]==null).map(c=>c.id),
       canonicalLockViolations:canon.filter(c=>c.lock!=null&&run.contactAssignments[c.id]!=null&&run.contactAssignments[c.id]!==c.lock).map(c=>c.id),
       hands:{}};
-    if (run.decisionTrace?.dfr) metric.dfr=run.decisionTrace.dfr.metrics;
+    if (run.decisionTrace?.dfr) {
+      metric.dfr=run.decisionTrace.dfr.metrics;
+      if(run.decisionTrace.dfr.mode) metric.dfrMode=run.decisionTrace.dfr.mode;
+      if(run.decisionTrace.dfr.usage) metric.dfrUsage=run.decisionTrace.dfr.usage;
+    }
     for(const [hand,d] of Object.entries(run.diagnostics)) {
       const signatures=new Map();
       for(const row of d.patternOccurrences) {

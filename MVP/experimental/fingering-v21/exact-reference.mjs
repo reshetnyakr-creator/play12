@@ -49,7 +49,7 @@ function evaluateMove(state,records,held,layer,options) {
 export function exactReferenceSearch(contacts,{
   initial={},exit={},required=new Map(),blocked=new Map(),patternsForWindow,
   handProfile=experimentalProfile,evaluateTransition=contextualBeginnerTransitions,
-  secondsBetween,skillProfile,libraryEdge,externalLocks=[],dfr=false,allowPartial=false,octavePolicy='profile',maxChecks=200000,transitionFilter,onRoute,onReject
+  secondsBetween,skillProfile,libraryEdge,externalLocks=[],dfr=false,functionalDfr=false,allowPartial=false,octavePolicy='profile',maxChecks=200000,transitionFilter,onRoute,onReject
 }={}) {
   if (!Number.isSafeInteger(maxChecks)||maxChecks<1) throw Error('Invalid exact search budget');
   if ([...required.values()].some(f=>!isFinger(f))) throw Error('Invalid required fingering');
@@ -59,11 +59,12 @@ export function exactReferenceSearch(contacts,{
   const patterns=(patternsForWindow??patternsFor)(layers);
   const futureLocks=[...contacts.filter(n=>n.lock!=null&&!blocked.has(n.id)),...externalLocks];
   const options={blocked,futureLocks,handProfile,evaluateTransition,secondsBetween,skillProfile,libraryEdge,
-    octavePolicy,dfr,dfrReference:dfr,mode:'experimental',positionContinuity:true};
+    octavePolicy,dfr,functionalDfr,dfrReference:dfr,mode:'experimental',positionContinuity:true};
   let checked=0,completed=true;
-  const rejections={},routes={PASS:0,UNKNOWN:0},firstByStart={};
+  const rejections={},rejectionKinds={},routes={PASS:0,UNKNOWN:0},firstByStart={};
   function reject(at,reason,kind,route,records,transitions) {
     rejections[reason]=(rejections[reason]??0)+1;
+    rejectionKinds[kind]=(rejectionKinds[kind]??0)+1;
     onReject?.({at,reason,kind,path:route,records,transitions});
   }
   function visit(index,state,path,uncertain) {
@@ -95,7 +96,11 @@ export function exactReferenceSearch(contacts,{
         reject(index,'FE10_CONFLICT','MUSICAL',path,records);
         continue;
       }
-      const result=evaluateMove(state,records,held,layer,options);
+      const dfrGoals=functionalDfr?layers.slice(index+1,index+3).map((row,i)=>{
+        const phase=patterns.get(index+i+1);
+        return row.map(n=>({...n,repeatPhase:phase?phase.key+'#'+phase.phase:null}));
+      }):null;
+      const result=evaluateMove(state,records,held,layer,functionalDfr?{...options,dfrGoals}:options);
       if (result.reason) {
         reject(index,result.reason,result.kind,path,records,result.transitions);
         continue;
@@ -111,7 +116,7 @@ export function exactReferenceSearch(contacts,{
       if (!variants.length) reject(index,'TRANSITION_FILTER','DIAGNOSTIC',path,records,motion.transitions);
       for (const transition of variants) {
         const unverified=Boolean(physical.unknown||motion.fit.status==='UNKNOWN'||transition?.applicability==='UNKNOWN'||
-          (!transition&&motion.unknown));
+          (!transition&&motion.unknown)||functionalDfr&&dfrEvidence?.status!=='PASS');
         visit(index+1,{active,shape:motion.shape,reach:motion.reach,
           last:picked.at(-1)??state.last,patterns:bindings},[...path,{
           at:String(layer[0].start),assignments:records.map(({id,finger})=>({id,finger})),transition,
@@ -122,6 +127,6 @@ export function exactReferenceSearch(contacts,{
     }
   }
   visit(0,{active:[],shape:[],...initial,patterns:new Map(initial.patterns)},[],Boolean(initial.unknown));
-  return {status:completed?'COMPLETE':'INCOMPLETE',checked,routes,firstByStart,rejections,
+  return {status:completed?'COMPLETE':'INCOMPLETE',checked,routes,firstByStart,rejections,rejectionKinds,
     layers:layers.length,requiredAttacks:contacts.length,allowPartial,octavePolicy};
 }
