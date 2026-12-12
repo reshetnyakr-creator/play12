@@ -1,3 +1,5 @@
+import {pickFpaRoute,routeEvidence} from './fpa-choice.mjs';
+import {contactTransfers,earlyReach,moveEffects,prepareAction} from './fpa-movement.mjs';
 import {compareFpa,decideFpa,preparationRequirements,ready,rejectionEvidence,transitionContract,verification} from './fpa.mjs';
 import {compareDfrRoutes,compareDfrTransitions,forecastEvidence,planDfrEvidence,targetHypotheses} from './dfr-decision.mjs';
 import {assessDfrLayer,assessDfrTransition,forecastDfr,makeHandState} from './dfr.mjs';
@@ -19,14 +21,14 @@ const compareCost = (a,b) => {
   return 0;
 };
 
-function* placements(layer, held, blocked, required=noRequirements, preserveLocks=false) {
+function* placements(layer, held, blocked, required=noRequirements, preserveLocks=false,order) {
   const available = fingers.filter(f=>!held.some(c=>c.finger===f));
   function* visit(index, used, picked) {
     if (index===layer.length) { yield picked; return; }
     const note = layer[index];
     const fixed = required.get(note.id);
     const occupied = held.some(c=>c.key===note.key) || picked.some(c=>c.key===note.key && c.finger!=null);
-    if (fixed!==null && !blocked.has(note.id) && !occupied) for (const finger of available) {
+    if (fixed!==null && !blocked.has(note.id) && !occupied) for (const finger of order?order(note,available):available) {
       if ((fixed===undefined || finger===fixed) && !used.includes(finger) && (note.lock==null || note.lock===finger) &&
           !layer.slice(index+1).some(later=>later.lock===finger && !blocked.has(later.id))) {
         yield* visit(index+1,[...used,finger],[...picked,{...note,finger}]);
@@ -238,6 +240,21 @@ export function searchHand(contacts, blocked, options) {
       portionsUsed:first.recovery.portionsUsed+second.recovery.portionsUsed+Number(unspent<=0)}};
 }
 
+function routeNodes(state) {
+  const nodes=[];
+  for(let at=state;at?.prev;at=at.prev) nodes.push(at);
+  return nodes.reverse();
+}
+
+function currentRoute(state,id,options) {
+  const path=routeNodes(state);
+  const evidence=routeEvidence(path,options);
+  const templates=path.flatMap(n=>n.attempts.filter(d=>d.status==='APPLIED'));
+  const scope=[...new Set(templates.map(t=>t.structureId))].sort();
+  return {...evidence,id,templateCount:templates.length,templateScope:scope.join('|'),
+    templateRank:templates.reduce((n,t)=>n+t.rank,0),templates:templates.map(t=>[t.structureId,t.candidateId])};
+}
+
 function fpaHandRoute(result,id) {
   const complete=!result.recovery?.terminalBlocker&&result.results.every(row=>row.finger!=null);
   const facts=result.decisionLayers.flatMap(layer=>{
@@ -282,6 +299,8 @@ function candidateSummary(state) {
 // The iterator suspends inside the evaluator, including library lookahead.
 // Resume with a positive evaluation allowance, or finish with the best prefix.
 export function* searchHandSteps(contacts, blocked, options) {
+  const integration=options.fpaIntegration;
+  const enabled=feature=>integration&&options.fpaAblations?.[feature]!==false;
   const layers = layersFor(contacts);
   const structures = (options.structuresFor??structuresFor)(layers);
   const patterns = (options.patternsFor??patternsFor)(layers);
@@ -331,7 +350,25 @@ export function* searchHandSteps(contacts, blocked, options) {
   let visited=0, pruned=0, peak=1, truncatedAt=null, index=options.startAt?.index??0, stoppedReason=null, stopDecisions=[];
   if(options.startAt) beam=[options.startAt.state];
   const fpaStats={directChecked:0,mandatoryFiltered:0,archived:0,lostToCap:0,deferredByContext:0};
-  const readinessMemo=new WeakMap();
+  const readinessMemo=new WeakMap(),reachMemo=new WeakMap();
+  const stageMs={generation:0,dfr:0,preparation:0,sieve:0,library:0,comparison:0};
+  function availability(state,held,note) {
+    let cache=reachMemo.get(state);
+    if(!cache){cache=new Map();reachMemo.set(state,cache);}
+    if(cache.has(note.id))return cache.get(note.id);
+    const start=performance.now();
+    const result=earlyReach(state,held,note,fingers,options.handProfile);
+    stageMs.dfr+=performance.now()-start;
+    fpaStats.directChecked+=result.length;
+    cache.set(note.id,result);
+    return result;
+  }
+  function orderedFingers(state,held,note,available) {
+    if(!enabled('dfr'))return available;
+    const reachable=availability(state,held,note);
+    const order=['RELAXED','COMFORTABLE','PRACTICAL','UNKNOWN','OUT_OF_RANGE'];
+    return available.slice().sort((a,b)=>order.indexOf(reachable[a-1].zone)-order.indexOf(reachable[b-1].zone)||a-b);
+  }
   function screen(state,note,finger,at) {
     let cache=readinessMemo.get(state);
     if(!cache){cache=new Map();readinessMemo.set(state,cache);}
@@ -385,7 +422,11 @@ export function* searchHandSteps(contacts, blocked, options) {
     visited++;
     if (recover && revisiting) revisitedEvaluations++;
     if (index<=extraTierUntil) extraTierEvaluations++;
-    return inspect(state,records,held,layer,library);
+    if(!integration)return inspect(state,records,held,layer,library);
+    const start=performance.now();
+    const checked=inspect(state,records,held,layer,library);
+    stageMs.sieve+=performance.now()-start;
+    return checked;
   }
   function inspect(state,records,held,layer,library=false) {
     if (options.diagnosticRequired && records.some(note=>options.diagnosticRequired.has(note.id) &&
@@ -502,11 +543,13 @@ export function* searchHandSteps(contacts, blocked, options) {
       }
       const held = state.active.filter(n=>n.end.cmp(layer[0].start)>0);
       if (watched.size) watch(index,'FRONTIER_ENTRY',state);
+      const libraryStarted=integration?performance.now():0;
       const initialChoice = yield* prioritize(index,state,held);
+      if(integration)stageMs.library+=performance.now()-libraryStarted;
       if (watched.size&&initialChoice.records) watch(index,'LIBRARY_GATE',state,null,
         {offered:initialChoice.records.map(n=>({id:n.id,finger:n.finger})),
           library:initialChoice.attempts.map(d=>({id:d.candidateId,status:d.status}))});
-      const choices = options.contextualLibrary && !initialChoice.budget && !initialChoice.unresolved
+      const choices = !enabled('library')&&options.contextualLibrary && !initialChoice.budget && !initialChoice.unresolved
         ? yield* contextualChoices(index,state,initialChoice,{layers,width,placements,blocked,inspect:inspectBudgeted,
           ownsLayer:prioritize.ownsLayer,libraryVariants:prioritize.libraryVariants,prioritize,
           fpaDefer:options.fpa&&layers.length<=256,
@@ -523,7 +566,22 @@ export function* searchHandSteps(contacts, blocked, options) {
           {...d,status:'PARTIAL_TEMPLATE_BYPASSED'}:d),marks:new Map(state.arpEvidence),
           plan:[],commitments:new Map()});
       }
-      if(options.fpa&&layers.length<=256&&!initialChoice.budget) {
+      if(enabled('library')&&!initialChoice.budget&&!state.plan.length&&!state.commitments.size) {
+        const subject=initialChoice.attempts.find(row=>row.status==='APPLIED');
+        if(subject) {
+          choices.push({attempts:[],marks:new Map(),plan:[],commitments:new Map(),fpaDeferred:true,
+            context:{outcome:'CALCULATED_COVERAGE_COMPETES',primary:subject.candidateId,structureId:subject.structureId}});
+          // Only the best planning representative duplicates the library
+          // proof work. Other prefixes are eligible through the reserve.
+          if(state===beam[0]) {
+            const variants=yield* prioritize.libraryVariants(subject,index,state);
+            if(variants) for(const v of variants) choices.push({records:v.plan[0].records,move:v.plan[0],
+              plan:v.plan.slice(1),attempts:[v.decision],marks:v.marks,commitments:new Map(),fpaDeferred:true,
+              context:{outcome:'LIBRARY_COVERAGE_COMPETES',primary:subject.candidateId,structureId:subject.structureId}});
+          }
+        }
+      }
+      if(options.fpa&&(!integration&&layers.length<=256||enabled('library')&&state===beam[0])&&!initialChoice.budget) {
         const overlap=yield* prioritize.competingCoverages(index,state,initialChoice.attempts.find(row=>row.status==='APPLIED'));
         if(overlap) choices.push(...overlap);
       }
@@ -537,9 +595,11 @@ export function* searchHandSteps(contacts, blocked, options) {
           diagnostics.add(choice.attempts.at(-1)?.reasons[0]?.code??'UNKNOWN_GEOMETRY');
           continue;
         }
-        for (const records of choice.records?[choice.records]:placements(layer,held,blocked)) {
+        const candidates=choice.records?[choice.records]:placements(layer,held,blocked,undefined,false,
+          integration?(note,available)=>orderedFingers(state,held,note,available):undefined);
+        for (const records of candidates) {
           if (watched.size) watch(index,'GENERATED',state,records);
-          if(options.fpa&&!choice.move&&held.length&&records.some(n=>n.finger!=null&&
+          if(options.fpa&&!integration&&!choice.move&&held.length&&records.some(n=>n.finger!=null&&
             screen(state,n,n.finger,n.start).evidence?.source==='MUSICAL_OBLIGATION')) {
             fpaStats.mandatoryFiltered++;
             diagnostics.add('ACTIVE_CONTACT_CONFLICT');
@@ -555,7 +615,19 @@ export function* searchHandSteps(contacts, blocked, options) {
             sampled.get(key).count++;
           }
           if (checked.status!=='APPLIED') {diagnostics.add(checked.reasons[0].code);continue;}
-          const {picked,physical,motion,quality,position} = checked;
+          const {picked,physical}=checked;
+          const early=enabled('dfr')?picked.map(n=>availability(state,held,n)[n.finger-1]):null;
+          const generationStarted=integration?performance.now():0;
+          const effects=integration?moveEffects(state,held,picked,checked.motion,early,options.handProfile):[checked.motion];
+          if(integration)stageMs.generation+=performance.now()-generationStarted;
+          for(const motion of effects) {
+          const position={...checked.position,shape:motion.shape,reach:motion.reach};
+          const quality=motion===checked.motion?checked.quality:options.movementQuality?
+            movementEvidence(layer[0].hand,state,picked,held,motion.shape,options.handProfile):null;
+          if(motion.landmarkEvidence==='UNKNOWN'&&quality) {
+            quality.positionalUnknown=Math.max(1,quality.positionalUnknown);
+            quality.positionalDiscomfort=checked.quality?.positionalDiscomfort??0;
+          }
           if (options.exactRepeats && pattern) {
             const prior=state.patterns.get(pattern.key+'#'+pattern.phase);
             if(prior!=null && prior!==records.map(n=>n.finger??0).join('')) {
@@ -593,6 +665,17 @@ export function* searchHandSteps(contacts, blocked, options) {
             observed?.positionalDiscomfort??0,observed?.comfortExtension??0,observed?.octaveDeviation??0,
             observed?.sameFingerRelocation??0,observed?.positionalUnknown??0,
             Number(Boolean(potential && !potential.comfortable.length))];
+          const prepStarted=integration?performance.now():0;
+          const pendingPreparation=integration?new Map(state.pendingPreparation):null;
+          const preparedForAttack=integration&&picked.length===1&&pendingPreparation.get(picked[0].id)?.finger===picked[0].finger?
+            pendingPreparation.get(picked[0].id):null;
+          if(integration) for(const note of layer) pendingPreparation.delete(note.id);
+          const target=enabled('preparation')&&upcoming&&!upcoming.passing&&upcoming.pose.length===1?
+            layers[upcoming.index].find(n=>n.key===upcoming.pose[0].key):null;
+          const witnessed=target?prepareAction(position,motion,picked,{...target,finger:upcoming.pose[0].finger},
+            options.handProfile,options.secondsBetween):null;
+          if(witnessed)pendingPreparation.set(target.id,witnessed);
+          if(integration)stageMs.preparation+=performance.now()-prepStarted;
           const localCost=rank(options.movementQuality?criteria:criteria.slice(0,12));
           const cost=localCost.map((value,i)=>value+state.cost[i]);
           const marks = new Map(choice.marks);
@@ -601,8 +684,12 @@ export function* searchHandSteps(contacts, blocked, options) {
             arpEvidence:marks,attempts:choice.attempts,group,prev:state,records,picked,evidence,motion,physical,pattern,different,
             omissionReasons:choice.marks,prep,quality,potential,localCost,contextualLibrary:choice.context,
             fpaDeferred:state.fpaDeferred||choice.fpaDeferred,
+            ...(integration?{pendingPreparation,preparedForAttack,early,newPreparation:witnessed,
+              preparedCount:(state.preparedCount??0)+Number(preparedForAttack?.status==='PASS'),
+              promisedCount:witnessed?.status==='PASS'?1:0}:{}),
             ...(options.fpa?{origins:[...new Set(choice.attempts.map(row=>row.candidateId).concat(evidence.map(fact=>
               fact.provenance?.rowId??fact.kind)))]}:{})});
+          }
         }
         if (choice.comparisonStopped) {truncatedAt=index;break budget;}
       }
@@ -671,7 +758,7 @@ export function* searchHandSteps(contacts, blocked, options) {
       }
       break;
     }
-    if(options.functionalDfr&&dfrGoals[index]?.length) {
+    if(!integration&&options.functionalDfr&&dfrGoals[index]?.length) {
       const cohorts=new Map();
       // Compare fully assigned sibling actions with the same leading movement
       // evidence. Existing contact, octave, skill and library criteria stand.
@@ -723,7 +810,10 @@ export function* searchHandSteps(contacts, blocked, options) {
         }
       }
     }
-    next.sort((a,b)=>Number(Boolean(a.fpaDeferred))-Number(Boolean(b.fpaDeferred))||compareCost(a.cost,b.cost));
+    next.sort((a,b)=>integration?(a.cost[0]-b.cost[0]||a.cost[1]-b.cost[1]||
+      (b.preparedCount+b.promisedCount)-(a.preparedCount+a.promisedCount)||
+      Number(Boolean(a.fpaDeferred))-Number(Boolean(b.fpaDeferred))||compareCost(a.cost,b.cost)):
+      Number(Boolean(a.fpaDeferred))-Number(Boolean(b.fpaDeferred))||compareCost(a.cost,b.cost));
     peak=Math.max(peak,next.length);
     // Exact dominance for equivalent future states avoids repeatedly retaining
     // histories that differ only in completed notes and their output metadata.
@@ -732,7 +822,9 @@ export function* searchHandSteps(contacts, blocked, options) {
       const seen = new Map();
       distinct = next.filter(state=>{
         const key = JSON.stringify([...continuationKey(state),...(options.fpa?[...state.commitments].map(([at,required])=>[at,[...required]]):[]),state.plan.map(move=>move.records.map(n=>n.finger)),
-          [...state.arpEvidence].map(([id,e])=>[id,e.variant??e.reasonCode])]);
+          [...state.arpEvidence].map(([id,e])=>[id,e.variant??e.reasonCode]),
+          ...(integration?[state.motion.effect,[...state.pendingPreparation].map(([id,p])=>[id,p.finger,p.status]),
+            state.preparedCount]:[])]);
         if (seen.has(key)) {
           if(options.fpa) {
             const prior=seen.get(key);
@@ -785,6 +877,10 @@ export function* searchHandSteps(contacts, blocked, options) {
             end:repeatEnd.get(pattern.key+'#'+pattern.phase),states:alternatives});
         }
       }
+      if(enabled('library')&&width>1) {
+        const representative=distinct.find((s,i)=>i>=width&&s.fpaDeferred&&s.records.every(n=>n.finger!=null));
+        if(representative&&!distinct.slice(0,width).some(s=>s.fpaDeferred)) distinct[width-1]=representative;
+      }
       distinct = distinct.slice(0,width);
     }
     if (traceIndexes.size) for (const [id,i] of traceIndexes) if (i===index)
@@ -834,11 +930,24 @@ export function* searchHandSteps(contacts, blocked, options) {
       stopDecisions=furthestFailure.decisions;
     }
   }
-  const route=[];
-  for (let s=beam[0];s.prev;s=s.prev) route.push(s);
-  route.reverse();
+  let fpaDecision;
+  if(integration&&beam[0]?.prev) {
+    const comparatorStarted=performance.now();
+    const candidates=beam.map((state,i)=>currentRoute(state,i,options));
+    fpaDecision=pickFpaRoute(candidates,{compare:enabled('comparator'),library:enabled('library')});
+    fpaDecision.horizon={first:candidates[0].scope[0],last:candidates[0].scope.at(-1),
+      reason:index===layers.length?'END_OF_HAND':'SEARCH_INCOMPLETE',
+      openRepeats:[...beam[fpaDecision.selected].patterns.keys()],
+      openChecks:candidates[fpaDecision.selected].open,complete:!pruned&&index===layers.length};
+    fpaDecision.routes=candidates.map(({id,coverage,locks,open,templates,substitutions})=>
+      ({id,coverage,locks,open,templates,substitutions}));
+    beam=[beam[fpaDecision.selected],...beam.filter((_,i)=>i!==fpaDecision.selected)];
+    stageMs.comparison+=performance.now()-comparatorStarted;
+  }
+  const route=routeNodes(beam[0]);
   let fpaCheckpoint;
-  if(options.fpa&&!options.fpaReplay&&index===layers.length&&layers.length<=256) {
+  if(options.fpa&&!options.fpaReplay&&index===layers.length&&
+      (!integration&&layers.length<=256||enabled('recovery'))) {
     // Existing reserve can be reopened after a complete solution. Prefer an
     // earlier context which still has a library target, while bounding replay.
     for(const [at,reserve] of [...reserves].reverse()) {
@@ -938,6 +1047,7 @@ export function* searchHandSteps(contacts, blocked, options) {
           landmarks:state.shape.map(n=>({key:n.key,finger:n.finger,obligatory:state.active.some(c=>c.id===n.id)})),
           group:groupId,origins:state.origins,openStructures:(structures.motorCandidates??[]).filter(m=>m.attackRefs.includes(event.id)).map(m=>m.id),
           repeat:[...state.patterns],last:state.last?.id,checks,
+          ...(integration?{early:state.early,effect:state.motion.effect,pending:state.newPreparation,prepared:state.preparedForAttack}:{}),
           rejections:[...state.diagnostics].map(rejectionEvidence),ready:query,
           basis:state.contextualLibrary?.outcome==='REFERENCE_AT_LOWER_BOUND'&&state.attempts.some(row=>row.status==='APPLIED')?
             {reason:'DEFAULT_BY_POLICY',rule:'FE19_CONTEXTUAL_LIBRARY_PRIORITY',scope:'LOCAL_TEMPLATE_AND_EXIT'}:
@@ -968,7 +1078,7 @@ export function* searchHandSteps(contacts, blocked, options) {
       options.traceLayers&&((truncatedAt==null&&offset>0)||(recover&&truncatedAt!=null&&index+offset>truncatedAt))?'UPSTREAM_UNRESOLVED':stoppedReason)});
   for (const [id,index] of traceIndexes) if (index>=route.length)
     traces[id]={...traces[id],status:truncatedAt!=null?'SEARCH_BUDGET':stoppedReason,layer:index};
-  const fpa=options.fpa?{stats:fpaStats,decision:{reason:'TECHNICAL_FALLBACK',
+  const fpa=options.fpa?{stats:fpaStats,stageMs,decision:fpaDecision??{reason:'TECHNICAL_FALLBACK',
     complete:false,scope:'BOUNDED_SEARCH',possibleLibrarySources:[...new Set(closedLibrary.map(row=>row.candidateId))]},
     deferred:['TR06'],openChecks:decisionLayers.reduce((sum,layer)=>sum+layer.fpa.checks.filter(check=>check.status!=='PASS').length,0)}:null;
   return {results,...(fpa?{fpa,fpaCheckpoint}:{}),...(traceIds.size?{addressed:traces}:{}),

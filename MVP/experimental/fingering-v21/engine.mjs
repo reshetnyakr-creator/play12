@@ -93,7 +93,7 @@ export function calculateV21(editor,score,locks={},options={}) {
   const beamWidth=options.beamWidth??16;
   const dfr=createDfrTrace(handProfile,options.dfrDiagnostics??{});
   const run=calculateExperimental(editor,score,locks,{...options,beamWidth,handProfile,
-    searchHand,fpa:options.fpaMode!=='off',dfr:options.dfrMode!=='off',functionalDfr:(options.dfrMode??'functional')==='functional',preserveCoverage:true,replayRepeatConflict:true,profileOctavePolicy:true,movementQuality:true,rankingFields,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:contextualBeginnerTransitions,
+    searchHand,fpa:options.fpaMode!=='off',fpaIntegration:!['off','partial'].includes(options.fpaMode),dfr:options.dfrMode!=='off',functionalDfr:(options.dfrMode??'functional')==='functional',preserveCoverage:true,replayRepeatConflict:true,profileOctavePolicy:true,movementQuality:true,rankingFields,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:contextualBeginnerTransitions,
     // Preserve locks and mandatory attacks before comparing library preferences.
     // Remaining equal paths use stable enumeration; no sum of K criteria.
     rank:c=>[c[0],c[3],c[1],c[2],c[5],c[14],c[12],c[13],c[15],c[8],c[17],c[16],c[6]]
@@ -147,7 +147,7 @@ export function calculateV21(editor,score,locks={},options={}) {
       search:options.exhaustive?'exhaustive candidate traversal':'bounded beam with recovery',
       budgetPortions:options.budgetPortions??[],
       unknownTiming:'no universal threshold',skillRatio:'experimental, not a filter'},
-    ...(options.fpaMode==='off'?{}:{fpa:{schema:'play12.fpa/1',hands:Object.fromEntries(
+    ...(options.fpaMode==='off'?{}:{fpa:{schema:'play12.fpa/2',mode:options.fpaMode??'integrated',ablations:options.fpaAblations??{},hands:Object.fromEntries(
       Object.entries(run.diagnostics).map(([hand,row])=>[hand,row.fpa??null]))}}),
     attacks,decisions,motorCandidates,groups,states,dfr:{...dfr.result(),mode:options.dfrMode??'functional',usage:Object.fromEntries(Object.entries(run.diagnostics).map(([hand,row])=>[hand,row.dfrUsage??null]))},
     ...(repair.repaired.length ? {sourceRepair:{type:'LEGACY_FERMATA_TIE_REIMPORT',repairedStarts:repair.repaired}} : {}),
