@@ -677,7 +677,7 @@ export function* searchHandSteps(contacts, blocked, options) {
             if(watched.size)watch(index,'FPA_EFFECT',state,records,{effect:motion.effect});
           }
           const position={...checked.position,shape:motion.shape,reach:motion.reach};
-          const quality=motion===checked.motion?checked.quality:options.movementQuality?
+          const quality=motion.shape===checked.motion.shape?checked.quality:options.movementQuality?
             movementEvidence(layer[0].hand,state,picked,held,motion.shape,options.handProfile):null;
           if(motion.landmarkEvidence==='UNKNOWN'&&quality) {
             quality.positionalUnknown=Math.max(1,quality.positionalUnknown);
@@ -724,7 +724,13 @@ export function* searchHandSteps(contacts, blocked, options) {
           const pendingPreparation=integration?new Map(state.pendingPreparation):null;
           const preparedForAttack=integration&&picked.length===1&&pendingPreparation.get(picked[0].id)?.finger===picked[0].finger?
             pendingPreparation.get(picked[0].id):null;
-          if(integration) for(const note of layer) pendingPreparation.delete(note.id);
+          if(integration) {
+            for(const note of layer) pendingPreparation.delete(note.id);
+            // The witness predicted a concrete predecessor. An intervening
+            // attack can change its free fingers and spatial assumptions.
+            for(const [id,action] of pendingPreparation)if(action.status==='PASS')
+              pendingPreparation.set(id,{...action,status:'UNKNOWN',reason:'INTERVENING_ACTION_REQUIRES_RECHECK'});
+          }
           const target=enabled('preparation')&&upcoming&&upcoming.pose.length?
             layers[upcoming.index].find(n=>n.key===upcoming.pose[0].key):null;
           const witnessed=target?prepareAction(position,motion,picked,{...target,finger:upcoming.pose[0].finger},
@@ -793,7 +799,12 @@ export function* searchHandSteps(contacts, blocked, options) {
     }
     if (truncatedAt!=null) {
       stoppedReason='SEARCH_BUDGET';
-      if (!recover || !next.length) break;
+      if (!recover || !next.length) {
+        if(recover&&furthest.beam[0]?.records) recoveryEvents.push({
+          type:'BUDGET_PREFIX_SAVED',layer:index,visited,completeContinuations:0,
+          checkpointLayer:furthest.index-1,checkpoint:candidateSummary(furthest.beam[0])});
+        break;
+      }
     } else if (!next.length) {
       stoppedReason = skippedHere===beam.length ? 'SEARCH_STATE_ALREADY_EXPANDED' :
         diagnostics.values().next().value??'NO_FEASIBLE_PATH';

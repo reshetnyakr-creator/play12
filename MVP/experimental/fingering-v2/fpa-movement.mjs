@@ -23,9 +23,10 @@ export function moveEffects(state,held,picked,motion,early,profile) {
     movements.push({...motion,shape:nominated,selected:transition,unknown:Number(transition.applicability==='UNKNOWN'),
       effect:transition.variant??transition.TR});
   }
+  if(!early?.some(entry=>entry.zone==='OUT_OF_RANGE'||entry.action==='ADAPTATION'))return movements;
   const voluntary=state.shape.filter(n=>!held.some(h=>same(h,n))&&!picked.some(h=>same(h,n)));
-  const remaining=state.shape.filter(n=>!voluntary.includes(n)).concat(picked);
-  if(voluntary.length&&early?.some(entry=>entry.zone==='OUT_OF_RANGE'||entry.action==='ADAPTATION')){
+  if(voluntary.length){
+    const remaining=state.shape.filter(n=>!voluntary.includes(n)).concat(picked);
     const shape=uniqueMapping([...real,...remaining]);
     const fit=positionFit(picked[0].hand,shape,profile);
     if(fit.status!=='REQUIRES_CHANGE'){
