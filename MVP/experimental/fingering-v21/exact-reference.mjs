@@ -28,7 +28,7 @@ function evaluateMove(state,records,held,layer,options) {
   const active=[...held,...picked];
   const physical=assessPose(layer[0].hand,active,options.handProfile);
   if (physical.reason) return {reason:physical.reason,kind:'PHYSICAL'};
-  if (automaticOctaveViolation(layer[0].hand,active))
+  if (options.octavePolicy==='legacy-pair-gate'&&automaticOctaveViolation(layer[0].hand,active))
     return {reason:'BEGINNER_OCTAVE_FINGERING_VIOLATION',kind:'POLICY'};
   // A caller can supply a verified library edge licensing a template-specific
   // transition. It never controls which finger tuples are generated.
@@ -48,7 +48,7 @@ function evaluateMove(state,records,held,layer,options) {
 export function exactReferenceSearch(contacts,{
   initial={},exit={},required=new Map(),blocked=new Map(),patternsForWindow,
   handProfile=experimentalProfile,evaluateTransition=contextualBeginnerTransitions,
-  secondsBetween,skillProfile,libraryEdge,externalLocks=[],allowPartial=false,maxChecks=200000,onRoute,onReject
+  secondsBetween,skillProfile,libraryEdge,externalLocks=[],allowPartial=false,octavePolicy='profile',maxChecks=200000,onRoute,onReject
 }={}) {
   if (!Number.isSafeInteger(maxChecks)||maxChecks<1) throw Error('Invalid exact search budget');
   if ([...required.values()].some(f=>!isFinger(f))) throw Error('Invalid required fingering');
@@ -58,7 +58,7 @@ export function exactReferenceSearch(contacts,{
   const patterns=(patternsForWindow??patternsFor)(layers);
   const futureLocks=[...contacts.filter(n=>n.lock!=null&&!blocked.has(n.id)),...externalLocks];
   const options={blocked,futureLocks,handProfile,evaluateTransition,secondsBetween,skillProfile,libraryEdge,
-    mode:'experimental',positionContinuity:true};
+    octavePolicy,mode:'experimental',positionContinuity:true};
   let checked=0,completed=true;
   const rejections={},routes={PASS:0,UNKNOWN:0},firstByStart={};
   function reject(at,reason,kind,route,records,transitions) {
@@ -118,5 +118,5 @@ export function exactReferenceSearch(contacts,{
   }
   visit(0,{active:[],shape:[],...initial,patterns:new Map(initial.patterns)},[],Boolean(initial.unknown));
   return {status:completed?'COMPLETE':'INCOMPLETE',checked,routes,firstByStart,rejections,
-    layers:layers.length,requiredAttacks:contacts.length,allowPartial};
+    layers:layers.length,requiredAttacks:contacts.length,allowPartial,octavePolicy};
 }

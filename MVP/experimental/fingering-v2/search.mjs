@@ -1,4 +1,4 @@
-import {automaticOctaveViolation,movementEvidence,nextFingerPotential} from './movement-evidence.mjs';
+import {automaticOctaveViolation,decisionEvidence,describeMovement,movementEvidence,nextFingerPotential} from './movement-evidence.mjs';
 import {contextualChoices} from './contextual-priority.mjs';
 import {intervalPair} from './libraries.mjs';
 import {assessPose, evaluateTransition} from './model.mjs';
@@ -167,6 +167,8 @@ export function* searchHandSteps(contacts, blocked, options) {
   const recover = options.recoverSearch === true;
   const recoveryDepth = 64, reservePerLayer = 64, maxReturns = 64;
   const reserveLimit = options.adaptiveReserve ? 128 : reservePerLayer;
+  const repeatEnd=new Map([...patterns].filter(([,row])=>row.occurrence===row.count-1)
+    .map(([at,row])=>[row.key+'#'+row.phase,at]));
   const repeatAnchors = new Map(), blockedPatterns = new Set(), repeatReturns = new Map();
   let reserveExpansions = 0, peakReservedStates = 0, extraTierEvaluations = 0;
   let extraTierUntil = -1;
@@ -224,7 +226,10 @@ export function* searchHandSteps(contacts, blocked, options) {
     const physical = picked.length ? assessPose(layer[0].hand,[...held,...picked],options.handProfile) : {};
     if (physical.reason) return {status:'REJECTED',reasons:[{at:String(layer[0].start),code:physical.reason,
       held:held.map(n=>({id:n.id,finger:n.finger,key:n.key}))}]};
-    if (options.movementQuality) {
+    // Legacy experimental shortcut: a pitch-class span dictated a finger
+    // pair even inside chords or over held contacts. Current Beginner checks
+    // the measured pose above and ranks the sequential-octave convention.
+    if (options.movementQuality && !options.profileOctavePolicy) {
       const ids=automaticOctaveViolation(layer[0].hand,[...held,...picked]);
       if (ids) return {status:'REJECTED',reasons:[{at:String(layer[0].start),code:'BEGINNER_OCTAVE_FINGERING_VIOLATION',ids}]};
     }
@@ -361,11 +366,12 @@ export function* searchHandSteps(contacts, blocked, options) {
             .map(d=>d.structureId)).size;
           const templateRank = choice.contextRank==null ? accepted.reduce((sum,d)=>sum+d.rank,0) :
             choice.contextRank+accepted.filter(d=>d.structureId!==choice.context.structureId).reduce((sum,d)=>sum+d.rank,0);
+          const observed=options.movementQuality?decisionEvidence(physical,quality,motion):null;
           const criteria = [records.filter(n=>n.finger==null && n.lock!=null).length,
             fallbacks+unresolved.length,templateRank,records.length-picked.length,
             Number(different),physical.discomfort??0,prep.cost,motion.fit.softStretch,motion.unknown,Number(motion.change),libraryMiss,libraryRank,
-            quality?.positionalDiscomfort??0,quality?.comfortExtension??0,quality?.octaveDeviation??0,
-            quality?.sameFingerRelocation??0,quality?.positionalUnknown??0,
+            observed?.positionalDiscomfort??0,observed?.comfortExtension??0,observed?.octaveDeviation??0,
+            observed?.sameFingerRelocation??0,observed?.positionalUnknown??0,
             Number(Boolean(potential && !potential.comfortable.length))];
           const cost = rank(options.movementQuality?criteria:criteria.slice(0,12)).map((value,i)=>value+state.cost[i]);
           const marks = new Map(choice.marks);
@@ -399,8 +405,11 @@ export function* searchHandSteps(contacts, blocked, options) {
         if (returns<maxReturns) {
           const nearest = [...reserves].reverse().find(([at,reserve])=>at<index&&(reserve.ready.length||reserve.deferred.length));
           const anchor = [...repeatAnchors].reverse().find(([at,entry])=>
-            at<index && entry.states.length && blockedPatterns.has(entry.key));
-          const recent = anchor && (repeatReturns.get(anchor[1].key)??0)>=4 ? null : nearest;
+            at<index && entry.states.length && blockedPatterns.has(entry.key) &&
+            (!options.preserveCoverage || !pattern || entry.key!==pattern.key || entry.phase===pattern.phase));
+          const direct=options.preserveCoverage && pattern && diagnostics.has('FE10_CONFLICT') &&
+            anchor?.[1].key===pattern.key;
+          const recent = anchor && (direct || (repeatReturns.get(anchor[1].key)??0)>=4) ? null : nearest;
           if (recent || anchor) {
             const [at,entry] = recent??anchor;
             const depth = index-at;
@@ -461,24 +470,29 @@ export function* searchHandSteps(contacts, blocked, options) {
         };
         archived.forEach(markArchived);
         reserves.set(index,{ready:archived.slice(0,reservePerLayer),deferred:archived.slice(reservePerLayer),expanded:false});
-        // Keep one alternative per phase signature on the first occurrence.
-        // Its prefix can be replayed after the normal rolling reserve expires.
-        if (options.repeatRecovery && pattern?.occurrence===0 && !repeatAnchors.has(index)) {
-          const signature = state=>state.records.map(record=>record.finger??0).join('');
-          const seen = new Set([signature(distinct[0])]);
-          const alternatives = [];
-          for (const state of distinct.slice(1)) {
-            const value=signature(state);
-            if (seen.has(value)) continue;
-            seen.add(value);
-            markArchived(state);
-            alternatives.push(state);
-            if (alternatives.length===Math.max(5,width)) break;
-          }
-          if (alternatives.length) {
-            if (repeatAnchors.size===96) repeatAnchors.delete(repeatAnchors.keys().next().value);
-            repeatAnchors.set(index,{key:pattern.key,states:alternatives});
-          }
+      }
+      // Keep alternate signatures at the actual binding layer, even if they
+      // initially fit in the beam. A later layer can prune all of them.
+      if (recover && options.repeatRecovery && pattern?.occurrence===0 && !repeatAnchors.has(index) &&
+          (options.preserveCoverage||distinct.length>width)) {
+        const signature=state=>state.records.map(record=>record.finger??0).join('');
+        const seen=new Set([signature(distinct[0])]);
+        const alternatives=[];
+        for (const state of distinct.slice(1)) {
+          const value=signature(state);
+          if (seen.has(value)) continue;
+          seen.add(value);
+          state.diagnostics=diagnostics;
+          if (options.traceLayers) state.sampled=sampled;
+          alternatives.push(state);
+          if (alternatives.length===Math.max(5,width)) break;
+        }
+        if (alternatives.length) {
+          if (options.preserveCoverage) for (const [at,row] of repeatAnchors)
+            if (row.end<index-recoveryDepth) repeatAnchors.delete(at);
+          if (repeatAnchors.size===96) repeatAnchors.delete(repeatAnchors.keys().next().value);
+          repeatAnchors.set(index,{key:pattern.key,phase:pattern.phase,
+            end:repeatEnd.get(pattern.key+'#'+pattern.phase),states:alternatives});
         }
       }
       distinct = distinct.slice(0,width);
@@ -593,7 +607,8 @@ export function* searchHandSteps(contacts, blocked, options) {
       priorContacts:state.prev.active.filter(n=>n.end.cmp(state.records[0].start)>0)
         .map(n=>({id:n.id,key:n.key,finger:n.finger,end:String(n.end)})),
       selected:state.records.map(n=>({id:n.id,finger:n.finger})),
-      testedAlternatives:[...state.sampled.values()], physical:state.physical, ...(state.quality?{movementEvidence:state.quality}:{}), positionFit:state.motion.fit, preparation:state.prep, ...(state.potential?{nextFingerPotential:state.potential}:{}),
+      testedAlternatives:[...state.sampled.values()], physical:state.physical, ...(state.quality?{movementEvidence:state.quality,...(options.preserveCoverage?{observations:
+        describeMovement(contacts[0].hand+':'+state.records[0].start,state.physical,state.quality,state.motion)}:{})}:{}), positionFit:state.motion.fit, preparation:state.prep, ...(state.potential?{nextFingerPotential:state.potential}:{}),
       transitions:state.motion.transitions, rejectedReasons:[...state.diagnostics],
       libraryDecisions:state.attempts,...(state.contextualLibrary?{contextualLibrary:state.contextualLibrary}:{}), cumulativeOrder:state.cost
     });

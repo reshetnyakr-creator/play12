@@ -39,7 +39,7 @@ test('UNKNOWN, confirmed policy exclusion and unfinished traversal have distinct
   const b=attack('b',72,0,1);
   const contacts=[a,b];
   const reasons=[];
-  const {result}=collect(contacts,{handProfile:{assessPair:()=> 'UNKNOWN'},onReject:e=>reasons.push(e.kind)});
+  const {result}=collect(contacts,{handProfile:{assessPair:()=> 'UNKNOWN'},octavePolicy:'legacy-pair-gate',onReject:e=>reasons.push(e.kind)});
   assert.equal(result.routes.UNKNOWN,1);
   assert.equal(result.routes.PASS,0);
   assert(reasons.includes('POLICY'));
@@ -63,4 +63,14 @@ test('the reference generates calculated tuples even where a library plan select
   assert.deepEqual(ordinary.results.map(x=>x.finger),[1,3]);
   assert.equal(ordinary.decisionLayers[0].testedAlternatives.length,2);
   assert.equal(collect(contacts).paths.length,20);
+});
+
+
+test('removing the legacy octave-pair veto does not bypass measured limits or contacts',()=>{
+  const contacts=[attack('a',60,0,1),attack('b',64,0,1),attack('c',72,0,1)];
+  const required=new Map([['a',2],['b',3],['c',5]]);
+  assert.equal(collect(contacts,{required}).result.routes.UNKNOWN,1);
+  assert.equal(collect(contacts,{required,octavePolicy:'legacy-pair-gate'}).result.rejections.BEGINNER_OCTAVE_FINGERING_VIOLATION,1);
+  const profile={assessPair:()=> 'FORBIDDEN'};
+  assert.equal(collect(contacts,{required,handProfile:profile}).result.rejections.HAND_LIMIT,1);
 });

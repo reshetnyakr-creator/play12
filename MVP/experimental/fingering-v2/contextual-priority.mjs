@@ -1,13 +1,15 @@
+import {decisionEvidence} from './movement-evidence.mjs';
+
 // The experiment uses a componentwise comparison, with no conversion of
 // uncertainty, discomfort, and movement into a single score.
 const complete = move=>move?.status==='APPLIED' && move.records.every(note=>note.finger!=null);
 const dimensions=['activeDiscomfort','activeUnknown','positionalDiscomfort','comfortExtension','octaveDeviation',
   'sameFingerRelocation','transitionRequired','unconfirmedMovement'];
 const zero=dimensions.map(()=>0);
-const figures = move=>[move.physical.discomfort??0,move.physical.unknown??0,
-  move.quality?.positionalDiscomfort??0,move.quality?.comfortExtension??0,move.quality?.octaveDeviation??0,
-  move.quality?.sameFingerRelocation??0,Number(move.motion.change||move.motion.transitions.length>0),
-  Number(Boolean(move.motion.unknown||move.quality?.positionalUnknown))];
+const figures=move=>{
+  const evidence=decisionEvidence(move.physical,move.quality,move.motion);
+  return dimensions.map(field=>evidence[field]);
+};
 const comfortColumns=6;
 const sum = (a,b)=>a.map((value,i)=>value+b[i]);
 const signature = move=>move.records.map(note=>note.finger).join('');

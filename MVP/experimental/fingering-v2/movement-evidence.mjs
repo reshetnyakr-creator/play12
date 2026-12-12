@@ -68,3 +68,37 @@ export function nextFingerPotential(hand,position,target,profile) {
   }
   return result;
 }
+
+
+// A single observation per dimension. Magnitude refines the positional
+// observation, and uncertainty is not labelled a loss of physical comfort.
+export function decisionEvidence(physical,quality,motion) {
+  return {
+    activeDiscomfort:physical.discomfort??0,
+    activeUnknown:physical.unknown??0,
+    positionalDiscomfort:quality?.positionalDiscomfort??0,
+    comfortExtension:quality?.comfortExtension??0,
+    positionalUnknown:quality?.positionalUnknown??0,
+    octaveDeviation:quality?.octaveDeviation??0,
+    sameFingerRelocation:quality?.sameFingerRelocation??0,
+    transitionRequired:Number(motion.change||motion.transitions.length>0),
+    transitionUnknown:motion.unknown,
+    unconfirmedMovement:Number(Boolean(motion.unknown||quality?.positionalUnknown))
+  };
+}
+
+export function describeMovement(at,physical,quality,motion) {
+  const facts=decisionEvidence(physical,quality,motion);
+  return [
+    ['active-contacts','HAND_PROFILE','EXECUTION',
+      {practicalPairs:facts.activeDiscomfort,unmeasured:facts.activeUnknown},facts.activeUnknown],
+    ['retained-shape','HAND_PROFILE','EXECUTION',
+      {practicalPairs:facts.positionalDiscomfort,extension:facts.comfortExtension,unmeasured:facts.positionalUnknown},
+      facts.positionalUnknown],
+    ['move','TRANSITION_MODEL','ENTRY',
+      {required:Boolean(facts.transitionRequired),transition:motion.selected?.TR??null},facts.transitionUnknown],
+    ['movement-policy','BEGINNER','ENTRY',
+      {octaveDeviation:facts.octaveDeviation,sameFingerRelocation:facts.sameFingerRelocation},false]
+  ].map(([scope,source,phase,value,unknown])=>({id:at+':'+scope,source,scope,phase,value,
+    confidence:unknown?'UNKNOWN':'MODEL_ASSESSED'}));
+}

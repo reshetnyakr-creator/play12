@@ -87,7 +87,7 @@ export function calculateV21(editor,score,locks={},options={}) {
   const handProfile=options.handProfile??experimentalProfile;
   const beamWidth=options.beamWidth??16;
   const run=calculateExperimental(editor,score,locks,{...options,beamWidth,handProfile,
-    searchHand,preserveCoverage:true,movementQuality:true,rankingFields,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:contextualBeginnerTransitions,
+    searchHand,preserveCoverage:true,profileOctavePolicy:true,movementQuality:true,rankingFields,contextualLibrary:true,recoverSearch:true,positionContinuity:true,adaptiveReserve:true,repeatRecovery:true,traceLayers:true,exactRepeats:true,structuresFor:layers=>recognize(layers,options.scaleTemplates),evaluateTransition:contextualBeginnerTransitions,
     // Preserve locks and mandatory attacks before comparing library preferences.
     // Remaining equal paths use stable enumeration; no sum of K criteria.
     rank:c=>[c[0],c[3],c[1],c[2],c[5],c[14],c[12],c[13],c[15],c[8],c[17],c[16],c[6]]
