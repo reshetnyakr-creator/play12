@@ -98,6 +98,34 @@ export function searchHand(contacts, blocked, options) {
   const portions = options.recoverSearch ? options.budgetPortions ?? [] : [];
   if (!Array.isArray(portions) || portions.length>8 ||
       portions.some(n=>!Number.isSafeInteger(n)||n<1)) throw Error('Invalid budget portions');
+  const first=runSearch(contacts,blocked,options,portions);
+  if (!options.replayRepeatConflict || first.recovery?.terminalBlocker?.reason!=='FE10_CONFLICT' ||
+      options.diagnosticRequired) return first;
+
+  // A different traversal order can preserve an earlier compatible FE–10
+  // binding. Charge every replay check against the same per-hand allowances.
+  const unspent=first.recovery.limit-first.search.visited;
+  const pending=portions.slice(first.recovery.portionsUsed);
+  if (unspent<=0&&!pending.length) return first;
+  const allowance=unspent>0?unspent:pending.shift();
+  const replayFields=['manual','missing','libraryTier','libraryRank','activeDiscomfort','preparation','unknownTransition'];
+  const second=runSearch(contacts,blocked,{...options,maxStates:allowance,contextualLibrary:false,
+    preserveCoverage:false,rankingFields:replayFields,rank:c=>[c[0],c[3],c[1],c[2],c[5],c[6],c[8]]},pending);
+  const assigned=result=>result.results.filter(row=>row.finger!=null).length;
+  const missedLocks=result=>result.results.filter(row=>row.contact.lock!=null&&row.finger!==row.contact.lock).length;
+  const secondWins=assigned(second)>assigned(first)&&missedLocks(second)<=missedLocks(first);
+  const best=secondWins?second:first;
+  const diagnostic={type:'FE10_ALTERNATIVE_TRAVERSAL',selected:secondWins?'REPLAY':'INITIAL',
+    original:{visited:first.search.visited,assigned:assigned(first),blocker:first.recovery.terminalBlocker},
+    replay:{visited:second.search.visited,assigned:assigned(second),blocker:second.recovery.terminalBlocker,rank:replayFields}};
+  return {...best,search:{...best.search,visited:first.search.visited+second.search.visited,
+    pruned:first.search.pruned+second.search.pruned,peak:Math.max(first.search.peak,second.search.peak)},
+    recovery:{...best.recovery,events:[...first.recovery.events,diagnostic,...second.recovery.events],
+      alternativeTraversal:diagnostic,limit:first.recovery.limit-unspent+second.recovery.limit,
+      portionsUsed:first.recovery.portionsUsed+second.recovery.portionsUsed+Number(unspent<=0)}};
+}
+
+function runSearch(contacts,blocked,options,portions) {
   const steps = searchHandSteps(contacts,blocked,options);
   let progress = steps.next();
   for (const portion of portions) {
