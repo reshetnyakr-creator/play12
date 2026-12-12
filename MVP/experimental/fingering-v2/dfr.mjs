@@ -8,12 +8,12 @@ const contact=n=>({id:n.id,key:n.key,finger:n.finger,releaseQ:String(n.end)});
 const confirmed=zone=>zone==='UNKNOWN'?'UNKNOWN':'CONFIRMED';
 
 export function makeHandState({hand,at,shape=[],active=[],last,groupId,profile,configurationId,
-  position=shape.length?'RETAINED_HYPOTHESIS':'UNKNOWN'}) {
+  position}) {
   const held=active.filter(n=>n.end.cmp(at)>0);
   const spatial=[...shape];
   for (const n of held) if (!spatial.some(a=>a.key===n.key&&a.finger===n.finger)) spatial.push(n);
   const id=configurationId??JSON.stringify([hand,spatial.map(n=>[n.key,n.finger]).sort((a,b)=>a[0]-b[0])]);
-  return {hand,at,atQ:String(at),configurationId:id,position,groupId:groupId??null,profile,shape:spatial,held,
+  return {hand,at,atQ:String(at),configurationId:id,position:position??(spatial.length?'RETAINED_HYPOTHESIS':'UNKNOWN'),groupId:groupId??null,profile,shape:spatial,held,
     physicalContacts:held.map(contact),fingers:fingers.map(finger=>{
       const current=held.find(n=>n.finger===finger);
       return {finger,status:current?'ACTIVE':'FREE',contactId:current?.id??null,
@@ -104,7 +104,7 @@ export function assessDfrTransition(profile,{candidate,from,to,held,time}) {
   const status=evidence?.status==='FAIL'||candidate.applicability==='FAIL'?'FAIL':
     evidence?.status==='PASS'&&candidate.applicability==='PASS'?'PASS':'UNKNOWN';
   return {status,source:evidence?.source??'HAND_PROFILE',intermediate:evidence?.intermediate??null,
-    reason:evidence?.reason??(status==='UNKNOWN'?'TRAJECTORY_UNMEASURED':null)};
+    reason:evidence?.reason??(status==='UNKNOWN'?'TRAJECTORY_UNMEASURED':null),targetShape:evidence?.targetShape??null};
 }
 
 // In-position forecast. Only branches that have passed the joint posture
@@ -113,7 +113,7 @@ export function forecastDfr(initial,layers,{maxChecks=128,repeatConstraints=new 
   let checks=0;
   let uncertain=false;
   const path=[];
-  function visit(state,index) {
+  function visit(state,index,bindings) {
     if (index===layers.length) return path.slice();
     const layer=layers[index];
     const at=layer[0].start;
@@ -123,7 +123,8 @@ export function forecastDfr(initial,layers,{maxChecks=128,repeatConstraints=new 
       if (indexInLayer===layer.length) {
         checks++;
         const key=layer[0].repeatPhase;
-        if (key&&repeatConstraints.has(key)&&repeatConstraints.get(key)!==notes.map(n=>n.finger).join('')) return null;
+        const signature=notes.map(n=>n.finger).join('');
+        if (key&&bindings.has(key)&&bindings.get(key)!==signature) return null;
         const result=assessDfrLayer(state,notes,at);
         if(result.status==='UNKNOWN') uncertain=true;
         if(result.status!=='PASS'||result.entries.some(e=>e.zone==='PRACTICAL')) return null;
@@ -132,7 +133,7 @@ export function forecastDfr(initial,layers,{maxChecks=128,repeatConstraints=new 
         const next=makeHandState({...state,at,shape,active:[...state.held,...notes],configurationId:undefined});
         path.push({atQ:String(at),configurationId:next.configurationId,
           assignments:notes.map(n=>({id:n.id,finger:n.finger,key:n.key}))});
-        const complete=visit(next,index+1);
+        const complete=visit(next,index+1,key?new Map([...bindings,[key,signature]]):bindings);
         path.pop();
         return complete;
       }
@@ -146,7 +147,7 @@ export function forecastDfr(initial,layers,{maxChecks=128,repeatConstraints=new 
     }
     return assign([],0);
   }
-  const route=visit(initial,0);
+  const route=visit(initial,0,repeatConstraints);
   return {status:route?'PASS':checks>=maxChecks?'INCOMPLETE':uncertain?'UNKNOWN':'NO_COMFORTABLE_IN_POSITION_ROUTE',
     checks,route,goals:layers.map(layer=>layer.map(n=>n.id))};
 }

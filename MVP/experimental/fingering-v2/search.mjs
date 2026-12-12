@@ -73,19 +73,29 @@ export function positionAndTransition(state, picked, held, layer, hand, options)
       candidate.applicability='FAIL';
       candidate.reasons=[...candidate.reasons,candidate.dfr.reason??'TRAJECTORY_REJECTED'];
     }
-    if (candidate.policyComparison==='REQUIRED'&&!options.dfrReference) {
-      // Explore and expose unconfirmed crossings, without promoting them to
-      // an executable choice under the off-template Beginner policy.
-      candidate.eligible=false;
-      const transfer=transitions.some(t=>['TR01','TR02'].includes(t.TR)&&t.applicability==='PASS');
-      if(candidate.dfr.status==='PASS'&&!transfer&&options.dfrGoals?.length){
-        const target=makeHandState({hand,at:layer[0].start,shape,active:[...held,...picked],profile:options.handProfile});
-        candidate.dfr.continuation=forecastDfr(target,options.dfrGoals,{repeatConstraints:state.patterns});
-        candidate.eligible=candidate.dfr.continuation.status==='PASS';
+    if (candidate.dfr.status==='PASS'&&options.dfrGoals?.length) {
+      const proposedTarget=candidate.dfr.targetShape??shape;
+      // Every concurrent assignment survives in the nominated target pose.
+      const compatible=[...held,...picked].every(n=>proposedTarget.some(c=>c.finger===n.finger&&c.key===n.key));
+      const target=makeHandState({hand,at:layer[0].start,shape:proposedTarget,active:[...held,...picked],profile:options.handProfile});
+      const measured=compatible&&positionFit(hand,target.shape,options.handProfile).status==='COMPATIBLE';
+      candidate.dfr.targetConfigurationId=target.configurationId;
+      candidate.dfr.continuation=measured?forecastDfr(target,options.dfrGoals,{repeatConstraints:state.patterns}):
+        {status:'UNKNOWN',reason:'TARGET_POSTURE_UNMEASURED'};
+      if(!compatible){
+        candidate.applicability='FAIL';
+        candidate.dfr.status='FAIL';
+        candidate.dfr.reason='TARGET_CONTACT_CONFLICT';
       }
-      candidate.dfr.comparison=candidate.eligible?'CONFIRMED_CONTINUATION':'UNRESOLVED';
-      if (!candidate.eligible) candidate.reasons=[...candidate.reasons,'DFR_COMPARISON_UNRESOLVED'];
     }
+  }
+  if (options.dfr&&!options.dfrReference) for (const candidate of transitions) {
+    if (candidate.policyComparison!=='REQUIRED') continue;
+    const transfers=transitions.filter(t=>['TR01','TR02'].includes(t.TR)&&t.applicability!=='FAIL');
+    candidate.eligible=candidate.dfr?.continuation?.status==='PASS'&&transfers.every(t=>
+      t.dfr?.continuation?.status==='NO_COMFORTABLE_IN_POSITION_ROUTE');
+    candidate.dfr.comparison=candidate.eligible?'CONFIRMED_CONTINUATION':'UNRESOLVED';
+    if (!candidate.eligible) candidate.reasons=[...candidate.reasons,'DFR_COMPARISON_UNRESOLVED'];
   }
   const viable = transitions.filter(t=>t.eligible!==false &&
     (t.applicability==='PASS' || (t.applicability==='UNKNOWN' && options.mode!=='strict')));
@@ -100,7 +110,9 @@ export function positionAndTransition(state, picked, held, layer, hand, options)
   const eligible = viable.filter(t=>t.applicability===(pass?'PASS':'UNKNOWN'));
   // Keep ties as alternatives. A neutral ID only serializes a tied display choice.
   const selected = eligible.find(t=>preferred.includes(t.TR)) ?? eligible[0];
-  return {fit,shape,reach,change,transitions,selected,unknown:pass?0:1};
+  const target=selected.dfr?.continuation?.status==='PASS'&&selected.dfr.targetShape;
+  return {fit,shape:target??shape,reach:target?options.handProfile?.reach?.({hand,shape:target}):reach,
+    change,transitions,selected,unknown:pass?0:1};
 }
 
 function localEvidence(state, picked, held, chord, marks) {

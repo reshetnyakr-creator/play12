@@ -38,7 +38,7 @@ export function createDfrTrace(profile,{fullMap=false,fullMapAttacks=[]}={}) {
       selected:{configurationId:selected.configurationId,anchors:after.map(ref),contacts:selected.physicalContacts,
         mapRef:map(selected,keyboardRequested?undefined:outgoing)},
       futureGoals:following.map(n=>({id:n.id,key:n.key,atQ:String(n.start)})),
-      transitions:layer.transitions.filter(t=>t.dfr).map(t=>({...t,targetConfigurationId:selected.configurationId})),
+      transitions:layer.transitions.filter(t=>t.dfr).map(t=>({...t,targetConfigurationId:t.dfr.targetConfigurationId??selected.configurationId})),
       preference:layer.transitions.some(t=>t.dfr?.status==='PASS')?'SEE_TRANSITION_EVIDENCE':'ADVANTAGE_UNCONFIRMED',
       actualContinuation:following.map(n=>({id:n.id,key:n.key,finger:n.finger,atQ:String(n.start)})),
       rejectedReasons:layer.rejectedReasons};
