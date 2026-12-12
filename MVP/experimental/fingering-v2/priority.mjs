@@ -1,6 +1,6 @@
 // Feasibility is local to the incoming search state, including active contacts.
 // A library decision is made before generating any freely calculated moves.
-export function libraryPriority({layers, structures, placements, inspect, blocked}) {
+export function libraryPriority({layers, structures, placements, inspect, blocked, preserveCoverage=false}) {
   const layerById = new Map(layers.flatMap((notes,index)=>notes.map(n=>[n.id,index])));
   const starts = new Map();
   const brokenIds = new Set(structures.broken.flatMap(s=>s.ids));
@@ -40,7 +40,8 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
       decisions.push(decision(id,candidate,result));
       if (result.status==='APPLIED') return {...result,decisions,rank:candidate.rank,
         evidence:{kind:'chord',rank:candidate.rank,provenance:candidate.provenance,structureId:id}};
-      if (result.status!=='REJECTED') return {...result,decisions};
+      if (result.status==='BUDGET' || (result.status==='UNRESOLVED'&&!preserveCoverage))
+        return {...result,decisions};
     }
     return {status:'FALLBACK',decisions};
   }
@@ -55,6 +56,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
     const fixed = required.get(index)??new Map();
     const failures = [];
     let unresolved = null;
+    let bestPartial = null;
     function* tryMove(move) {
       if (move.status!=='APPLIED') return move;
       if (index===end) return {status:'APPLIED',plan:[move]};
@@ -74,11 +76,16 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
     for (const records of placements(layer,held,blocked,fixed,true)) {
       const move = yield* inspect(state,records,held,layer,true);
       const result = yield* tryMove({...move,decisions:choice?.decisions});
-      if (result.status==='APPLIED' || result.status==='BUDGET') return result;
+      if (result.status==='BUDGET') return result;
+      if (result.status==='APPLIED') {
+        if (!preserveCoverage || result.plan.every(step=>step.records.every(n=>n.finger!=null))) return result;
+        bestPartial??=result;
+        continue;
+      }
       if (result.status==='UNRESOLVED') unresolved ??= result;
       else if (failures.length<12) failures.push(...(result.reasons??[]).slice(0,12-failures.length));
     }
-    return unresolved??{status:'REJECTED',reasons:failures.length?failures:[{at:String(layer[0].start),
+    return bestPartial??unresolved??{status:'REJECTED',reasons:failures.length?failures:[{at:String(layer[0].start),
       code:'ACTIVE_CONTACT_CONFLICT',required:[...fixed],held:held.map(n=>({id:n.id,finger:n.finger,key:n.key}))}]};
   }
 
@@ -114,6 +121,7 @@ export function libraryPriority({layers, structures, placements, inspect, blocke
         attempts.push(decision(segment.id,candidate,result));
         if (result.status==='BUDGET') return {budget:true,attempts};
         if (result.status==='UNRESOLVED') {
+          if (preserveCoverage) continue;
           // Keep the segment visible as unresolved, including its later notes.
           const omission = addRequirement(commitments,ids,ids.map(()=>null));
           if (omission.required) {

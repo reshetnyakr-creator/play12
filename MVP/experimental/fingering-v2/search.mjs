@@ -270,7 +270,7 @@ export function* searchHandSteps(contacts, blocked, options) {
       else route.truncated=true;
     }
   }
-  const prioritize = libraryPriority({layers,structures,placements,inspect:inspectBudgeted,blocked});
+  const prioritize = libraryPriority({layers,structures,placements,inspect:inspectBudgeted,blocked,preserveCoverage:options.preserveCoverage});
   for (;index<layers.length;index++) {
     revisiting=index<=highestLayer;
     highestLayer=Math.max(highestLayer,index);
@@ -301,6 +301,14 @@ export function* searchHandSteps(contacts, blocked, options) {
       const choices = options.contextualLibrary && !initialChoice.budget && !initialChoice.unresolved
         ? yield* contextualChoices(index,state,initialChoice,{layers,width,placements,blocked,inspect:inspectBudgeted,
           ownsLayer:prioritize.ownsLayer,libraryVariants:prioritize.libraryVariants,prioritize}) : [initialChoice];
+      if (options.preserveCoverage && !state.plan.length && initialChoice.records &&
+          [initialChoice.move,...initialChoice.plan].some(move=>!move||move.records.some(n=>n.finger==null))) {
+        // An uncommitted template that withholds an attack cannot veto an
+        // independently checked complete calculated placement.
+        choices.push({attempts:initialChoice.attempts.map(d=>d.status==='APPLIED'?
+          {...d,status:'PARTIAL_TEMPLATE_BYPASSED'}:d),marks:new Map(state.arpEvidence),
+          plan:[],commitments:new Map()});
+      }
       for (const choice of choices) {
         if (choice.budget) {
           stopDecisions = choice.attempts; truncatedAt=index;break budget;
