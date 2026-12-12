@@ -205,6 +205,9 @@ export function* searchHandSteps(contacts, blocked, options) {
     return inspect(state,records,held,layer,library);
   }
   function inspect(state,records,held,layer,library=false) {
+    if (options.diagnosticRequired && records.some(note=>options.diagnosticRequired.has(note.id) &&
+      options.diagnosticRequired.get(note.id)!==note.finger))
+      return {status:'REJECTED',reasons:[{code:'DIAGNOSTIC_ROUTE_CONSTRAINT'}]};
     const repetition=patterns.get(layerIndex.get(layer));
     const signature=options.exactRepeats && repetition ? records.map(n=>n.finger??0).join('') : null;
     const key=repetition && repetition.key+'#'+repetition.phase;
@@ -240,12 +243,33 @@ export function* searchHandSteps(contacts, blocked, options) {
     return {status:'APPLIED',reasons,records,picked,physical,motion,quality,position:{patterns:carried,active:[...held,...picked],shape:motion.shape,
       reach:motion.reach,last:picked.at(-1)??state.last}};
   }
+  // Diagnostic constraints use the same checks as automatic candidates. They
+  // do not create manual locks or the policies reserved for manual editing.
   const traceIds = new Set((options.diagnosticNoteIds??[]).slice(0,12));
   const traces = {};
   const traceIndexes = new Map();
   layers.forEach((layer,i)=>{
     for (const n of layer) for (const id of n.ids) if (traceIds.has(id)) traceIndexes.set(id,i);
   });
+  const watched=new Map();
+  for (const [name,required] of Object.entries(options.diagnosticRoutes??{})) {
+    const indexes=layers.flatMap((layer,index)=>layer.some(n=>Object.hasOwn(required,n.id))?[index]:[]);
+    if (indexes.length) watched.set(name,{required,first:indexes[0],last:indexes.at(-1),events:[]});
+  }
+  function watch(layerIndex,stage,state,records,detail) {
+    for (const route of watched.values()) {
+      if (layerIndex<route.first||layerIndex>route.last) continue;
+      let matches=records?.every(n=>!Object.hasOwn(route.required,n.id)||route.required[n.id]===n.finger)??true;
+      for (let node=state,i=layerIndex-1;matches&&i>=route.first&&node?.records;node=node.prev,i--)
+        matches=node.records.every(n=>!Object.hasOwn(route.required,n.id)||route.required[n.id]===n.finger);
+      if (!matches) continue;
+      const previous=route.events.at(-1);
+      if (previous?.layer===layerIndex&&previous.stage===stage&&JSON.stringify(previous.detail)===JSON.stringify(detail))
+        previous.count++;
+      else if (route.events.length<2000) route.events.push({layer:layerIndex,stage,detail,count:1});
+      else route.truncated=true;
+    }
+  }
   const prioritize = libraryPriority({layers,structures,placements,inspect:inspectBudgeted,blocked});
   for (;index<layers.length;index++) {
     revisiting=index<=highestLayer;
@@ -269,7 +293,11 @@ export function* searchHandSteps(contacts, blocked, options) {
         expandedHere.add(key);
       }
       const held = state.active.filter(n=>n.end.cmp(layer[0].start)>0);
+      if (watched.size) watch(index,'FRONTIER_ENTRY',state);
       const initialChoice = yield* prioritize(index,state,held);
+      if (watched.size&&initialChoice.records) watch(index,'LIBRARY_GATE',state,null,
+        {offered:initialChoice.records.map(n=>({id:n.id,finger:n.finger})),
+          library:initialChoice.attempts.map(d=>({id:d.candidateId,status:d.status}))});
       const choices = options.contextualLibrary && !initialChoice.budget && !initialChoice.unresolved
         ? yield* contextualChoices(index,state,initialChoice,{layers,width,placements,blocked,inspect:inspectBudgeted,
           ownsLayer:prioritize.ownsLayer,libraryVariants:prioritize.libraryVariants,prioritize}) : [initialChoice];
@@ -283,7 +311,9 @@ export function* searchHandSteps(contacts, blocked, options) {
           continue;
         }
         for (const records of choice.records?[choice.records]:placements(layer,held,blocked)) {
+          if (watched.size) watch(index,'GENERATED',state,records);
           const checked = choice.move??(yield* inspectBudgeted(state,records,held,layer));
+          if (watched.size) watch(index,checked.status,state,records,{reasons:checked.reasons.map(r=>r.code)});
           if (checked.status==='BUDGET') {truncatedAt=index;stopDecisions=choice.attempts;break budget;}
           if(options.traceLayers) for(const record of records) {
             const key=record.id+':'+record.finger+':'+checked.status+':'+(checked.reasons[0]?.code??'');
@@ -448,6 +478,14 @@ export function* searchHandSteps(contacts, blocked, options) {
     if (traceIndexes.size) for (const [id,i] of traceIndexes) if (i===index)
       for (const candidate of traces[id].candidates) candidate.retained=distinct.filter(s=>
         s.records.find(n=>n.id===traces[id].contactId)?.finger===candidate.finger).length;
+    if (watched.size) {
+      const retained=new Set(distinct), preferred=distinct[0]?.cost;
+      for (const state of next) {
+        const field=preferred?.findIndex((value,i)=>value!==state.cost[i])??-1;
+        watch(index,retained.has(state)?'RETAINED':'PRUNED',state.prev,state.records,
+          {vector:state.cost,preferred,field:field<0?null:options.rankingFields?.[field]??field});
+      }
+    }
     for (const state of distinct) {
       state.diagnostics = diagnostics;
       if(options.traceLayers) state.sampled=sampled;
@@ -569,7 +607,8 @@ export function* searchHandSteps(contacts, blocked, options) {
       options.traceLayers&&((truncatedAt==null&&offset>0)||(recover&&truncatedAt!=null&&index+offset>truncatedAt))?'UPSTREAM_UNRESOLVED':stoppedReason)});
   for (const [id,index] of traceIndexes) if (index>=route.length)
     traces[id]={...traces[id],status:truncatedAt!=null?'SEARCH_BUDGET':stoppedReason,layer:index};
-  return {results,...(traceIds.size?{addressed:traces}:{}),libraryDecisions:[...libraryDecisions,...stopDecisions.map(d=>d.status==='APPLIED'?{...d,status:'FEASIBLE_UNCOMMITTED'}:d)],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,
+  return {results,...(traceIds.size?{addressed:traces}:{}),
+    ...(watched.size?{routeAudit:Object.fromEntries(watched)}:{}),libraryDecisions:[...libraryDecisions,...stopDecisions.map(d=>d.status==='APPLIED'?{...d,status:'FEASIBLE_UNCOMMITTED'}:d)],groups:[...new Set(results.map(r=>r.groupId).filter(Boolean))],transitions,patternExceptions,patternOccurrences,
     structures:{chords:[...structures.chords].map(([id,c])=>({id,matches:c.length})),arpeggios:structures.arps,brokenChords:structures.broken},
     ...(options.traceLayers?{motorCandidates:structures.motorCandidates,decisionLayers}:{}),
     ...(recover?{recovery:{events:recoveryEvents,returns,revisitedEvaluations,skippedRechecks,budgetPauses,portionsUsed,
