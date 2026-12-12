@@ -329,7 +329,7 @@ export function* searchHandSteps(contacts, blocked, options) {
   let beam = [{cost:initialCost,active:[],shape:[],patterns:new Map(),plan:[],commitments:new Map(),arpEvidence:new Map(),group:0}];
   let visited=0, pruned=0, peak=1, truncatedAt=null, index=options.startAt?.index??0, stoppedReason=null, stopDecisions=[];
   if(options.startAt) beam=[options.startAt.state];
-  const fpaStats={directChecked:0,mandatoryFiltered:0,archived:0,lostToCap:0,alternatives:0,reviewed:0};
+  const fpaStats={directChecked:0,mandatoryFiltered:0,archived:0,lostToCap:0,deferredByContext:0};
   const readinessMemo=new WeakMap();
   function screen(state,note,finger,at) {
     let cache=readinessMemo.get(state);
@@ -508,6 +508,7 @@ export function* searchHandSteps(contacts, blocked, options) {
       const choices = options.contextualLibrary && !initialChoice.budget && !initialChoice.unresolved
         ? yield* contextualChoices(index,state,initialChoice,{layers,width,placements,blocked,inspect:inspectBudgeted,
           ownsLayer:prioritize.ownsLayer,libraryVariants:prioritize.libraryVariants,prioritize,
+          fpaDefer:options.fpa&&layers.length<=256,
           compareReach:options.functionalDfr?(initial,alternative,reference)=>{
             const a=planDfrEvidence(initial,alternative,options.handProfile);
             const b=planDfrEvidence(initial,reference,options.handProfile);
@@ -522,6 +523,7 @@ export function* searchHandSteps(contacts, blocked, options) {
           plan:[],commitments:new Map()});
       }
       for (const choice of choices) {
+        if(choice.fpaDeferred) fpaStats.deferredByContext++;
         if (choice.budget) {
           stopDecisions = choice.attempts; truncatedAt=index;break budget;
         }
@@ -592,7 +594,8 @@ export function* searchHandSteps(contacts, blocked, options) {
           for (const n of records) marks.delete(n.id);
           next.push({cost,...position,patterns:registeredPatterns,plan:choice.plan,commitments:choice.commitments,
             arpEvidence:marks,attempts:choice.attempts,group,prev:state,records,picked,evidence,motion,physical,pattern,different,
-            omissionReasons:choice.marks,prep,quality,potential,localCost,contextualLibrary:choice.context});
+            omissionReasons:choice.marks,prep,quality,potential,localCost,contextualLibrary:choice.context,
+            fpaDeferred:choice.fpaDeferred});
         }
         if (choice.comparisonStopped) {truncatedAt=index;break budget;}
       }
@@ -713,7 +716,7 @@ export function* searchHandSteps(contacts, blocked, options) {
         }
       }
     }
-    next.sort((a,b)=>compareCost(a.cost,b.cost));
+    next.sort((a,b)=>Number(Boolean(a.fpaDeferred))-Number(Boolean(b.fpaDeferred))||compareCost(a.cost,b.cost));
     peak=Math.max(peak,next.length);
     // Exact dominance for equivalent future states avoids repeatedly retaining
     // histories that differ only in completed notes and their output metadata.
@@ -734,6 +737,10 @@ export function* searchHandSteps(contacts, blocked, options) {
       }
       if (recover && distinct.length>width) {
         const archived = distinct.slice(width,width+reserveLimit);
+        if(options.fpa) {
+          const deferred=distinct.find((row,i)=>i>=width&&row.fpaDeferred);
+          if(deferred&&!archived.includes(deferred)) archived.splice(archived.length-1,1,deferred);
+        }
         const markArchived = state=>{
           state.diagnostics=diagnostics;
           if (options.traceLayers) state.sampled=sampled;
@@ -823,7 +830,7 @@ export function* searchHandSteps(contacts, blocked, options) {
     // earlier context which still has a library target, while bounding replay.
     for(const [at,reserve] of [...reserves].reverse()) {
       if(!future[at]||at>=layers.length-2) continue;
-      const state=reserve.ready.find(row=>row.prev===route[at]?.prev&&row.records.every(n=>n.finger!=null)&&
+      const state=[...reserve.ready,...reserve.deferred].find(row=>row.prev===route[at]?.prev&&row.records.every(n=>n.finger!=null)&&
         row.records.some((n,i)=>n.finger!==route[at].records[i]?.finger));
       if(state){fpaCheckpoint={index:at+1,state};break;}
     }
@@ -917,7 +924,7 @@ export function* searchHandSteps(contacts, blocked, options) {
           group:groupId,openStructures:(structures.motorCandidates??[]).filter(m=>m.attackRefs.includes(event.id)).map(m=>m.id),
           repeat:[...state.patterns],last:state.last?.id,checks,ready:query,
           requirements:prepare.map(r=>({...r,deadline:String(r.deadline),
-            readiness:screen(state,r,r.finger,event.start)})),
+            readiness:screen(state,{id:r.event,start:r.deadline,key:r.key,hand:event.hand},r.finger,event.start)})),
           transitions:state.motion.transitions.map(tr=>transitionContract(tr,{ready:query,
             window:tr.dfr?.L3?.time,requirements:[]}))};
       })()}:{}),

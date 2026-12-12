@@ -28,7 +28,7 @@ for(const path of process.argv.slice(2)) {
     continue;
   }
   for(const doc of JSON.parse(bytes).documents) {
-    const key=doc.title.match(/interstellar|creep|clocks|pirate/i)?.[0].toLowerCase();
+    const key=doc.title.match(/interstellar|creep|clocks|pirate|happy birthday/i)?.[0].toLowerCase();
     if(key&&!selected.has(key)) {
       if(digest(doc.source)!==doc.sourceHash)throw Error('Source hash mismatch '+doc.title);
       selected.set(key,{...doc,input:'Play12 backup'});
@@ -48,7 +48,7 @@ for(const doc of selected.values()) {
       canonicalReasons:tally(canon.filter(c=>run.contactAssignments[c.id]==null).map(c=>run.details[c.id].reasonCode)),
       canonicalLockOmissions:canon.filter(c=>c.lock!=null&&run.contactAssignments[c.id]==null).map(c=>c.id),
       canonicalLockViolations:canon.filter(c=>c.lock!=null&&run.contactAssignments[c.id]!=null&&run.contactAssignments[c.id]!==c.lock).map(c=>c.id),
-      hands:{}};
+      hands:{},...(run.decisionTrace?.fpa?{fpa:run.decisionTrace.fpa}: {})};
     if (run.decisionTrace?.dfr) {
       metric.dfr=run.decisionTrace.dfr.metrics;
       if(run.decisionTrace.dfr.mode) metric.dfrMode=run.decisionTrace.dfr.mode;

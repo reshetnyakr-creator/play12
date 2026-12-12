@@ -31,7 +31,7 @@ function dominates(a,b) {
 
 // Only a full, feasible alternative with a compatible exit can compete.
 // Both branches still go through the ordinary search, repeat and lock checks.
-export function* contextualChoices(index,state,primary,{layers,width,placements,blocked,inspect,libraryVariants,ownsLayer,prioritize,compareReach}) {
+export function* contextualChoices(index,state,primary,{layers,width,placements,blocked,inspect,libraryVariants,ownsLayer,prioritize,compareReach,fpaDefer}) {
   const applied=primary.attempts.filter(d=>d.status==='APPLIED');
   const subject=applied[0];
   const reference=[primary.move,...primary.plan];
@@ -80,7 +80,12 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
     (!offset || (step.quality?.positionalUnknown??0)<=referencePositionUnknown[offset]);
 
   let frontier=[{plan:[],position:state,criteria:zero}];
-  const filteredByComfort=[];
+  const filteredByComfort=[], pending=[];
+  function preserve(plan,decision,marks) {
+    if(!fpaDefer||pending.length>=width) return;
+    const fingerprint=plan.map(signature).join('/');
+    if(!pending.some(row=>row.fingerprint===fingerprint)) pending.push({plan,decision,marks,fingerprint});
+  }
   for (let at=index;at<=end;at++) {
     const layer=layers[at], next=[];
     let comfortFailures=0;
@@ -91,7 +96,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
         const move=yield* inspect(branch.position,records,held,layer,false);
         if (move.status==='BUDGET') return incomplete();
         if (!complete(move)) continue;
-        if (!keepsComfort(move,at-index)) {comfortFailures++;continue;}
+        if (!keepsComfort(move,at-index)) {comfortFailures++;preserve([...branch.plan,move]);continue;}
         next.push({plan:[...branch.plan,move],position:move.position,criteria:sum(branch.criteria,figures(move))});
       }
     }
@@ -112,6 +117,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
   for (const {plan,decision,marks} of candidates) {
     if (plan.length!==reference.length || !plan.every(complete) || plan.map(signature).join('/')===primaryPlan) continue;
     if (!plan.every(keepsComfort)) {
+      preserve(plan,decision,marks);
       comparisons.push({candidateId:decision?.candidateId??null,fingers:plan.map(signature),
         outcome:'PRIORITY_RETAINED',reason:'CURRENT_MOVEMENT_WORSE'});
       continue;
@@ -133,7 +139,7 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
     const contextual={candidateId:decision?.candidateId??null, fingers:plan.map(signature),
       outcome:witness?'STRICTLY_BETTER':'PRIORITY_RETAINED',witness,comparisons:comparisonsForPlan};
     comparisons.push(contextual);
-    if (!witness) continue;
+    if (!witness) {preserve(plan,decision,marks);continue;}
     const attempts=primary.attempts.map(row=>row===subject?{...row,status:'CONTEXTUALLY_SUPERSEDED'}:row);
     if (decision) attempts.push(decision);
     const exitChoice=outgoing.find(row=>(row.move?signature(row.move):null)===witness.exit);
@@ -146,5 +152,13 @@ export function* contextualChoices(index,state,primary,{layers,width,placements,
     phases:['entry','interior','exit'],baseline:baseline.map(({move,...row})=>row),comparisons,filteredByComfort};
   return [{...primary,context:{...context,outcome:'PRIMARY_RETAINED_IN_SEARCH'}},
     ...alternatives.slice(0,width).map(choice=>({...choice,context:{...context,outcome:'CONTEXTUAL_ALTERNATIVE',
-      selected:choice.context}}))];
+      selected:choice.context}})),
+    ...pending.map(({plan,decision,marks})=>({
+      records:plan[0].records,move:plan[0],plan:plan.slice(1),commitments:new Map(),
+      marks:marks??new Map(state.arpEvidence),fpaDeferred:true,
+      attempts:[...primary.attempts.map(row=>row===subject?{...row,status:'FEASIBLE_UNCOMPARED'}:row),
+        ...(decision?[decision]:[])],
+      context:{structureId:subject.structureId,primaryCandidate:subject.candidateId,
+        outcome:'DEFERRED_CONTEXT_COMPARISON',fingers:plan.map(signature)}
+    }))];
 }
