@@ -7,6 +7,17 @@ const pair=(a,b)=>a.key<b.key?{low:a,high:b}:{low:b,high:a};
 const contact=n=>({id:n.id,key:n.key,finger:n.finger,releaseQ:n.end==null?null:String(n.end)});
 const confirmed=zone=>zone==='UNKNOWN'?'UNKNOWN':'CONFIRMED';
 
+export function pairEvidence(profile,hand,anchors,target) {
+  return anchors.map(anchor=>{
+    const [low,high]=anchor.key<target.key?[anchor,target]:[target,anchor];
+    const verdict=profile?.assessPair?.({hand,low,high});
+    const fact={low:[low.key,low.finger],high:[high.key,high.finger],distance:high.key-low.key,
+      pair:hand==='L'?String(high.finger)+low.finger:String(low.finger)+high.finger};
+    return {...fact,zone:verdict==='NATURAL'?'RELAXED':verdict==='PASS'?'COMFORTABLE':verdict??'UNKNOWN',
+      limits:profile?.measured?.[fact.pair]??null,source:'HAND_PROFILE_PAIR'};
+  });
+}
+
 export function makeHandState({hand,at,shape=[],active=[],last,groupId,profile,configurationId,
   position}) {
   const held=active.filter(n=>n.end.cmp(at)>0);
@@ -28,8 +39,10 @@ export function reachability(state,finger,key,{at=state.at,lock,required=[],targ
   const conflicts=obligations.filter(n=>n.finger===finger||n.key===key);
   const base={finger,key,configurationId:state.configurationId,atQ:String(at),source:'HAND_PROFILE',
     limitingContacts:conflicts.map(contact)};
+  let L1={status:'UNKNOWN',confidence:'UNKNOWN',source:'HAND_PROFILE_PAIR',reason:'NO_SPATIAL_ANCHORS',facts:[]};
+  let L2={status:'UNKNOWN',confidence:'UNKNOWN',source:'HAND_PROFILE_POSE',reason:'WHOLE_HAND_UNMEASURED'};
   const outcome=(zone,action,reason,extra={})=>({...base,zone,confirmation:confirmed(zone),action,
-    requiresTransition:action==='TRANSITION',reason,...extra});
+    requiresTransition:action==='TRANSITION',reason,L1,L2,...extra});
   if (conflicts.length) return outcome('OUT_OF_RANGE','BLOCKED','ACTIVE_CONTACT',{source:'MUSICAL_OBLIGATION'});
   if (lock!=null&&lock!==finger) return outcome('OUT_OF_RANGE','BLOCKED','MANUAL_ASSIGNMENT',{source:'MUSICAL_OBLIGATION'});
   if (state.position==='UNKNOWN'||!state.shape.length) return outcome('UNKNOWN','UNRESOLVED','POSITION_UNKNOWN');
@@ -41,16 +54,22 @@ export function reachability(state,finger,key,{at=state.at,lock,required=[],targ
   const retained=state.shape.filter(n=>n.key!==key&&n.finger!==finger);
   const pose=[...retained,assigned];
   const argumentsForProfile={hand:state.hand,at,from:state.shape,contacts:pose,held,target:assigned};
-  const evidence=[];
-  for (const anchor of retained) {
-    const pairs=pair(anchor,assigned);
-    const verdict=profile?.assessPair?.({hand:state.hand,...pairs});
-    if (verdict==='FORBIDDEN') return outcome('OUT_OF_RANGE',action,'PAIR_LIMIT',{
-      limitingContacts:[contact(anchor)],scope:'PROPOSED_GEOMETRY'});
-    evidence.push(zones[verdict]??'UNKNOWN');
-  }
+  const facts=pairEvidence(profile,state.hand,retained,assigned);
+  const effective=facts.filter(fact=>fact.zone!=='UNKNOWN');
+  const forbidden=facts.findIndex(fact=>fact.zone==='FORBIDDEN');
+  const evidence=facts.map(fact=>fact.zone);
+  L1={status:forbidden>=0?'FAIL':effective.length===facts.length&&facts.length?'PASS':'UNKNOWN',
+    confidence:forbidden>=0||effective.length===facts.length&&facts.length?'CONFIRMED':effective.length?'PARTIAL':'UNKNOWN',
+    source:'HAND_PROFILE_PAIR',reason:forbidden>=0?'PAIR_LIMIT':!facts.length?'NO_SPATIAL_ANCHORS':
+      effective.length<facts.length?'PAIR_UNMEASURED':null,facts};
+  if (forbidden>=0) return outcome('OUT_OF_RANGE',action,'PAIR_LIMIT',{
+    limitingContacts:[contact(retained[forbidden])],scope:'PROPOSED_GEOMETRY'});
   const whole=profile?.assessPose?.({hand:state.hand,contacts:pose,at,held});
-  if (whole==='FORBIDDEN') return outcome('OUT_OF_RANGE',action,'WHOLE_HAND_LIMIT');
+  if (whole==='FORBIDDEN') {
+    L2={status:'FAIL',confidence:'CONFIRMED',source:'HAND_PROFILE_POSE',reason:'WHOLE_HAND_LIMIT'};
+    return outcome('OUT_OF_RANGE',action,'WHOLE_HAND_LIMIT');
+  }
+  if (zones[whole]) L2={status:'PASS',zone:zones[whole],confidence:'CONFIRMED',source:'HAND_PROFILE_POSE',reason:null};
   if (remapped) {
     const adaptation=profile?.assessAdaptation?.(argumentsForProfile);
     if (adaptation==='REQUIRES_TRANSITION') return outcome('OUT_OF_RANGE','TRANSITION','OUTSIDE_CURRENT_GROUP');
