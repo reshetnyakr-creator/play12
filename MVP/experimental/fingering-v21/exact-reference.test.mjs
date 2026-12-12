@@ -74,3 +74,32 @@ test('removing the legacy octave-pair veto does not bypass measured limits or co
   const profile={assessPair:()=> 'FORBIDDEN'};
   assert.equal(collect(contacts,{required,handProfile:profile}).result.rejections.HAND_LIMIT,1);
 });
+
+test('an unresolved primary chord cannot withhold a confirmed complete candidate',()=>{
+  const contacts=[attack('a',60,0,1),attack('b',64,0,1)];
+  const structuresFor=()=>({chords:new Map([['a',[
+    {rank:0,fingers:[1,3],provenance:{rowId:'primary'}},
+    {rank:1,fingers:[1,2],provenance:{rowId:'alternate'}}
+  ]]]),arps:[],broken:[]});
+  const options={mode:'strict',structuresFor,handProfile:{assessPair:({high})=>high.finger===3?'UNKNOWN':'PASS'},
+    rank:c=>[c[0],c[3],c[1],c[2]],beamWidth:4,maxStates:100};
+  const baseline=searchHand(contacts,new Map(),options);
+  assert(baseline.results.every(n=>n.finger==null));
+  const corrected=searchHand(contacts,new Map(),{...options,preserveCoverage:true});
+  assert.deepEqual(corrected.results.map(n=>n.finger),[1,2]);
+  assert.deepEqual(corrected.libraryDecisions.map(d=>d.status),['UNRESOLVED','APPLIED']);
+});
+
+test('a repeat replay shares the original budget and leaves FE-10 in force',()=>{
+  const p=()=>new Map([[0,{key:'p',phase:0,occurrence:0,count:2}],[71,{key:'p',phase:0,occurrence:1,count:2}]]);
+  const notes=[attack('a',60,0,1),...Array.from({length:70},(_,i)=>attack('between'+i,62,i+1,i+2,3)),
+    attack('b',60,71,72,4)];
+  const result=searchHand(notes,new Map(),{beamWidth:1,maxStates:1200,budgetPortions:[400],
+    recoverSearch:true,replayRepeatConflict:true,exactRepeats:true,patternsFor:p,handProfile:known,
+    structuresFor:()=>({chords:new Map(),arps:[],broken:[]})});
+  assert(result.search.visited<=1600);
+  const replay=result.recovery.alternativeTraversal;
+  assert.equal(replay.original.visited+replay.replay.visited,result.search.visited);
+  assert.equal(replay.original.blocker.reason,'FE10_CONFLICT');
+  assert.equal(result.results.at(-1).finger,null);
+});
