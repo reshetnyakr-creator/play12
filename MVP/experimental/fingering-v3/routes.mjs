@@ -231,7 +231,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
           if(pattern&&reason==='FE10_CONFLICT')
             conflictingRepeat.push(records.map(n=>n.finger));
           for(const n of picked)audit(n.id,n.finger,reason,n.template?.id);
-          if(picked.some(n=>n.template))recordLibrary({reason,from:state.stateId,records:picked.map(n=>[n.id,n.finger,n.template?.id]),transitions:linked?.transitions});
+          if(options.traceLifecycle||picked.some(n=>n.template))recordLibrary({reason,from:state.stateId,records:picked.map(n=>[n.id,n.finger,n.template?.id]),transitions:linked?.transitions});
           continue;
         }
         const pendingLibrary=new Map([...state.pendingLibrary].filter(([,end])=>end>=i));
@@ -287,7 +287,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
       beam=keepFrontier([...unique.values()],options.beamWidth);
       pruned+=unique.size-beam.length;
       const kept=new Set(beam), distinct=new Set(unique.values());
-      for(const state of retained)if(state.records.some(n=>n.template))recordLibrary({
+      for(const state of retained)if(options.traceLifecycle||state.records.some(n=>n.template))recordLibrary({
         id:state.stateId,from:state.prev.stateId,reason:kept.has(state)?'RETAINED':distinct.has(state)?'BEAM_PRUNED':'DEDUPLICATED',
         records:state.records.map(n=>[n.id,n.finger,n.template?.id]),held:state.active.map(ref),
         repeat:[...state.patterns.keys()],pre:state.pre.configurationId,post:state.post.configurationId,
