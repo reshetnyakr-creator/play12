@@ -110,11 +110,12 @@ function choose(routes,options) {
   }
   const survivors=eligible.filter(c=>!losers.has(c.id));
   const selected=survivors[0]??eligible[0];
+  const openTransition=selected.nodes.some(n=>n.motion.selected?.policyResolution==='ALTERNATIVES_UNRESOLVED');
   const wins=comparisons.filter(c=>c.direction>0&&c.left===selected.id||c.direction<0&&c.right===selected.id);
   return {selected,comparisons,alternatives:eligible.filter(c=>c!==selected).map(c=>({id:c.id,mapId:c.map.id,
     libraryForms:c.libraryForms,assignments:Object.fromEntries(c.nodes.flatMap(n=>n.records.map(r=>[r.id,r.finger])))})),
-    fallbackReason:survivors.length===0?'COMPARISON_CYCLE':survivors.length>1?'MULTIPLE_UNDEFEATED_ROUTES':wins.length?null:'NO_COMPARATIVE_WIN',
-    basis:survivors.length===1&&wins.length?[...new Set(wins.map(w=>w.basis))].join('+'):'TECHNICAL_FALLBACK'};
+    fallbackReason:openTransition?'OPEN_TRANSITION_POLICY':survivors.length===0?'COMPARISON_CYCLE':survivors.length>1?'MULTIPLE_UNDEFEATED_ROUTES':wins.length?null:'NO_COMPARATIVE_WIN',
+    basis:!openTransition&&survivors.length===1&&wins.length?[...new Set(wins.map(w=>w.basis))].join('+'):'TECHNICAL_FALLBACK'};
 }
 
 function keepFrontier(ordered,width) {
@@ -343,12 +344,19 @@ export function searchV3(contacts,blocked,settings) {
   if(!stage1.layers.length)return {results:[],maps:[],decisionLayers:[],search:{visited:0,peak:0,pruned:0,truncatedAt:null}};
   const budget=(options.maxStates??250000)+(options.budgetPortions??[]).reduce((sum,n)=>sum+n,0);
   if(!Number.isSafeInteger(budget)||budget<0)throw new RangeError('Invalid search budget');
-  const baseQuota=Math.floor(budget/stage1.maps.length);
   const explored=[], unprocessed=[];
+  let unused=budget;
   for(const [i,map] of stage1.maps.entries()) {
-    const quota=baseQuota+Number(i<budget%stage1.maps.length);
+    const mapsLeft=stage1.maps.length-i;
+    // Give the first map room to reach its full horizon before using the rest
+    // for competitors. An unused share remains available to later maps.
+    const quota=mapsLeft===1?unused:i===0?Math.ceil(unused/2):Math.ceil(unused/mapsLeft);
     if(quota===0&&i>0)unprocessed.push({mapId:map.id,status:'NOT_EVALUATED',reason:'SEARCH_BUDGET'});
-    else explored.push(mapRoutes(map,stage1.layers,blocked,options,quota));
+    else {
+      const pass=mapRoutes(map,stage1.layers,blocked,options,quota);
+      explored.push(pass);
+      unused-=pass.search.visited;
+    }
   }
   const passes=explored.slice();
   const missed=pass=>Math.min(...pass.beam.map(state=>state.missed));
@@ -379,7 +387,8 @@ export function searchV3(contacts,blocked,settings) {
   const {truncatedAt}=winner.search;
   return {results,maps:stage1.maps.map(publicMap),selectedMap:map.id,candidateCount:stage1.candidateCount,
     decisionLayers:nodes.map(details),candidateLayers:winner.diagnostics,
-    mapSearch:[...passes.map(r=>({mapId:r.map.id,...r.search,repeatDomains:r.repeatDomains,...(r.retry&&{retry:r.retry})})),...unprocessed],
+    mapSearch:[...passes.map(r=>({mapId:r.map.id,status:r.search.truncatedAt!=null?'SEARCH_BUDGET':
+      r.search.pruned?'BEAM_LIMITED':'TRAVERSED',...r.search,repeatDomains:r.repeatDomains,...(r.retry&&{retry:r.retry})})),...unprocessed],
     librarySearch:passes.map(p=>({mapId:p.map.id,retry:p.retry,layers:p.diagnostics.filter(l=>l.libraryLifecycle)})),
     substitutions:nodes.map(n=>n.substitution).filter(Boolean),
     selection:{basis:chosen.basis,fallbackReason:chosen.fallbackReason,id:chosen.selected.id,comparisons:chosen.comparisons,alternatives:chosen.alternatives,

@@ -84,6 +84,12 @@ if(mutation!=='none'){
  assert.equal(compare(primary,alternative,{}).direction,1);
  const fallback=compare(alternative,calculated,{});
  assert.equal(fallback.direction,1);
+ const split={...alternative,libraryForms:[{brickId:'other',attackIds:['a','b'],rank:2}]};
+ const unsplit={...primary,libraryForms:[{brickId:'unrelated',attackIds:['a','b'],rank:1}]};
+ assert.equal(compare(unsplit,split,{}).direction,1);
+ assert.equal(compare(split,unsplit,{}).direction,-1);
+ assert.equal(compare(unsplit,{...split,coverageSignature:'different'},{}).direction,0);
+
  console.log('G08 alternative rank 1 vs calculation',JSON.stringify(fallback));
  const s={records:[],active:[],shape:[],lanes:new Map(),patterns:new Map()};
  assert.notEqual(frontierKey({...s,preparation:{goal:'x'}}),frontierKey({...s,preparation:{goal:'y'}}));
