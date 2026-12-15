@@ -73,6 +73,10 @@ test('T08 exact chord records preserve pitch identity across attack order',()=>{
     assert.equal(b.type,'MS06');
     assert(lookupChord('R',[60,64,67]).some(t=>JSON.stringify([60,64,67].map(k=>fingers[k]))===JSON.stringify(t.fingers)));
   }
+  const repeated=[60,64,67,60,64,67];
+  const derived=run(notes(repeated),{}, {n0:2});
+  assert(assigned(derived,repeated).every(Boolean));
+  assert.deepEqual(assigned(derived,repeated).slice(0,3),assigned(derived,repeated).slice(3));
 });
 test('T09 continuous arpeggio uses a phased actual template',()=>{
   const p=[60,64,67,72,76,79,84];

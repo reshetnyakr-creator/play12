@@ -11,15 +11,23 @@ const rank=(a,b)=>a.missed-b.missed||a.substitutions-b.substitutions||a.discomfo
 const usable=row=>row.zone==='COMFORTABLE'||row.zone==='RELAXED';
 const ref=n=>({id:n.id,key:n.key,finger:n.finger,releaseQ:String(n.end)});
 
-function binds(state,pattern,records,lastOfPattern,index) {
-  if(!pattern)return state.patterns;
-  const key=repeatKey(pattern), existing=state.patterns.get(key);
-  const specified=(existing??[]).slice();
-  if(records.some((n,i)=>n.finger!=null&&specified[i]!=null&&specified[i]!==n.finger))return null;
-  for(const [i,n] of records.entries())if(n.finger!=null)specified[i]=n.finger;
+function binds(state,pattern,records,constraints,index) {
   const pending=new Map(state.patterns);
-  if(lastOfPattern.get(key)===index)pending.delete(key);
-  else pending.set(key,specified);
+  const record=(key,slot,finger)=>{
+    const previous=pending.get(key)??[];
+    if(finger<1||finger>5||previous[slot]!=null&&previous[slot]!==finger)return false;
+    const next=previous.slice();
+    next[slot]=finger;
+    pending.set(key,next);
+    return true;
+  };
+  for(const [slot,n] of records.entries()) {
+    if(n.finger==null)continue;
+    if(pattern&&!record(repeatKey(pattern),slot,n.finger))return null;
+    for(const link of constraints.links?.get(n.id)??[])
+      if(constraints.last.get(link.key)>=index&&!record(link.key,link.slot,n.finger+link.delta))return null;
+  }
+  for(const key of pending.keys())if(constraints.last.get(key)<=index)pending.delete(key);
   return pending;
 }
 
@@ -107,7 +115,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
   const tracking=generators(map);
   const hand=layers[0][0].hand;
   const constraints=repeatConstraints(map,layers,blocked,options);
-  const {patterns,last:final}=constraints;
+  const {patterns}=constraints;
   const ordinals=new Map(layers.flatMap((layer,k)=>layer.map(n=>[n.id,k])));
   const locks=layers.flat().filter(n=>n.lock!=null&&!blocked.has(n.id));
   const diagnostics=[];
@@ -136,7 +144,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
         visited++;
         const picked=records.filter(n=>n.finger!=null);
         if(!picked.length)continue;
-        const carried=binds(state,pattern,records,final,i);
+        const carried=binds(state,pattern,records,constraints,i);
         const collision=picked.find(n=>futureLocks.some(l=>l.start.cmp(n.end)<0&&
           (l.key===n.key||l.lock===n.finger)));
         const linked=carried&&!collision?connect(state,held,picked,layer,pos,picked.some(n=>n.template),options):null;

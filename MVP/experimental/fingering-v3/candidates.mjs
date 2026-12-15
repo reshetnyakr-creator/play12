@@ -1,4 +1,5 @@
 import {lookupInterval,intervalPair} from '../fingering-v2/libraries.mjs';
+import {assessPose} from '../fingering-v2/model.mjs';
 
 const fingers=[1,2,3,4,5];
 const ranks={RELAXED:0,COMFORTABLE:0,PRACTICAL:1,UNKNOWN:2,OUT_OF_RANGE:3};
@@ -23,6 +24,13 @@ function obey(brick,lane,n,finger,state,position,options,template) {
     return finger===(lower===(n.hand==='R')?1:5);
   }
   if(!prior||template)return true;
+  if(brick.type==='MS06') {
+    const fixed=lane.mapping[n.key];
+    if(fixed!=null)return fixed===finger;
+    if(Object.values(lane.mapping).includes(finger))return false;
+    const form=Object.entries(lane.mapping).map(([key,f])=>({key:Number(key),finger:f}));
+    return !assessPose(n.hand,[...form,{key:n.key,finger}],options.handProfile).reason;
+  }
   const same=n.key===prior.key;
   if(brick.type==='MS01'||same&&['MS02','MS03','MS04','MS11'].includes(brick.type))
     return finger===prior.finger;
