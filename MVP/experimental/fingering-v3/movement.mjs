@@ -49,7 +49,14 @@ export function connect(state,held,picked,layer,position,library,options) {
           candidate.reasons=[...candidate.reasons,candidate.dfr.reason??'TRAJECTORY_REJECTED'];
         }
       }
-      alternatives=transitions.filter(possible).filter(t=>boundary||t.TR!=='TR01'||t.applicability==='UNKNOWN');
+      // A remap of released landmarks can require a shape change without
+      // scheduling a free transfer of the base position.
+      const transferOutsideMap=!boundary&&transitions.some(t=>t.TR==='TR01'&&possible(t));
+      if(transferOutsideMap)transitions=transitions.map(t=>t.TR==='TR01'?
+        {...t,positionCompatibility:'INCOMPATIBLE',positionReason:'PM_TRANSFER_REQUIRED'}:t);
+      alternatives=transitions.filter(t=>possible(t)&&t.positionCompatibility!=='INCOMPATIBLE');
+      if(!alternatives.length&&transferOutsideMap)
+        return {reason:'PM_TRANSFER_REQUIRED',transitions,physical};
       if(!alternatives.length) {
         const unknown=transitions.some(t=>t.applicability==='UNKNOWN');
         const unmodelled=transitions.every(t=>t.reasons.includes('STRUCTURAL_CRITERIA'));

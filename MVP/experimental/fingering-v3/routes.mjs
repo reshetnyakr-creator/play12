@@ -235,6 +235,23 @@ export function searchV3(contacts,blocked,settings) {
   const budget=(options.maxStates??250000)+(options.budgetPortions??[]).reduce((sum,n)=>sum+n,0);
   const initial=Math.max(1,Math.floor(budget/stage1.maps.length));
   const explored=stage1.maps.map(map=>mapRoutes(map,stage1.layers,blocked,options,initial));
+  const passes=explored.slice();
+  const missed=pass=>Math.min(...pass.beam.map(state=>state.missed));
+  const knownBlocked=contacts.filter(n=>blocked.has(n.id)).length;
+  const retryWidth=Math.min(64,options.beamWidth*4);
+  let remaining=budget-passes.reduce((n,p)=>n+p.search.visited,0);
+  // When the position gate removes routes and every map misses attacks,
+  // revisit the affected frontiers with only the unused search budget.
+  for(const [i,pass] of explored.entries()) {
+    if(remaining<=0||retryWidth<=options.beamWidth||explored.some(p=>missed(p)<=knownBlocked))break;
+    if(!pass.search.pruned||!pass.diagnostics.some(layer=>layer.attempts.some(a=>a.reason==='PM_TRANSFER_REQUIRED')))continue;
+    const retry=mapRoutes(pass.map,stage1.layers,blocked,{...options,beamWidth:retryWidth},remaining);
+    retry.retry={reason:'PM_TRANSFER_REQUIRED',fromWidth:options.beamWidth,width:retryWidth,
+      missedBefore:missed(pass),missedAfter:missed(retry)};
+    passes.push(retry);
+    remaining-=retry.search.visited;
+    if(missed(retry)<missed(pass))explored[i]=retry;
+  }
   const chosen=choose(explored.flatMap(({beam,map})=>beam.map(state=>({state,map}))),options);
   const {map,nodes}=chosen.selected;
   const winner=explored.find(p=>p.map===map);
@@ -245,10 +262,10 @@ export function searchV3(contacts,blocked,settings) {
   const {truncatedAt}=winner.search;
   return {results,maps:stage1.maps.map(publicMap),selectedMap:map.id,candidateCount:stage1.candidateCount,
     decisionLayers:nodes.map(details),candidateLayers:winner.diagnostics,
-    mapSearch:explored.map(r=>({mapId:r.map.id,...r.search,repeatDomains:r.repeatDomains})),
+    mapSearch:passes.map(r=>({mapId:r.map.id,...r.search,repeatDomains:r.repeatDomains,...(r.retry&&{retry:r.retry})})),
     substitutions:nodes.map(n=>n.substitution).filter(Boolean),
     selection:{basis:chosen.basis,id:chosen.selected.id,comparisons:chosen.comparisons,alternatives:chosen.alternatives,
       configuration:{comparison:options.comparison??{},ablations:options.ablations??{},budget,width:options.beamWidth}},
-    search:{visited:explored.reduce((n,r)=>n+r.search.visited,0),pruned:explored.reduce((n,r)=>n+r.search.pruned,0),
-      peak:Math.max(...explored.map(r=>r.search.peak)),truncatedAt}};
+    search:{visited:passes.reduce((n,r)=>n+r.search.visited,0),pruned:passes.reduce((n,r)=>n+r.search.pruned,0),
+      peak:Math.max(...passes.map(r=>r.search.peak)),truncatedAt}};
 }

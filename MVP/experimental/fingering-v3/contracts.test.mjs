@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import editor from '../../editor/core.js';
 import {calculateV3,explainAttack} from './engine.mjs';
-import {centerUse} from './movement.mjs';
+import {centerUse,connect} from './movement.mjs';
 import {lookupChord} from '../fingering-v2/libraries.mjs';
 
 const profile={assessPair:()=> 'NATURAL',assessPose:()=> 'PASS',assessAdaptation:()=> 'PASS',
@@ -176,4 +177,49 @@ test('T20 stage ablations reach the state search and expose the affected mechani
   const without=run(notes([60,62,64]),{ablations:{generators:false}}, {n0:1,n1:3});
   assert(withRules.decisionTrace.summary.assignedAttacks<without.decisionTrace.summary.assignedAttacks);
   assert(diag(on).decisionLayers.some(l=>l.transitions.length));
+});
+
+test('PM gates a free transfer independently of the physical verdict',()=>{
+  const at=new editor.Q(1);
+  const previous={id:'c4',key:60,finger:4,hand:'R',start:new editor.Q(0),end:at};
+  const current={id:'e4',key:64,finger:2,hand:'R',start:at,end:new editor.Q(2)};
+  const position={id:'PM:A'};
+  const state={last:previous,shape:[previous],position};
+  for(const [handProfile,expected] of [[profile,'PASS'],[{...profile,assessTransition:undefined},'UNKNOWN']]) {
+    const settings={...options,handProfile};
+    const kept=connect(state,[],[current],[current],position,false,settings);
+    assert.equal(kept.reason,'PM_TRANSFER_REQUIRED');
+    const transfer=kept.transitions.find(t=>t.TR==='TR01');
+    assert.equal(transfer.applicability,expected);
+    assert.equal(transfer.positionCompatibility,'INCOMPATIBLE');
+    const moved=connect(state,[],[current],[current],{id:'PM:B'},false,settings);
+    assert(moved.motions.some(m=>m.selected?.TR==='TR01'&&m.change));
+  }
+  // The same-position remap can instead use the ordered TR02 adaptation.
+  const adaptFrom={...previous,finger:2};
+  const adaptTo={...current,finger:3};
+  const adapted=connect({...state,last:adaptFrom,shape:[adaptFrom,{...current,finger:4}]},
+    [],[adaptTo],[adaptTo],position,false,options);
+  assert(adapted.motions.some(m=>m.selected?.TR==='TR02'&&!m.change));
+  assert(adapted.motions.every(m=>m.selected?.TR!=='TR01'));
+  const music=run(notes([60,64,67]));
+  assert.equal(music.assigned,3);
+  assert(diag(music).decisionLayers.every(l=>l.connection.boundary||l.transition?.TR!=='TR01'));
+});
+
+test('Happy Birthday keeps all attacks without a free transfer inside a PM', {skip:!process.env.PLAY12_FPA_BACKUP},()=>{
+  const {documents}=JSON.parse(readFileSync(process.env.PLAY12_FPA_BACKUP,'utf8'));
+  const piece=documents.find(doc=>/happy birthday/i.test(doc.title));
+  assert(piece,'Happy Birthday backup required');
+  const result=calculateV3(editor,piece.score,piece.manual,{beamWidth:16,maxStates:250000,
+    budgetPortions:[250000,250000,250000],sourceHash:piece.sourceHash});
+  assert.equal(result.decisionTrace.summary.attacks,128);
+  assert.equal(result.decisionTrace.summary.assignedAttacks,128);
+  const right=diag(result);
+  const opening=right.decisionLayers.slice(0,6);
+  assert.equal(new Set(opening.map(l=>l.positionId)).size,1);
+  assert.equal(opening[4].selected[0].id,'P1.m1.e2');
+  assert(right.mapSearch.some(p=>p.retry?.reason==='PM_TRANSFER_REQUIRED'&&p.retry.missedAfter===0));
+  for(const hand of Object.values(result.diagnostics))
+    assert(hand.decisionLayers.every(l=>l.connection.boundary||l.transition?.TR!=='TR01'));
 });
