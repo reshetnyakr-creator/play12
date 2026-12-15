@@ -31,11 +31,16 @@ function exportTrialFingering(edited) {
   download(edited?'play12-trial-edited.json':'play12-trial-automatic.json',{
     schema:'play12-fingering-trial/1',version:doc.run.version,commit:doc.run.decisionTrace.commit,
     kind:edited?'edited':'automatic',title:doc.title,sourceHash:doc.sourceHash,
+    profile:doc.run.decisionTrace.profile,libraries:doc.run.decisionTrace.libraries,
+    search:Object.fromEntries(Object.entries(doc.run.decisionTrace.hands)
+       .map(([hand,h])=>[hand,h.selection?.configuration??null])),
     revision:doc.revision,hasUnsavedEdits:edited&&dirty,
     manual:edited?doc.manual:{},
     notes:E.events(doc.score).map(note=>({id:note.id,midi:note.pitch?.midi??null,
       hand:note.hand,onsetQ:note.editor_onset_q,durationQ:note.duration_quarters,
-      sourceFinger:note.source_fingering??null,finger:fingers[note.id]??null}))
+      sourceFinger:note.source_fingering??null,finger:fingers[note.id]??null,
+      automaticProvenance:doc.run.details?.[note.id]?.evidence??null,
+      fingerSource:edited&&Object.hasOwn(doc.manual,note.id)?'manual':'automatic'}))
   });
 }
 trialExport.append(

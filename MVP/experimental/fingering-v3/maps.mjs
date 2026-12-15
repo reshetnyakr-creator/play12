@@ -193,6 +193,7 @@ function chooseMain(line,starts,basePM,frequency,bias,profile) {
       });
       const cost=[b?-count:0,bias==='position'?pm:Number(!staticTest&&Boolean(b)), -repeat,b?1:0];
       if(bias==='repeat')cost.splice(1,2,-repeat,pm);
+      if(bias==='library')cost.splice(0,2,b?.templates.length?-count:0,b?-count:0);
       const next=best[i+count];
       const total=next.cost.map((n,k)=>n+cost[k]);
       if(!best[i]||lex(total,best[i].cost)<0)best[i]={cost:total,brick:b,next};
@@ -229,7 +230,7 @@ export function buildMaps(contacts,profile,options={}) {
   for(const b of starts.flat(2))frequency.set(b.signature,(frequency.get(b.signature)??0)+1);
   const preliminary=buildPositions(layers,ownerMap(simultaneous),hand,false);
   const maps=[];
-  const strategies=options.joint===false?[['neutral',false]]:[['position',false],['repeat',false],['position',true]];
+  const strategies=options.joint===false?[['neutral',false]]:[['position',false],['repeat',false],['position',true],['library',false]];
   for(const [bias,conservative] of strategies) {
     const bricks=[...simultaneous,...lines.flatMap((line,i)=>chooseMain(line,starts[i],preliminary,frequency,bias,profile))]
       .sort((a,b)=>a.notes[0].start.cmp(b.notes[0].start)||a.id.localeCompare(b.id));

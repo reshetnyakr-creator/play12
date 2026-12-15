@@ -6,7 +6,7 @@ import {generators,placements,intervalEvidence} from './candidates.mjs';
 import {connect,fingerState,reachRows,prepare,centerUse} from './movement.mjs';
 
 const rank=(a,b)=>a.missed-b.missed||a.substitutions-b.substitutions||a.discomfort-b.discomfort||
-  a.simple-b.simple||b.library-a.library||b.ready-a.ready||b.center-a.center||a.signature.localeCompare(b.signature);
+  a.octaves-b.octaves||a.simple-b.simple||b.library-a.library||b.ready-a.ready||b.center-a.center||a.signature.localeCompare(b.signature);
 
 const usable=row=>row.zone==='COMFORTABLE'||row.zone==='RELAXED';
 const ref=n=>({id:n.id,key:n.key,finger:n.finger,releaseQ:String(n.end)});
@@ -33,7 +33,8 @@ function binds(state,pattern,records,constraints,index) {
 
 function frontierKey(s) {
   return JSON.stringify([s.records.map(n=>[n.id,n.finger,n.template?.id]),s.active.map(ref),
-    s.shape.map(ref),s.last?ref(s.last):null,s.motion?.selected?.TR,
+    s.shape.map(ref),s.last?ref(s.last):null,s.motion?.selected,s.preparation,s.preparedForAttack,
+    s.prev?.stateId??s.prev?.quality,s.substitution,[...(s.pendingLibrary??[])],
     [...s.lanes].map(([id,l])=>[id,ref(l.last),l.mapping,l.template?.id]),
     [...s.patterns]]);
 }
@@ -55,32 +56,42 @@ function compare(candidate,other,config) {
   const coreDirection=comparable&&((same('K02')&&closed('K01')&&sign('K01'))||
     (same('K01')&&closed('K02')&&sign('K02')));
   const selected=(review.status==='CONFIRMED_PREFERENCE'&&review.direction)||coreDirection;
-  const matched=candidate.libraryForms.length&&other.libraryForms.length&&
-    candidate.libraryForms.map(r=>r.brickId).join('|')===other.libraryForms.map(r=>r.brickId).join('|');
-  // An unconfirmed advantage cannot suppress a primary library form.
-  const libraryDirection=matched?Math.sign(candidate.libraryRank-other.libraryRank):0;
+  const slots=new Map();
+  for(const side of [candidate,other].entries()) {
+    const [index,route]=side;
+    for(const form of route.libraryForms)for(const id of form.attackIds??[form.brickId]) {
+      if(!slots.has(id))slots.set(id,[Infinity,Infinity]);
+      slots.get(id)[index]=form.rank??Infinity;
+    }
+  }
+  const directions=new Set([...slots.values()].map(([a,b])=>a===b?0:a<b?1:-1).filter(Boolean));
+  const sameHorizon=review.reason!=='DIFFERENT_HORIZON'&&candidate.coverageSignature===other.coverageSignature;
+  const libraryDirection=sameHorizon&&directions.size===1?[...directions][0]:0;
   const fullComfort=same('K01');
   const fullSimplicity=same('K02');
   const center=config.centralization!==false&&fullComfort&&fullSimplicity?
     Math.sign(candidate.state.center-other.state.center):0;
   const criteria=Object.fromEntries(Object.entries(review.criteria).filter(([id])=>!['K05','K09'].includes(id)));
-  return {left:candidate.id,right:other.id,scope:review.reason==='DIFFERENT_HORIZON'?null:[candidate.evidence.scope[0],candidate.evidence.scope.at(-1)],
-    status:review.status,criteria,direction:selected||libraryDirection||center||0,
-    basis:selected?(coreDirection?'COMFORT_SIMPLICITY_RULE':'CONFIRMED_K'):libraryDirection?'FE19':center?'CENTER_AT_EQUAL_COMFORT_AND_SIMPLICITY':null};
+  return {left:candidate.id,right:other.id,reason:review.reason,scope:review.reason==='DIFFERENT_HORIZON'?null:[candidate.evidence.scope[0],candidate.evidence.scope.at(-1)],
+    status:review.status,criteria,direction:sameHorizon?(selected||libraryDirection||center||0):0,
+    basis:!sameHorizon?null:selected?(coreDirection?'COMFORT_SIMPLICITY_RULE':'CONFIRMED_K'):libraryDirection?'FE19':center?'CENTER_AT_EQUAL_COMFORT_AND_SIMPLICITY':null};
 }
 
 function choose(routes,options) {
   const candidates=routes.map(({state,map},index)=>{
+    const bricks=new Map(map.bricks.map(b=>[b.id,b]));
     const nodes=routeNodes(state);
     const forms=new Map();
     for(const node of nodes)for(const n of node.records) {
       if(n.template)forms.set(n.brickId,{brickId:n.brickId,id:n.template.id,rank:n.template.rank});
       else if(n.brickId&&!forms.has(n.brickId))forms.set(n.brickId,{brickId:n.brickId,id:null});
     }
-    const libraryForms=[...forms.values()].filter(n=>map.bricks.find(b=>b.id===n.brickId)?.templates.length);
+    const libraryForms=[...forms.values()].filter(n=>bricks.get(n.brickId)?.templates.length)
+      .map(form=>({...form,attackIds:bricks.get(form.brickId).attackIds}));
     const evidence=routeEvidence(nodes,{preferenceProfile:options.preferenceProfile});
     evidence.facts=evidence.facts.filter(f=>!f.criteria.some(k=>k==='K05'||k==='K09'));
-    return {id:map.id+':route:'+index,state,map,nodes,evidence,libraryForms,
+    const coverageSignature=nodes.flatMap(n=>n.records.filter(r=>r.finger!=null).map(r=>r.id)).join('|');
+    return {coverageSignature,id:map.id+':route:'+index,state,map,nodes,evidence,libraryForms,
       libraryRank:libraryForms.filter(r=>r.rank===0).length};
   }).sort((a,b)=>rank(a.state,b.state)||a.id.localeCompare(b.id));
   const eligible=candidates.filter(c=>c.state.missed===candidates[0].state.missed&&c.state.substitutions===candidates[0].state.substitutions);
@@ -95,10 +106,18 @@ function choose(routes,options) {
   const wins=comparisons.filter(c=>c.direction>0&&c.left===selected.id||c.direction<0&&c.right===selected.id);
   return {selected,comparisons,alternatives:eligible.filter(c=>c!==selected).map(c=>({id:c.id,mapId:c.map.id,
     libraryForms:c.libraryForms,assignments:Object.fromEntries(c.nodes.flatMap(n=>n.records.map(r=>[r.id,r.finger])))})),
+    fallbackReason:survivors.length===0?'COMPARISON_CYCLE':survivors.length>1?'MULTIPLE_UNDEFEATED_ROUTES':wins.length?null:'NO_COMPARATIVE_WIN',
     basis:survivors.length===1&&wins.length?[...new Set(wins.map(w=>w.basis))].join('+'):'TECHNICAL_FALLBACK'};
 }
 
 function keepFrontier(ordered,width) {
+  // Continue each accepted form through its internal attacks and first exit.
+  // These representatives consume the same per-hand verification budget.
+  const libraryRepresentatives=new Map();
+  for(const state of ordered) {
+    const forms=state.pendingLibrary?.keys()??[];
+    for(const id of forms)if(id&&!libraryRepresentatives.has(id))libraryRepresentatives.set(id,state);
+  }
   const representatives=new Map();
   for(const state of ordered) {
     const key=JSON.stringify([...state.patterns]);
@@ -108,7 +127,10 @@ function keepFrontier(ordered,width) {
   // would spend every slot on variations of one early signature.
   const diverse=[...representatives.values()];
   const seen=new Set(diverse);
-  return [...diverse,...ordered.filter(state=>!seen.has(state))].slice(0,width);
+  const main=[...diverse,...ordered.filter(state=>!seen.has(state))].slice(0,width);
+  const mainSet=new Set(main);
+  const reserve=[...new Set(libraryRepresentatives.values())].filter(state=>!mainSet.has(state)).slice(0,width);
+  return [...main,...reserve];
 }
 
 function mapRoutes(map,layers,blocked,options,limit) {
@@ -118,24 +140,67 @@ function mapRoutes(map,layers,blocked,options,limit) {
   const {patterns}=constraints;
   const ordinals=new Map(layers.flatMap((layer,k)=>layer.map(n=>[n.id,k])));
   const locks=layers.flat().filter(n=>n.lock!=null&&!blocked.has(n.id));
+  const templatePlans=new Map();
+  const contextualEnd=new Map();
+  for(const brick of map.bricks) {
+    const end=brick.notes.reduce((max,n)=>{
+      const at=ordinals.get(n.id), pattern=patterns.get(at);
+      return Math.max(max,at+1,pattern?constraints.last.get(repeatKey(pattern))+1:0);
+    },0);
+    contextualEnd.set(brick.id,end);
+  }
+  for(const brick of map.bricks)for(const template of brick.templates) {
+    const planned=new Map();
+    let invalid=false;
+    for(const [j,n] of brick.notes.entries()) {
+      const finger=template.fingers[j], ordinal=ordinals.get(n.id);
+      if(blocked.has(n.id)||n.lock!=null&&n.lock!==finger)invalid=true;
+      if(!planned.has(ordinal))planned.set(ordinal,Array.from({length:layers[ordinal].length},()=>({finger:null})));
+      planned.get(ordinal)[layers[ordinal].findIndex(c=>c.id===n.id)]={id:n.id,finger};
+    }
+    templatePlans.set(template,{invalid,planned});
+  }
+  function templateConflict(state,entry,index) {
+    const plan=templatePlans.get(entry.template);
+    if(!plan||tracking.get(entry.id).i!==0)return null;
+    if(plan.invalid)return 'TEMPLATE_CONTACT_OR_LOCK_CONFLICT';
+    let patterns=state.patterns;
+    for(const [at,records] of plan.planned) {
+      if(at<index)continue;
+      patterns=binds({patterns},constraints.patterns.get(at),records,constraints,at);
+      if(!patterns)return 'TEMPLATE_FE10_CONFLICT';
+    }
+    return null;
+  }
   const diagnostics=[];
   const seed={last:null,active:[],shape:[],position:null,lanes:new Map(),patterns:new Map(),signature:'',
-    missed:0,discomfort:0,center:0,simple:0,ready:0,library:0,substitutions:0};
-  let beam=[seed], visited=0,pruned=0,peak=0,truncatedAt=null;
+    stateId:0,pendingLibrary:new Map(),missed:0,discomfort:0,center:0,simple:0,octaves:0,ready:0,library:0,substitutions:0};
+  let beam=[seed], visited=0,pruned=0,peak=0,truncatedAt=null, nextStateId=1;
   for(const [i,layer] of layers.entries()) {
     const next=layers[i+1]??[];
     const pos=map.pm.byId.get(layer[0].id);
     const at=layer[0].start;
     const futureLocks=locks.filter(n=>ordinals.get(n.id)>i&&layer.some(c=>n.start.cmp(c.end)<0));
     const pattern=patterns.get(i);
-    const tried=new Map(), retained=[];
+    const tried=new Map(), retained=[], decisions=new Map();
+    const preFrames=new Map(), postFrames=new Map();
+    function frame(cache,state,held,targets) {
+      const key=JSON.stringify([state.position?.id,state.shape.map(ref),held.map(ref),state.last?.id]);
+      if(!cache.has(key))cache.set(key,fingerState(state,held,targets,at,hand,options));
+      return cache.get(key);
+    }
+    const recordLibrary=(event)=>{
+      const key=options.traceLifecycle?decisions.size:JSON.stringify([event.reason,event.records]);
+      if(decisions.has(key))decisions.get(key).count++;
+      else decisions.set(key,{...event,count:1});
+    };
     const audit=(id,finger,reason,template)=>{
       const key=JSON.stringify([id,finger,reason,template??null]);
       if(!tried.has(key))tried.set(key,{id,finger,reason,template:template??null,count:0});
       tried.get(key).count++;
     };
     const pushFrom=(state,held,substitution=null,allowPartial=false)=>{
-      const pre=fingerState(state,held,layer,at,hand,options);
+      const pre=frame(preFrames,state,held,layer);
       for(const {records,lanes} of placements(layer,tracking,state,held,pos,pre,{...options,repeatDomains:constraints.domains,allowPartial},blocked,audit)) {
         if(visited>=limit) {
           truncatedAt??=i;
@@ -144,30 +209,36 @@ function mapRoutes(map,layers,blocked,options,limit) {
         visited++;
         const picked=records.filter(n=>n.finger!=null);
         if(!picked.length)continue;
-        const carried=binds(state,pattern,records,constraints,i);
+        const templateReason=picked.map(n=>templateConflict(state,n,i)).find(Boolean);
+        const carried=templateReason?null:binds(state,pattern,records,constraints,i);
         const collision=picked.find(n=>futureLocks.some(l=>l.start.cmp(n.end)<0&&
           (l.key===n.key||l.lock===n.finger)));
         const linked=carried&&!collision?connect(state,held,picked,layer,pos,picked.some(n=>n.template),options):null;
         if(!linked||linked.reason) {
-          const reason=!carried?'FE10_CONFLICT':collision?'FUTURE_LOCK_CONFLICT':linked.reason;
+          const reason=templateReason??(!carried?'FE10_CONFLICT':collision?'FUTURE_LOCK_CONFLICT':linked.reason);
           for(const n of picked)audit(n.id,n.finger,reason,n.template?.id);
+          if(picked.some(n=>n.template))recordLibrary({reason,from:state.stateId,records:picked.map(n=>[n.id,n.finger,n.template?.id]),transitions:linked?.transitions});
           continue;
         }
+        const pendingLibrary=new Map([...state.pendingLibrary].filter(([,end])=>end>=i));
+        for(const n of picked)if(n.template)
+          pendingLibrary.set(n.brickId+'|'+n.template.id,contextualEnd.get(n.brickId));
         for(const motion of linked.motions) {
-          const post=fingerState({shape:motion.shape,last:picked.at(-1),position:pos},linked.active,next,at,hand,options);
+          const post=frame(postFrames,{shape:motion.shape,last:picked.at(-1),position:pos},linked.active,next);
           const goals=next.flatMap(n=>reachRows(post,n));
           const moving=motion.selected?.applicability==='UNKNOWN'?0:Number(Boolean(motion.selected?.TR));
           const middle=options.comparison?.centralization===false?0:centerUse(pos,picked);
-          const prep=prepare({shape:motion.shape,active:linked.active,position:pos},motion,picked,next[0],options);
-          retained.push({prev:state,records,lanes,patterns:carried,pattern,active:linked.active,shape:motion.shape,
-            last:picked.at(-1),position:pos,reach:motion.reach,physical:linked.physical,motion,quality:linked.quality,
-            picked,pre,post,preparedForAttack:state.preparation?.event===picked[0]?.id?state.preparation:null,preparation:prep,
+          const prep=prepare({shape:motion.shape,active:linked.active,position:pos},motion,picked,next,options);
+          retained.push({stateId:nextStateId++,prev:state,records,lanes,pendingLibrary,patterns:carried,pattern,active:linked.active,shape:motion.shape,
+            last:picked.at(-1),position:pos,reach:motion.reach,physical:linked.physical,motion,quality:motion.quality,
+            picked,pre,post,preparedForAttack:state.preparation?.find(p=>picked.some(n=>n.id===p.event&&n.finger===p.finger))??null,preparation:prep,
             interval:intervalEvidence(hand,picked,state,tracking.get(layer[0].id).brick.type),substitution,
             signature:state.signature+records.map(n=>n.finger??0).join(''),
             missed:state.missed+records.length-picked.length,
             center:state.center+middle,library:state.library+picked.filter(n=>n.template?.rank===0).length,
-            discomfort:state.discomfort+(linked.physical.discomfort??0)+(linked.quality.positionalDiscomfort??0),
-            simple:state.simple+moving+linked.quality.sameFingerRelocation,
+            discomfort:state.discomfort+(linked.physical.discomfort??0)+(motion.quality.positionalDiscomfort??0),
+            simple:state.simple+moving+motion.quality.sameFingerRelocation,
+            octaves:state.octaves+motion.quality.octaveDeviation,
             ready:state.ready+goals.filter(usable).length,
             substitutions:state.substitutions+Number(Boolean(substitution))});
           for(const n of picked)audit(n.id,n.finger,motion.unknown?'UNKNOWN':'PASS',n.template?.id);
@@ -181,7 +252,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
     if(!retained.length&&visited<limit&&options.ablations?.connections!==false)for(const state of beam) {
       if(visited>=limit)break;
       const held=state.active.filter(n=>n.end.cmp(at)>0);
-      const exclusivity=pruned||[...tried.values()].some(row=>row.reason==='TRANSITION_UNRESOLVED')?'OPEN':'EXHAUSTED';
+      const exclusivity='OPEN';
       for(const transfer of contactTransfers(state,held,layer,options,exclusivity)) {
         audit(transfer.event.contact,transfer.event.to,'TR06_'+transfer.event.status);
         if(transfer.event.status==='PASS')
@@ -197,26 +268,40 @@ function mapRoutes(map,layers,blocked,options,limit) {
         const key=frontierKey(state);
         if(!unique.has(key))unique.set(key,state);
       }
-      pruned+=Math.max(0,unique.size-options.beamWidth);
       beam=keepFrontier([...unique.values()],options.beamWidth);
+      pruned+=unique.size-beam.length;
+      const kept=new Set(beam), distinct=new Set(unique.values());
+      for(const state of retained)if(state.records.some(n=>n.template))recordLibrary({
+        id:state.stateId,from:state.prev.stateId,reason:kept.has(state)?'RETAINED':distinct.has(state)?'BEAM_PRUNED':'DEDUPLICATED',
+        records:state.records.map(n=>[n.id,n.finger,n.template?.id]),held:state.active.map(ref),
+        repeat:[...state.patterns.keys()],pre:state.pre.configurationId,post:state.post.configurationId,
+        transition:state.motion.selected?.TR,physical:state.physical
+      });
     } else {
       beam=beam.map(state=>{
         const records=layer.map(n=>({...n,brickId:tracking.get(n.id).brick.id,finger:null,reason:blocked.get(n.id)??(
           truncatedAt!=null?(i===truncatedAt?'SEARCH_BUDGET':'UPSTREAM_UNRESOLVED'):
             [...tried.values()].some(v=>v.id===n.id&&v.reason==='FE10_CONFLICT')?'FE10_CONFLICT':'NO_RETAINED_CONTINUATION')}));
-        return {...state,prev:state,records,pattern,picked:[],substitution:null,
+        return {...state,stateId:nextStateId++,prev:state,records,pattern,picked:[],substitution:null,
           motion:{fit:{status:'UNKNOWN'},unknown:true,effect:'UNASSIGNED',transitions:[]},physical:{unknown:1},quality:{},
           pre:null,post:null,preparedForAttack:null,preparation:null,interval:null,missed:state.missed+layer.length,
           signature:state.signature+'0'.repeat(layer.length)};
       });
     }
     diagnostics.push({atQ:String(at),attackIds:layer.map(n=>n.id),positionId:pos.id,frontier:beam.length,
-      generated:retained.length,attempts:[...tried.values()]});
+      generated:retained.length,budget:{used:visited,limit},attempts:[...tried.values()],
+      ...(decisions.size&&{libraryLifecycle:[...decisions.values()]})});
   }
   return {beam,map,diagnostics,repeatDomains:{status:constraints.status,equation:constraints.equation},search:{visited,pruned,peak,truncatedAt}};
 }
 
 function details(node,index) {
+  const incoming=node.prev.active.filter(n=>n.end.cmp(node.records[0].start)>0);
+  const progressed=node.picked.length>0;
+  const continuity=incoming.every(n=>node.active.some(a=>a.id===n.id&&a.key===n.key&&a.end.cmp(n.end)===0));
+  const boundary=Boolean(node.prev.position&&node.prev.position.id!==node.position?.id);
+  const admitted=node.motion.selected?.positionCompatibility!=='INCOMPATIBLE';
+  const addressed=Boolean(node.pre?.maps.length&&node.post?.maps.length);
   return {index,atQ:String(node.records[0].start),attackRefs:node.records.map(n=>n.id),
     brickIds:[...new Set(node.records.map(n=>n.brickId))],positionId:node.position?.id,
     priorContacts:node.prev.active.filter(n=>n.end.cmp(node.records[0].start)>0).map(ref),
@@ -224,8 +309,13 @@ function details(node,index) {
     physical:node.physical,transition:node.motion.selected??null,transitions:node.motion.transitions,fit:node.motion.fit,
     post:node.post,pre:node.pre,preparation:node.preparation,prepared:node.preparedForAttack,interval:node.interval,
     effect:node.motion.effect,substitution:node.substitution,repeat:node.pattern??null,
-    connection:{contracts:['TC01','TC02','TC03','TC04','TC05'],boundary:node.prev.position?.id!==node.position?.id,
-      verdict:node.picked.length?node.motion.unknown?'UNKNOWN':'PASS':'NOT_EVALUATED'}};
+    connection:{contracts:['TC01','TC02','TC03','TC04','TC05'],boundary,
+      chronology:{from:node.prev.records?.map(r=>r.id)??[],to:node.records.map(r=>r.id),preserved:continuity},
+      position:{from:node.prev.position?.id??null,to:node.position?.id??null,admitted},
+      reachability:{addressed,pre:node.pre?.configurationId??null,post:node.post?.configurationId??null,
+        ready:node.preparedForAttack?.status??'UNKNOWN'},
+      obligations:{openRepeatPhases:[...node.patterns.keys()],transitionAlternatives:node.motion.transitions.map(t=>t.TR)},
+      verdict:progressed?node.motion.unknown?'UNKNOWN':'PASS':'NOT_EVALUATED'}};
 }
 
 export function searchV3(contacts,blocked,settings) {
@@ -233,8 +323,14 @@ export function searchV3(contacts,blocked,settings) {
   const stage1=buildMaps(contacts,options.handProfile,{joint:options.ablations?.joint!==false});
   if(!stage1.layers.length)return {results:[],maps:[],decisionLayers:[],search:{visited:0,peak:0,pruned:0,truncatedAt:null}};
   const budget=(options.maxStates??250000)+(options.budgetPortions??[]).reduce((sum,n)=>sum+n,0);
-  const initial=Math.max(1,Math.floor(budget/stage1.maps.length));
-  const explored=stage1.maps.map(map=>mapRoutes(map,stage1.layers,blocked,options,initial));
+  if(!Number.isSafeInteger(budget)||budget<0)throw new RangeError('Invalid search budget');
+  const baseQuota=Math.floor(budget/stage1.maps.length);
+  const explored=[], unprocessed=[];
+  for(const [i,map] of stage1.maps.entries()) {
+    const quota=baseQuota+Number(i<budget%stage1.maps.length);
+    if(quota===0&&i>0)unprocessed.push({mapId:map.id,status:'NOT_EVALUATED',reason:'SEARCH_BUDGET'});
+    else explored.push(mapRoutes(map,stage1.layers,blocked,options,quota));
+  }
   const passes=explored.slice();
   const missed=pass=>Math.min(...pass.beam.map(state=>state.missed));
   const knownBlocked=contacts.filter(n=>blocked.has(n.id)).length;
@@ -262,9 +358,10 @@ export function searchV3(contacts,blocked,settings) {
   const {truncatedAt}=winner.search;
   return {results,maps:stage1.maps.map(publicMap),selectedMap:map.id,candidateCount:stage1.candidateCount,
     decisionLayers:nodes.map(details),candidateLayers:winner.diagnostics,
-    mapSearch:passes.map(r=>({mapId:r.map.id,...r.search,repeatDomains:r.repeatDomains,...(r.retry&&{retry:r.retry})})),
+    mapSearch:[...passes.map(r=>({mapId:r.map.id,...r.search,repeatDomains:r.repeatDomains,...(r.retry&&{retry:r.retry})})),...unprocessed],
+    librarySearch:passes.map(p=>({mapId:p.map.id,retry:p.retry,layers:p.diagnostics.filter(l=>l.libraryLifecycle)})),
     substitutions:nodes.map(n=>n.substitution).filter(Boolean),
-    selection:{basis:chosen.basis,id:chosen.selected.id,comparisons:chosen.comparisons,alternatives:chosen.alternatives,
+    selection:{basis:chosen.basis,fallbackReason:chosen.fallbackReason,id:chosen.selected.id,comparisons:chosen.comparisons,alternatives:chosen.alternatives,
       configuration:{comparison:options.comparison??{},ablations:options.ablations??{},budget,width:options.beamWidth}},
     search:{visited:passes.reduce((n,r)=>n+r.search.visited,0),pruned:passes.reduce((n,r)=>n+r.search.pruned,0),
       peak:Math.max(...passes.map(r=>r.search.peak)),truncatedAt}};

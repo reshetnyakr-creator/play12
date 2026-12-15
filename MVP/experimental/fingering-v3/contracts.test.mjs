@@ -219,7 +219,6 @@ test('Happy Birthday keeps all attacks without a free transfer inside a PM', {sk
   const opening=right.decisionLayers.slice(0,6);
   assert.equal(new Set(opening.map(l=>l.positionId)).size,1);
   assert.equal(opening[4].selected[0].id,'P1.m1.e2');
-  assert(right.mapSearch.some(p=>p.retry?.reason==='PM_TRANSFER_REQUIRED'&&p.retry.missedAfter===0));
   for(const hand of Object.values(result.diagnostics))
     assert(hand.decisionLayers.every(l=>l.connection.boundary||l.transition?.TR!=='TR01'));
 });

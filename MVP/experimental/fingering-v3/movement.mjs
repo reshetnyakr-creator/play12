@@ -31,8 +31,8 @@ export function connect(state,held,picked,layer,position,library,options) {
     presented.length===state.shape.length&&originalFit.reason==='ORDER_CHANGE';
   const release=originalFit.status==='REQUIRES_CHANGE'&&!inherited;
   const shape=release?uniqueMapping(active):presented;
-  const fit=positionFit(hand,shape,options.handProfile);
   let transitions=[], alternatives=[null];
+  const endpoints=new Map();
   if(previous&&current&&options.ablations?.connections!==false) {
     const crossing=(current.key-previous.key)*(current.finger-previous.finger)*(hand==='L'?-1:1)<0;
     const repeated=previous.key===current.key&&previous.finger!==current.finger;
@@ -43,7 +43,18 @@ export function connect(state,held,picked,layer,position,library,options) {
         {contact:current,reach:options.handProfile?.reach?.({hand,shape}),change:boundary||release},
         held,time,{assessTransition:options.handProfile?.assessTransition,library,dfr:true});
       for(const candidate of transitions.filter(possible)) {
-        candidate.dfr=assessDfrTransition(options.handProfile,{candidate,from:state.shape,to:shape,held,time});
+        const compatiblePose=positionFit(hand,uniqueMapping([...state.shape,...active]),options.handProfile);
+        // A free transfer discards released landmarks. Adaptations can carry
+        // the prior shape only when its assignments are still compatible.
+        const target=candidate.TR!=='TR01'&&compatiblePose.status!=='REQUIRES_CHANGE'?
+          uniqueMapping([...state.shape,...active]):uniqueMapping(active);
+        candidate.dfr=assessDfrTransition(options.handProfile,{candidate,from:state.shape,to:target,held,time});
+        const assessed=candidate.dfr.targetShape;
+        if(assessed&&(!active.every(n=>assessed.some(a=>a.key===n.key&&a.finger===n.finger))||
+            assessPose(hand,assessed,options.handProfile).reason)) {
+          candidate.dfr={...candidate.dfr,status:'FAIL',reason:'TRAJECTORY_TARGET_CONTACT_CONFLICT'};
+        }
+        endpoints.set(candidate,candidate.dfr.status==='PASS'&&assessed?assessed:target);
         if(candidate.dfr.status==='FAIL') {
           candidate.applicability='FAIL';
           candidate.reasons=[...candidate.reasons,candidate.dfr.reason??'TRAJECTORY_REJECTED'];
@@ -52,8 +63,21 @@ export function connect(state,held,picked,layer,position,library,options) {
       // A remap of released landmarks can require a shape change without
       // scheduling a free transfer of the base position.
       const transferOutsideMap=!boundary&&transitions.some(t=>t.TR==='TR01'&&possible(t));
-      if(transferOutsideMap)transitions=transitions.map(t=>t.TR==='TR01'?
-        {...t,positionCompatibility:'INCOMPATIBLE',positionReason:'PM_TRANSFER_REQUIRED'}:t);
+      if(transferOutsideMap)for(const t of transitions.filter(t=>t.TR==='TR01')) {
+        t.positionCompatibility='INCOMPATIBLE';
+        t.positionReason='PM_TRANSFER_REQUIRED';
+      }
+      const simple=transitions.filter(t=>['TR01','TR02'].includes(t.TR)&&t.positionCompatibility!=='INCOMPATIBLE'&&possible(t));
+      for(const candidate of transitions.filter(t=>t.policyComparison==='REQUIRED')) {
+        if(simple.some(t=>t.applicability==='PASS')) {
+          candidate.eligible=false;
+          candidate.policyResolution='SIMPLER_TRANSFER_AVAILABLE';
+        } else {
+          // A local candidate list cannot close a competing complete route.
+          candidate.policyResolution='ALTERNATIVES_UNRESOLVED';
+          if(candidate.applicability==='PASS')candidate.applicability='UNKNOWN';
+        }
+      }
       alternatives=transitions.filter(t=>possible(t)&&t.positionCompatibility!=='INCOMPATIBLE');
       if(!alternatives.length&&transferOutsideMap)
         return {reason:'PM_TRANSFER_REQUIRED',transitions,physical};
@@ -66,18 +90,25 @@ export function connect(state,held,picked,layer,position,library,options) {
       }
     }
   }
-  const motions=alternatives.map(selected=>({shape,reach:options.handProfile?.reach?.({hand,shape}),fit,selected,
-    effect:selected?.TR??(release?'RELEASE_LANDMARKS':boundary?'POSITION_BOUNDARY':'RETAIN_OR_ADAPT'),
-    unknown:Boolean(selected?.applicability==='UNKNOWN'||physical.unknown||position.status==='UNKNOWN'||fit.status!=='COMPATIBLE'),
-    change:boundary,transitions}));
+  const motions=alternatives.map(selected=>{
+    const endpoint=endpoints.get(selected)??shape;
+    const fit=positionFit(hand,endpoint,options.handProfile);
+    return {shape:endpoint,reach:options.handProfile?.reach?.({hand,shape:endpoint}),fit,selected,
+      effect:selected?.TR??(release?'RELEASE_LANDMARKS':boundary?'POSITION_BOUNDARY':'RETAIN_OR_ADAPT'),
+      unknown:Boolean(selected?.applicability==='UNKNOWN'||physical.unknown||position.status==='UNKNOWN'||fit.status!=='COMPATIBLE'),
+      change:boundary,transitions,
+      quality:movementEvidence(hand,state,picked,held,endpoint,options.handProfile)};
+  });
   if(options.mode==='strict'&&motions.every(m=>m.unknown))return {reason:'UNKNOWN_GEOMETRY',transitions,physical,unknown:true};
   return {active,motions:options.mode==='strict'?motions.filter(m=>!m.unknown):motions,physical,
     quality:movementEvidence(hand,state,picked,held,shape,options.handProfile)};
 }
 
 export function prepare(state,motion,picked,next,options) {
-  if(!next?.lock||options.ablations?.dfr===false)return null;
-  return prepareAction(state,motion,picked,{...next,finger:next.lock},options.handProfile,options.secondsBetween);
+  if(options.ablations?.dfr===false||!options.handProfile?.assessPreparation)return [];
+  return next.flatMap(goal=>(goal.lock?[goal.lock]:[1,2,3,4,5])
+    .map(finger=>prepareAction(state,motion,picked,{...goal,finger},options.handProfile,options.secondsBetween))
+    .filter(Boolean));
 }
 
 export const centerUse=(position,picked)=>picked.filter(n=>white(n.key)&&position.hand==='R'&&

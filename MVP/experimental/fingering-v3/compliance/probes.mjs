@@ -7,7 +7,7 @@ const mutations={
  T06:['candidates.mjs','return finger===prior.finger;','return true;'],
  T07:['candidates.mjs','return Math.abs(interval)>2||finger===','return true||finger==='],
  T15:['routes.mjs','if(pattern&&!record(repeatKey(pattern),slot,n.finger))return null;','if(false)return null;'],
- T17:['routes.mjs','direction:selected||libraryDirection||center||0','direction:libraryDirection||center||0']
+ T17:['routes.mjs','direction:sameHorizon?(selected||libraryDirection||center||0):0','direction:sameHorizon?(libraryDirection||center||0):0']
 };
 registerHooks({load(url,context,next){
  const output=next(url,context);
@@ -83,13 +83,13 @@ if(mutation!=='none'){
  const calculated={...options,id:'c',libraryForms:[{brickId:'b',rank:null}],libraryRank:0};
  assert.equal(compare(primary,alternative,{}).direction,1);
  const fallback=compare(alternative,calculated,{});
- assert.equal(fallback.direction,0);
- console.log('V02 reproduced: alternative rank 1 vs calculation',JSON.stringify(fallback));
+ assert.equal(fallback.direction,1);
+ console.log('G08 alternative rank 1 vs calculation',JSON.stringify(fallback));
  const s={records:[],active:[],shape:[],lanes:new Map(),patterns:new Map()};
- assert.equal(frontierKey({...s,preparation:{goal:'x'}}),frontierKey({...s,preparation:{goal:'y'}}));
- assert.equal(frontierKey({...s,prev:{quality:{sameFingerRelocation:1}}}),frontierKey({...s,prev:{quality:{sameFingerRelocation:0}}}));
+ assert.notEqual(frontierKey({...s,preparation:{goal:'x'}}),frontierKey({...s,preparation:{goal:'y'}}));
+ assert.notEqual(frontierKey({...s,prev:{quality:{sameFingerRelocation:1}}}),frontierKey({...s,prev:{quality:{sameFingerRelocation:0}}}));
  assert.notEqual(frontierKey(s),frontierKey({...s,patterns:new Map([['x',[2]]])}));
- console.log('V06 reproduced: same key with different preparation and quality history; distinct FE10 bindings preserved in key');
+ console.log('G10 distinct preparation, evidence, and FE10 bindings have distinct keys');
  const ordered=[{...s,id:'short'},{...s,id:'only-completing'}];
  const exact=ordered.filter(x=>x.id==='only-completing');
  assert.equal(exact.length,1);
