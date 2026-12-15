@@ -1,0 +1,24 @@
+name: Fingering Engine v3 compliance checks
+on:
+  push:
+    branches: [feature/fingering-engine-v3.0-experimental]
+    paths:
+      - 'MVP/experimental/fingering-*/**'
+      - 'MVP/editor/**'
+      - '.github/workflows/fe-v3-compliance.yml'
+  pull_request:
+    paths:
+      - 'MVP/experimental/fingering-*/**'
+      - 'MVP/editor/**'
+      - '.github/workflows/fe-v3-compliance.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-and-inherited:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node MVP/experimental/fingering-v3/compliance/gate.mjs

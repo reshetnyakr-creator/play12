@@ -45,7 +45,15 @@ function routeNodes(state) {
   return nodes.reverse();
 }
 
+function librarySlots(forms) {
+  return new Map(forms.filter(form=>form.rank!=null).flatMap(form=>
+    (form.attackIds??[form.brickId]).map(id=>[id,form.rank])));
+}
+
 function compare(candidate,other,config) {
+  if(candidate.coverageSignature!==other.coverageSignature)
+    return {left:candidate.id,right:other.id,reason:'DIFFERENT_ASSIGNED_SCOPE',scope:null,
+      status:'INCOMPARABLE',criteria:{},direction:0,basis:null};
   const review=compareRouteEvidence(candidate.evidence,other.evidence);
   const closed=k=>review.criteria[k]?.open===0;
   const sign=k=>review.criteria[k]?.status==='BETTER'?1:review.criteria[k]?.status==='WORSE'?-1:0;
@@ -56,15 +64,14 @@ function compare(candidate,other,config) {
   const coreDirection=comparable&&((same('K02')&&closed('K01')&&sign('K01'))||
     (same('K01')&&closed('K02')&&sign('K02')));
   const selected=(review.status==='CONFIRMED_PREFERENCE'&&review.direction)||coreDirection;
-  const slots=new Map();
-  for(const side of [candidate,other].entries()) {
-    const [index,route]=side;
-    for(const form of route.libraryForms)for(const id of form.attackIds??[form.brickId]) {
-      if(!slots.has(id))slots.set(id,[Infinity,Infinity]);
-      slots.get(id)[index]=form.rank??Infinity;
-    }
+  const leftRanks=candidate.librarySlots??librarySlots(candidate.libraryForms);
+  const rightRanks=other.librarySlots??librarySlots(other.libraryForms);
+  const directions=new Set();
+  for(const [id,a] of leftRanks) {
+    const b=rightRanks.get(id)??Infinity;
+    if(a!==b)directions.add(a<b?1:-1);
   }
-  const directions=new Set([...slots.values()].map(([a,b])=>a===b?0:a<b?1:-1).filter(Boolean));
+  for(const id of rightRanks.keys())if(!leftRanks.has(id))directions.add(-1);
   const sameHorizon=review.reason!=='DIFFERENT_HORIZON'&&candidate.coverageSignature===other.coverageSignature;
   const libraryDirection=sameHorizon&&directions.size===1?[...directions][0]:0;
   const fullComfort=same('K01');
@@ -91,7 +98,7 @@ function choose(routes,options) {
     const evidence=routeEvidence(nodes,{preferenceProfile:options.preferenceProfile});
     evidence.facts=evidence.facts.filter(f=>!f.criteria.some(k=>k==='K05'||k==='K09'));
     const coverageSignature=nodes.flatMap(n=>n.records.filter(r=>r.finger!=null).map(r=>r.id)).join('|');
-    return {coverageSignature,id:map.id+':route:'+index,state,map,nodes,evidence,libraryForms,
+    return {coverageSignature,id:map.id+':route:'+index,state,map,nodes,evidence,libraryForms,librarySlots:librarySlots(libraryForms),
       libraryRank:libraryForms.filter(r=>r.rank===0).length};
   }).sort((a,b)=>rank(a.state,b.state)||a.id.localeCompare(b.id));
   const eligible=candidates.filter(c=>c.state.missed===candidates[0].state.missed&&c.state.substitutions===candidates[0].state.substitutions);
@@ -172,7 +179,11 @@ function mapRoutes(map,layers,blocked,options,limit) {
     }
     return null;
   }
-  const diagnostics=[];
+  const diagnostics=[], repeatHints=new Map();
+  const hintConflicts=state=>[...(options.repeatHints??[])].reduce((total,[key,candidates])=>{
+    const actual=state.patterns.get(key);
+    return total+Number(Boolean(actual&&!candidates.some(possible=>actual.every((f,i)=>f==null||possible[i]==null||f===possible[i]))));
+  },0);
   const seed={last:null,active:[],shape:[],position:null,lanes:new Map(),patterns:new Map(),signature:'',
     stateId:0,pendingLibrary:new Map(),missed:0,discomfort:0,center:0,simple:0,octaves:0,ready:0,library:0,substitutions:0};
   let beam=[seed], visited=0,pruned=0,peak=0,truncatedAt=null, nextStateId=1;
@@ -182,7 +193,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
     const at=layer[0].start;
     const futureLocks=locks.filter(n=>ordinals.get(n.id)>i&&layer.some(c=>n.start.cmp(c.end)<0));
     const pattern=patterns.get(i);
-    const tried=new Map(), retained=[], decisions=new Map();
+    const tried=new Map(), retained=[], decisions=new Map(), conflictingRepeat=[];
     const preFrames=new Map(), postFrames=new Map();
     function frame(cache,state,held,targets) {
       const key=JSON.stringify([state.position?.id,state.shape.map(ref),held.map(ref),state.last?.id]);
@@ -216,6 +227,8 @@ function mapRoutes(map,layers,blocked,options,limit) {
         const linked=carried&&!collision?connect(state,held,picked,layer,pos,picked.some(n=>n.template),options):null;
         if(!linked||linked.reason) {
           const reason=templateReason??(!carried?'FE10_CONFLICT':collision?'FUTURE_LOCK_CONFLICT':linked.reason);
+          if(pattern&&reason==='FE10_CONFLICT')
+            conflictingRepeat.push(records.map(n=>n.finger));
           for(const n of picked)audit(n.id,n.finger,reason,n.template?.id);
           if(picked.some(n=>n.template))recordLibrary({reason,from:state.stateId,records:picked.map(n=>[n.id,n.finger,n.template?.id]),transitions:linked?.transitions});
           continue;
@@ -264,7 +277,9 @@ function mapRoutes(map,layers,blocked,options,limit) {
     peak=Math.max(peak,retained.length);
     if(retained.length) {
       const unique=new Map();
-      for(const state of retained.sort(rank)) {
+      const hintRanks=options.repeatHints?.size?new Map(retained.map(s=>[s,hintConflicts(s)])):null;
+      for(const state of retained.sort((a,b)=>a.missed-b.missed||
+        (hintRanks?hintRanks.get(a)-hintRanks.get(b):0)||rank(a,b))) {
         const key=frontierKey(state);
         if(!unique.has(key))unique.set(key,state);
       }
@@ -278,6 +293,10 @@ function mapRoutes(map,layers,blocked,options,limit) {
         transition:state.motion.selected?.TR,physical:state.physical
       });
     } else {
+      if(pattern&&conflictingRepeat.length) {
+        const possible=new Map(conflictingRepeat.map(f=>[JSON.stringify(f),f]));
+        repeatHints.set(repeatKey(pattern),[...possible.values()]);
+      }
       beam=beam.map(state=>{
         const records=layer.map(n=>({...n,brickId:tracking.get(n.id).brick.id,finger:null,reason:blocked.get(n.id)??(
           truncatedAt!=null?(i===truncatedAt?'SEARCH_BUDGET':'UPSTREAM_UNRESOLVED'):
@@ -292,7 +311,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
       generated:retained.length,budget:{used:visited,limit},attempts:[...tried.values()],
       ...(decisions.size&&{libraryLifecycle:[...decisions.values()]})});
   }
-  return {beam,map,diagnostics,repeatDomains:{status:constraints.status,equation:constraints.equation},search:{visited,pruned,peak,truncatedAt}};
+  return {beam,map,diagnostics,repeatHints,repeatDomains:{status:constraints.status,equation:constraints.equation},search:{visited,pruned,peak,truncatedAt}};
 }
 
 function details(node,index) {
@@ -340,9 +359,11 @@ export function searchV3(contacts,blocked,settings) {
   // revisit the affected frontiers with only the unused search budget.
   for(const [i,pass] of explored.entries()) {
     if(remaining<=0||retryWidth<=options.beamWidth||explored.some(p=>missed(p)<=knownBlocked))break;
-    if(!pass.search.pruned||!pass.diagnostics.some(layer=>layer.attempts.some(a=>a.reason==='PM_TRANSFER_REQUIRED')))continue;
-    const retry=mapRoutes(pass.map,stage1.layers,blocked,{...options,beamWidth:retryWidth},remaining);
-    retry.retry={reason:'PM_TRANSFER_REQUIRED',fromWidth:options.beamWidth,width:retryWidth,
+    const reason=pass.repeatHints.size?'FE10_CONFLICT':
+      pass.diagnostics.some(layer=>layer.attempts.some(a=>a.reason==='PM_TRANSFER_REQUIRED'))?'PM_TRANSFER_REQUIRED':null;
+    if(!pass.search.pruned||!reason)continue;
+    const retry=mapRoutes(pass.map,stage1.layers,blocked,{...options,beamWidth:retryWidth,repeatHints:pass.repeatHints},remaining);
+    retry.retry={reason,repeatHints:[...pass.repeatHints],fromWidth:options.beamWidth,width:retryWidth,
       missedBefore:missed(pass),missedAfter:missed(retry)};
     passes.push(retry);
     remaining-=retry.search.visited;
