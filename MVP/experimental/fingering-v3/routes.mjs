@@ -1,4 +1,4 @@
-import {patternsFor} from '../fingering-v2/structures.mjs';
+import {repeatConstraints,repeatKey} from './repeats.mjs';
 import {routeEvidence,compareRouteEvidence} from '../fingering-v2/fpa-choice.mjs';
 import {contactTransfers} from '../fingering-v2/fpa-movement.mjs';
 import {buildMaps,publicMap} from './maps.mjs';
@@ -8,7 +8,6 @@ import {connect,fingerState,reachRows,prepare,centerUse} from './movement.mjs';
 const rank=(a,b)=>a.missed-b.missed||a.substitutions-b.substitutions||a.discomfort-b.discomfort||
   a.simple-b.simple||b.library-a.library||b.ready-a.ready||b.center-a.center||a.signature.localeCompare(b.signature);
 
-const repeatKey=r=>r.key+'#'+r.phase;
 const usable=row=>row.zone==='COMFORTABLE'||row.zone==='RELAXED';
 const ref=n=>({id:n.id,key:n.key,finger:n.finger,releaseQ:String(n.end)});
 
@@ -39,19 +38,27 @@ function routeNodes(state) {
 
 function compare(candidate,other,config) {
   const review=compareRouteEvidence(candidate.evidence,other.evidence);
-  const selected=review.status==='CONFIRMED_PREFERENCE'&&review.direction;
+  const closed=k=>review.criteria[k]?.open===0;
+  const sign=k=>review.criteria[k]?.status==='BETTER'?1:review.criteria[k]?.status==='WORSE'?-1:0;
+  const same=k=>closed(k)&&review.criteria[k].status==='EQUIVALENT';
+  // The approved comfort/simplicity rule can be established independently
+  // of absent personal skill evidence, provided its own horizon is closed.
+  const comparable=review.reason!=='OPPOSING_EVIDENCE'&&review.reason!=='DIFFERENT_HORIZON';
+  const coreDirection=comparable&&((same('K02')&&closed('K01')&&sign('K01'))||
+    (same('K01')&&closed('K02')&&sign('K02')));
+  const selected=(review.status==='CONFIRMED_PREFERENCE'&&review.direction)||coreDirection;
   const matched=candidate.libraryForms.length&&other.libraryForms.length&&
     candidate.libraryForms.map(r=>r.brickId).join('|')===other.libraryForms.map(r=>r.brickId).join('|');
   // An unconfirmed advantage cannot suppress a primary library form.
   const libraryDirection=matched?Math.sign(candidate.libraryRank-other.libraryRank):0;
-  const fullComfort=review.criteria.K01?.status==='EQUIVALENT';
-  const fullSimplicity=review.criteria.K02?.status==='EQUIVALENT';
+  const fullComfort=same('K01');
+  const fullSimplicity=same('K02');
   const center=config.centralization!==false&&fullComfort&&fullSimplicity?
     Math.sign(candidate.state.center-other.state.center):0;
   const criteria=Object.fromEntries(Object.entries(review.criteria).filter(([id])=>!['K05','K09'].includes(id)));
   return {left:candidate.id,right:other.id,scope:review.reason==='DIFFERENT_HORIZON'?null:[candidate.evidence.scope[0],candidate.evidence.scope.at(-1)],
     status:review.status,criteria,direction:selected||libraryDirection||center||0,
-    basis:selected?'CONFIRMED_K':libraryDirection?'FE19':center?'CENTER_AT_EQUAL_COMFORT_AND_SIMPLICITY':null};
+    basis:selected?(coreDirection?'COMFORT_SIMPLICITY_RULE':'CONFIRMED_K'):libraryDirection?'FE19':center?'CENTER_AT_EQUAL_COMFORT_AND_SIMPLICITY':null};
 }
 
 function choose(routes,options) {
@@ -83,11 +90,24 @@ function choose(routes,options) {
     basis:survivors.length===1&&wins.length?[...new Set(wins.map(w=>w.basis))].join('+'):'TECHNICAL_FALLBACK'};
 }
 
+function keepFrontier(ordered,width) {
+  const representatives=new Map();
+  for(const state of ordered) {
+    const key=JSON.stringify([...state.patterns]);
+    if(!representatives.has(key))representatives.set(key,state);
+  }
+  // Keep competing exact repeat bindings alive when the ordinary queue
+  // would spend every slot on variations of one early signature.
+  const diverse=[...representatives.values()];
+  const seen=new Set(diverse);
+  return [...diverse,...ordered.filter(state=>!seen.has(state))].slice(0,width);
+}
+
 function mapRoutes(map,layers,blocked,options,limit) {
   const tracking=generators(map);
   const hand=layers[0][0].hand;
-  const patterns=patternsFor(layers),final=new Map();
-  for(const [i,p] of patterns)final.set(repeatKey(p),i);
+  const constraints=repeatConstraints(map,layers,blocked,options);
+  const {patterns,last:final}=constraints;
   const ordinals=new Map(layers.flatMap((layer,k)=>layer.map(n=>[n.id,k])));
   const locks=layers.flat().filter(n=>n.lock!=null&&!blocked.has(n.id));
   const diagnostics=[];
@@ -98,6 +118,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
     const next=layers[i+1]??[];
     const pos=map.pm.byId.get(layer[0].id);
     const at=layer[0].start;
+    const futureLocks=locks.filter(n=>ordinals.get(n.id)>i&&layer.some(c=>n.start.cmp(c.end)<0));
     const pattern=patterns.get(i);
     const tried=new Map(), retained=[];
     const audit=(id,finger,reason,template)=>{
@@ -105,9 +126,9 @@ function mapRoutes(map,layers,blocked,options,limit) {
       if(!tried.has(key))tried.set(key,{id,finger,reason,template:template??null,count:0});
       tried.get(key).count++;
     };
-    const pushFrom=(state,held,substitution=null)=>{
+    const pushFrom=(state,held,substitution=null,allowPartial=false)=>{
       const pre=fingerState(state,held,layer,at,hand,options);
-      for(const {records,lanes} of placements(layer,tracking,state,held,pos,pre,options,blocked,audit)) {
+      for(const {records,lanes} of placements(layer,tracking,state,held,pos,pre,{...options,repeatDomains:constraints.domains,allowPartial},blocked,audit)) {
         if(visited>=limit) {
           truncatedAt??=i;
           break;
@@ -116,7 +137,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
         const picked=records.filter(n=>n.finger!=null);
         if(!picked.length)continue;
         const carried=binds(state,pattern,records,final,i);
-        const collision=picked.find(n=>locks.some(l=>ordinals.get(l.id)>i&&l.start.cmp(n.end)<0&&
+        const collision=picked.find(n=>futureLocks.some(l=>l.start.cmp(n.end)<0&&
           (l.key===n.key||l.lock===n.finger)));
         const linked=carried&&!collision?connect(state,held,picked,layer,pos,picked.some(n=>n.template),options):null;
         if(!linked||linked.reason) {
@@ -159,6 +180,8 @@ function mapRoutes(map,layers,blocked,options,limit) {
           pushFrom({...state,shape:transfer.shape,active:transfer.after},transfer.after,transfer.event);
       }
     }
+    if(!retained.length&&visited<limit&&layer.length>1)for(const state of beam)
+      pushFrom(state,state.active.filter(n=>n.end.cmp(at)>0),null,true);
     peak=Math.max(peak,retained.length);
     if(retained.length) {
       const unique=new Map();
@@ -167,7 +190,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
         if(!unique.has(key))unique.set(key,state);
       }
       pruned+=Math.max(0,unique.size-options.beamWidth);
-      beam=[...unique.values()].slice(0,options.beamWidth);
+      beam=keepFrontier([...unique.values()],options.beamWidth);
     } else {
       beam=beam.map(state=>{
         const records=layer.map(n=>({...n,brickId:tracking.get(n.id).brick.id,finger:null,reason:blocked.get(n.id)??(
@@ -182,7 +205,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
     diagnostics.push({atQ:String(at),attackIds:layer.map(n=>n.id),positionId:pos.id,frontier:beam.length,
       generated:retained.length,attempts:[...tried.values()]});
   }
-  return {beam,map,diagnostics,search:{visited,pruned,peak,truncatedAt}};
+  return {beam,map,diagnostics,repeatDomains:{status:constraints.status,equation:constraints.equation},search:{visited,pruned,peak,truncatedAt}};
 }
 
 function details(node,index) {
@@ -214,7 +237,7 @@ export function searchV3(contacts,blocked,settings) {
   const {truncatedAt}=winner.search;
   return {results,maps:stage1.maps.map(publicMap),selectedMap:map.id,candidateCount:stage1.candidateCount,
     decisionLayers:nodes.map(details),candidateLayers:winner.diagnostics,
-    mapSearch:explored.map(r=>({mapId:r.map.id,...r.search})),
+    mapSearch:explored.map(r=>({mapId:r.map.id,...r.search,repeatDomains:r.repeatDomains})),
     substitutions:nodes.map(n=>n.substitution).filter(Boolean),
     selection:{basis:chosen.basis,id:chosen.selected.id,comparisons:chosen.comparisons,alternatives:chosen.alternatives,
       configuration:{comparison:options.comparison??{},ablations:options.ablations??{},budget,width:options.beamWidth}},

@@ -4,7 +4,6 @@ import {assessPose,white} from '../fingering-v2/model.mjs';
 
 const layerKey=notes=>String(notes[0].start);
 const continuous=(a,b)=>a.end.cmp(b.start)===0&&a.start.cmp(b.start)<0;
-const contour=notes=>notes.slice(1).map((n,i)=>n.key-notes[i].key).filter(Boolean);
 const pitchSet=notes=>[...new Set(notes.map(n=>n.key))].sort((a,b)=>a-b);
 const lex=(a,b)=>a.reduce((order,v,i)=>order||v-b[i],0);
 
@@ -96,26 +95,28 @@ function mainBricks(line,arpStarts) {
 }
 
 function residual(line) {
-  if(line.length<=1)return line.length?[brick('MS18',line)]:[];
-  // The working register places MS10 before MS11, without crossing owned attacks.
-  const out=[];
-  let mixed=[];
-  for(let i=0;i<line.length;) {
-    let j=i+1;
-    while(j<line.length&&(!contour(line.slice(j-1,j+1)).length||Math.abs(line[j].key-line[j-1].key)>=3))j++;
-    const run=line.slice(i,j);
-    if(pitchSet(run).length>=2) {
-      if(mixed.length)out.push(brick(mixed.length>1?'MS11':'MS18',mixed));
-      mixed=[];
-      out.push(brick('MS10',run));
-      i=j;
-    } else {
-      mixed.push(line[i]);
-      i++;
+  if(!line.length)return [];
+  if(line.length===1)return [brick('MS18',line)];
+  const best=Array(line.length+1).fill(null);
+  best[line.length]={cost:[0,0],items:[]};
+  for(let i=line.length-1;i>=0;i--) {
+    let jumps=true, hasJump=false;
+    for(let j=i;j<line.length;j++) {
+      if(j>i) {
+        const delta=Math.abs(line[j].key-line[j-1].key);
+        jumps&&=!delta||delta>=3;
+        hasJump||=delta>=3;
+      }
+      // MS11 can absorb the full continuous remainder or stop before a
+      // distinct MS10. A lone tail cannot defeat a complete mixed brick.
+      const type=j===i?'MS18':jumps&&hasJump?'MS10':j===line.length-1?'MS11':null;
+      if(!type)continue;
+      const next=best[j+1];
+      const cost=[next.cost[0]+Number(type==='MS18'),next.cost[1]+j-i+1-Number(type==='MS10')*(j-i+1)];
+      if(!best[i]||lex(cost,best[i].cost)<0)best[i]={cost,items:[[type,i,j+1],...next.items]};
     }
   }
-  if(mixed.length)out.push(brick(mixed.length>1?'MS11':'MS18',mixed));
-  return out;
+  return best[0].items.map(([type,start,end])=>brick(type,line.slice(start,end)));
 }
 
 function positionCandidate(layers,start,end,hand,id,chord) {

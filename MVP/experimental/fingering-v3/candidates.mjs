@@ -71,13 +71,14 @@ export function* placements(layer,index,state,held,position,pre,options,blocked,
     for(const {finger,template} of choices) {
       const locked=n.lock!=null&&n.lock!==finger;
       const occupied=used.has(finger)||keys.has(n.key);
+      const future=options.repeatDomains?.get(n.id);
       const forced=options.diagnosticRequired?.has(n.id)&&options.diagnosticRequired.get(n.id)!==finger;
       const zone=pre.maps.find(row=>row.finger===finger)?.entries.find(entry=>entry.key===n.key);
       const requiredMove=['ACTIVE_CONTACT','MANUAL_ASSIGNMENT'].includes(zone?.reason);
       const rule=obey(brick,lane,n,finger,state,position,options,template);
-      if(locked||occupied||forced||requiredMove||!rule) {
+      if(locked||occupied||forced||requiredMove||!rule||future&&!future.includes(finger)) {
         diagnostic(n.id,finger,locked?'LOCK_CONFLICT':occupied?'ACTIVE_CONTACT_CONFLICT':forced?'DIAGNOSTIC_CONSTRAINT':
-          !rule?'BRICK_RULE':zone.reason,template?.id);
+          !rule?'BRICK_RULE':future&&!future.includes(finger)?'FE10_FUTURE_CONSTRAINT':zone.reason,template?.id);
         continue;
       }
       const item={...n,finger,template,brickId:brick.id};
@@ -91,6 +92,7 @@ export function* placements(layer,index,state,held,position,pre,options,blocked,
       used.delete(finger);
       keys.delete(n.key);
     }
+    if(options.allowPartial)yield* visit(at+1,[...records,{...n,brickId:brick.id,finger:null,reason:'NO_RETAINED_CONTINUATION'}],lanes);
   }
   yield* visit(0,[],state.lanes);
 }
