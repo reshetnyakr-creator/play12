@@ -1,0 +1,20 @@
+G09 feasibility control PASS; V10: TR03 remains eligible conditionally even with PASS TR01
+G07 G09 contact before/at release, five addressed targets and manual veto PASS
+V03 two alternatives share the same POST shape object in connect
+V11 per-hand budget requested 1, evaluated L 2 maps 2
+V11 per-hand budget requested 1, evaluated R 2 maps 2
+T06 PASS baseline
+T07 PASS baseline
+T15 PASS baseline
+T17 PASS baseline
+V02 reproduced: alternative rank 1 vs calculation {"left":"a","right":"c","scope":["a","b"],"status":"COMPARABLE","criteria":{"K01":{"status":"NOT_APPLICABLE","sources":[],"facts":[],"known":0,"open":0},"K02":{"status":"NOT_APPLICABLE","sources":[],"facts":[],"known":0,"open":0},"K03":{"status":"NOT_APPLICABLE","sources":[],"facts":[],"known":0,"open":0},"K04":{"status":"NOT_APPLICABLE","sources":[],"facts":[],"known":0,"open":0},"K06":{"status":"NOT_APPLICABLE","sources":[],"facts":[],"known":0,"open":0},"K07":{"status":"NOT_APPLICABLE","sources":[],"facts":[],"known":0,"open":0},"K08":{"status":"NOT_APPLICABLE","sources":[],"facts":[],"known":0,"open":0}},"direction":0,"basis":null}
+V06 reproduced: same key with different preparation and quality history; distinct FE10 bindings preserved in key
+V06 beam witness: exact completion dropped by width 1
+Clocks-218 186/186 7524ed145eafc48e80b759088e21a4a223980b0944c45d0c44f2f44de0919288
+Clocks-3 186/186 7524ed145eafc48e80b759088e21a4a223980b0944c45d0c44f2f44de0919288
+Creep-218 1352/1354 cf1cd7550d60ad085c7dab2640b9aafedcf5478b92b1ce439e7b301419050579
+Happy Birthday-218 128/128 760b8ac9b8a9fc5d13da240c59ec991167c477f6ec68488f5a34cd7f3c2ee72f
+Happy Birthday-3 128/128 760b8ac9b8a9fc5d13da240c59ec991167c477f6ec68488f5a34cd7f3c2ee72f
+Interstellar-218 5050/5078 6941c4ea9668b53d0aff801beda7e10b5fdbc3f6b462213fbd895df70e2dd052
+pirate-218 436/436 0b15dcfb56e2dca89c16122736d9e15b31da61c55f5c5ead6b80a86122a59a92
+pirate-3 428/436 0b15dcfb56e2dca89c16122736d9e15b31da61c55f5c5ead6b80a86122a59a92
