@@ -19,12 +19,13 @@ test('fixed anchors survive adaptations and cannot drift over a staircase', () =
   for (const s of r.primary) {
     for (const row of r.rows.slice(s.startLayer, s.endLayer + 1)) {
       const c = row.candidates.find(c => c.id === s.positionId);
-      assert.equal(c.center, s.center);
-      assert(row.requiredKeys.every(key => key >= s.center - 3 && key <= s.center + 9));
+      assert.equal(c.referenceKey, s.referenceKey);
+      assert.equal(s.center, null);
+      assert(row.requiredKeys.every(key => key >= s.referenceKey - 3 && key <= s.referenceKey + 9));
     }
   }
   const adaptation = apply([note('s', 60, 0), note('h', 60, 1, 2), note('p', 68, 2)]);
-  assert(adaptation.rows[2].candidates.some(c => c.center === 60 && c.zone === 'ADAPTATION'));
+  assert(adaptation.rows[2].candidates.some(c => c.referenceKey === 60 && c.zone === 'ADAPTATION'));
 });
 
 test('return to an equivalent position retains its identity in both hands', () => {
@@ -38,7 +39,7 @@ test('return to an equivalent position retains its identity in both hands', () =
 });
 
 test('alternative graph preserves departures, returns and possible earlier boundary', () => {
-  const r = apply(line([60, 63, 65, 67, 72]));
+  const r = apply(line([60, 63, 65, 67, 75]));
   assert(r.alternatives.some(a => a.reason === 'EARLIER_BOUNDARY'));
   const r2 = apply(line([60, 65, 67, 65, 60]));
   assert(r2.alternatives.some(a => a.reason === 'DEPART_AND_RETURN'));
@@ -103,10 +104,28 @@ test('modes B and C differ in analysis only, D can share a provisional route', (
   assert(d.repeatDecisions.some(decision => !decision.contextEqual));
   assert.deepEqual(d.primary.flatMap(s => s.attackIds), notes.map(n => n.id));
 
-  const repetitions = Array.from({length: 2}, (_, i) =>
-    [note('entry'+i, 50, 10 * i), ...line([60, 62, 64, 65], 10 * i + 2, 'p'+i),
-      note('exit'+i, 76, 10 * i + 6)]);
-  const shared = apply([note('before', 43, -1), ...repetitions.flat(), note('after', 87, 30)], {synchronize:true});
+  const shared = apply(line([60, 62, 64, 65, 60, 62, 64, 65]), {synchronize: true});
   assert(shared.repeatDecisions.some(decision => decision.outcome === 'SHARED_POSITIONAL_PROPOSAL'));
   assert(shared.repeatDecisions.every(decision => decision.transitionStatus === 'UNVERIFIED'));
+});
+
+test('coverage boundary is separate from the unknown center; zones cannot eliminate a retained route', () => {
+  const r = apply(line([60, 63, 65, 67, 72]));
+  assert.equal(r.primary.length, 1);
+  assert(r.primary[0].zones.includes('EXTENSION'));
+  assert.equal(r.primary[0].center, null);
+  const position = r.positions.find(p => p.id === r.primary[0].positionId);
+  assert.equal(position.envelope.BASE[0], position.referenceKey);
+  assert(r.alternativeRoutes[0].segments.length > 1);
+  assert.equal(r.comfortComparison, 'UNKNOWN_NO_CALIBRATED_CENTER_OR_TRAJECTORY');
+});
+
+test('singletons report unknown central fingers, while witnessed pairs contribute only local heat evidence', () => {
+  const lone = apply([note('solo', 67, 0)]);
+  assert.deepEqual(lone.centralization.byKey[67], {UNKNOWN:1});
+  assert.equal(lone.rows[0].centralization[0].reason, 'NO_SPATIAL_ANCHORS');
+  const pair = apply([note('low', 67, 0, 1, {lock:2}), note('high', 71, 0, 1, {lock:4})]);
+  assert.deepEqual(pair.centralization.byKey[67], {LOCAL_PAIR_WITNESS:1});
+  assert.deepEqual(pair.rows[0].centralization[0].fingers.confirmed, [2]);
+  assert.equal(pair.centralization.rankingContribution, null);
 });
