@@ -1,3 +1,5 @@
+import {integrated, preparePosition, positionRoutes, preflight, exactComponents} from './integration.mjs';
+import {globalPositionMap} from './global-position-map.mjs';
 import {repeatConstraints,repeatKey} from './repeats.mjs';
 import {routeEvidence,compareRouteEvidence} from '../fingering-v2/fpa-choice.mjs';
 import {contactTransfers} from '../fingering-v2/fpa-movement.mjs';
@@ -141,10 +143,24 @@ function keepFrontier(ordered,width) {
   return [...main,...reserve];
 }
 
+function exportFrame(frame) {
+  return [frame.configurationId,frame.fingers,frame.maps.flatMap(row=>row.entries.map(e=>[
+    e.finger,e.key,e.zone,e.reason,e.action,e.L1?.status,e.L2?.status,
+    e.L1?.facts?.map(f=>[f.low,f.high,f.zone,f.limits]), e.limitingContacts
+  ]))];
+}
+
+function exportTransitions(transitions) {
+  return transitions?.map(t=>[t.TR,t.variant,t.applicability,t.reasons,t.dfr?.status,t.dfr?.reason,
+    t.positionCompatibility,t.policyResolution,t.eligible,t.evidence]);
+}
+
 function mapRoutes(map,layers,blocked,options,limit) {
   const tracking=generators(map);
   const hand=layers[0][0].hand;
-  const constraints=repeatConstraints(map,layers,blocked,options);
+  const constraints=integrated(options)
+    ? exactComponents(options.synchronizePR ? options.integrationPatterns : [],layers)
+    : repeatConstraints(map,layers,blocked,options);
   const {patterns}=constraints;
   const ordinals=new Map(layers.flatMap((layer,k)=>layer.map(n=>[n.id,k])));
   const locks=layers.flat().filter(n=>n.lock!=null&&!blocked.has(n.id));
@@ -194,24 +210,27 @@ function mapRoutes(map,layers,blocked,options,limit) {
     const at=layer[0].start;
     const futureLocks=locks.filter(n=>ordinals.get(n.id)>i&&layer.some(c=>n.start.cmp(c.end)<0));
     const pattern=patterns.get(i);
-    const tried=new Map(), retained=[], decisions=new Map(), conflictingRepeat=[];
+    const checks=[], tried=new Map(), retained=[], decisions=new Map(), conflictingRepeat=[];
     const preFrames=new Map(), postFrames=new Map();
     function frame(cache,state,held,targets) {
       const key=JSON.stringify([state.position?.id,state.shape.map(ref),held.map(ref),state.last?.id]);
-      if(!cache.has(key))cache.set(key,fingerState(state,held,targets,at,hand,options));
+      if(!cache.has(key))cache.set(key,{...fingerState(state,held,targets,at,hand,options),frameIndex:cache.size});
       return cache.get(key);
     }
     const recordLibrary=(event)=>{
-      const key=options.traceLifecycle?decisions.size:JSON.stringify([event.reason,event.records]);
+      const key=options.fullTrace||options.traceLifecycle?decisions.size:JSON.stringify([event.reason,event.records]);
       if(decisions.has(key))decisions.get(key).count++;
       else decisions.set(key,{...event,count:1});
     };
+    let parentState=0;
     const audit=(id,finger,reason,template)=>{
+      if(options.fullTrace)checks.push([parentState,id,finger,reason,template??null]);
       const key=JSON.stringify([id,finger,reason,template??null]);
       if(!tried.has(key))tried.set(key,{id,finger,reason,template:template??null,count:0});
       tried.get(key).count++;
     };
     const pushFrom=(state,held,substitution=null,allowPartial=false)=>{
+      parentState=state.stateId;
       const pre=frame(preFrames,state,held,layer);
       for(const {records,lanes} of placements(layer,tracking,state,held,pos,pre,{...options,repeatDomains:constraints.domains,allowPartial},blocked,audit)) {
         if(visited>=limit) {
@@ -220,7 +239,10 @@ function mapRoutes(map,layers,blocked,options,limit) {
         }
         visited++;
         const picked=records.filter(n=>n.finger!=null);
-        if(!picked.length)continue;
+        if(!picked.length){
+          if(options.fullTrace)recordLibrary({reason:'NO_ASSIGNED_CONTACT',from:state.stateId,records:records.map(n=>[n.id,n.finger,n.reason])});
+          continue;
+        }
         const templateReason=picked.map(n=>templateConflict(state,n,i)).find(Boolean);
         const carried=templateReason?null:binds(state,pattern,records,constraints,i);
         const collision=picked.find(n=>futureLocks.some(l=>l.start.cmp(n.end)<0&&
@@ -231,7 +253,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
           if(pattern&&reason==='FE10_CONFLICT')
             conflictingRepeat.push(records.map(n=>n.finger));
           for(const n of picked)audit(n.id,n.finger,reason,n.template?.id);
-          if(options.traceLifecycle||picked.some(n=>n.template))recordLibrary({reason,from:state.stateId,records:picked.map(n=>[n.id,n.finger,n.template?.id]),transitions:linked?.transitions});
+          if(options.fullTrace||options.traceLifecycle||picked.some(n=>n.template))recordLibrary({reason,from:state.stateId,records:picked.map(n=>[n.id,n.finger,n.template?.id]),transitions:options.fullTrace?exportTransitions(linked?.transitions):linked?.transitions,preFrame:pre.frameIndex});
           continue;
         }
         const pendingLibrary=new Map([...state.pendingLibrary].filter(([,end])=>end>=i));
@@ -287,11 +309,13 @@ function mapRoutes(map,layers,blocked,options,limit) {
       beam=keepFrontier([...unique.values()],options.beamWidth);
       pruned+=unique.size-beam.length;
       const kept=new Set(beam), distinct=new Set(unique.values());
-      for(const state of retained)if(options.traceLifecycle||state.records.some(n=>n.template))recordLibrary({
+      for(const state of retained)if(options.fullTrace||options.traceLifecycle||state.records.some(n=>n.template))recordLibrary({
         id:state.stateId,from:state.prev.stateId,reason:kept.has(state)?'RETAINED':distinct.has(state)?'BEAM_PRUNED':'DEDUPLICATED',
         records:state.records.map(n=>[n.id,n.finger,n.template?.id]),held:state.active.map(ref),
         repeat:[...state.patterns.keys()],pre:state.pre.configurationId,post:state.post.configurationId,
-        transition:state.motion.selected?.TR,physical:state.physical
+        transition:state.motion.selected?.TR,physical:state.physical,
+        ...(options.fullTrace&&{selectedTransition:state.motion.selected?.TR,transitions:exportTransitions(state.motion.transitions),
+          preFrame:state.pre.frameIndex,postFrame:state.post.frameIndex})
       });
     } else {
       if(pattern&&conflictingRepeat.length) {
@@ -310,6 +334,7 @@ function mapRoutes(map,layers,blocked,options,limit) {
     }
     diagnostics.push({atQ:String(at),attackIds:layer.map(n=>n.id),positionId:pos.id,frontier:beam.length,
       generated:retained.length,budget:{used:visited,limit},attempts:[...tried.values()],
+      ...(options.fullTrace&&{checks,frames:{pre:[...preFrames.values()].map(exportFrame),post:[...postFrames.values()].map(exportFrame)}}),
       ...(decisions.size&&{libraryLifecycle:[...decisions.values()]})});
   }
   return {beam,map,diagnostics,repeatHints,repeatDomains:{status:constraints.status,equation:constraints.equation},search:{visited,pruned,peak,truncatedAt}};
@@ -322,7 +347,7 @@ function details(node,index) {
   const boundary=Boolean(node.prev.position&&node.prev.position.id!==node.position?.id);
   const admitted=node.motion.selected?.positionCompatibility!=='INCOMPATIBLE';
   const addressed=Boolean(node.pre?.maps.length&&node.post?.maps.length);
-  return {index,atQ:String(node.records[0].start),attackRefs:node.records.map(n=>n.id),
+  return {index,stateId:node.stateId,parentStateId:node.prev.stateId,atQ:String(node.records[0].start),attackRefs:node.records.map(n=>n.id),
     brickIds:[...new Set(node.records.map(n=>n.brickId))],positionId:node.position?.id,
     priorContacts:node.prev.active.filter(n=>n.end.cmp(node.records[0].start)>0).map(ref),
     selected:node.records.map(n=>({...ref(n),reason:n.reason??null,template:n.template?.id??null})),
@@ -340,14 +365,30 @@ function details(node,index) {
 
 export function searchV3(contacts,blocked,settings) {
   const options={...settings,beamWidth:settings.beamWidth??16};
+  const graphBeforeMS=contacts.length&&integrated(options)?preparePosition(contacts,options):null;
   const stage1=buildMaps(contacts,options.handProfile,{joint:options.ablations?.joint!==false});
   if(!stage1.layers.length)return {results:[],maps:[],decisionLayers:[],search:{visited:0,peak:0,pruned:0,truncatedAt:null}};
+  const useIntegration=integrated(options);
+  const graph=graphBeforeMS;
+  const integrationPatterns=useIntegration&&options.experimentalMode!=='B'&&options.exactPR!==false?
+    (graph?.patterns??globalPositionMap(contacts,contacts[0].hand,options.handProfile).patterns):[];
+  options.integrationPatterns=integrationPatterns;
+  const sync=useIntegration&&options.experimentalMode==='D'&&options.exactPR!==false&&options.synchronizePR!==false&&integrationPatterns.length>0;
+  options.synchronizePR=Boolean(sync);
+  const maps=positionRoutes(stage1,graph,options);
+  const lookups=[];
+  if(useIntegration)for(const [i,map] of maps.entries()){
+    const checked=preflight(map,options.handProfile,blocked);
+    maps[i]=checked.map;
+    lookups.push({mapId:map.id,bricks:checked.lookups});
+  }
   const budget=(options.maxStates??250000)+(options.budgetPortions??[]).reduce((sum,n)=>sum+n,0);
   if(!Number.isSafeInteger(budget)||budget<0)throw new RangeError('Invalid search budget');
   const explored=[], unprocessed=[];
-  let unused=budget;
-  for(const [i,map] of stage1.maps.entries()) {
-    const mapsLeft=stage1.maps.length-i;
+  const reserve=sync?Math.floor(budget/2):0;
+  let unused=budget-reserve;
+  for(const [i,map] of maps.entries()) {
+    const mapsLeft=maps.length-i;
     // Give the first map room to reach its full horizon before using the rest
     // for competitors. An unused share remains available to later maps.
     const quota=mapsLeft===1?unused:i===0?Math.ceil(unused/2):Math.ceil(unused/mapsLeft);
@@ -362,7 +403,7 @@ export function searchV3(contacts,blocked,settings) {
   const missed=pass=>Math.min(...pass.beam.map(state=>state.missed));
   const knownBlocked=contacts.filter(n=>blocked.has(n.id)).length;
   const retryWidth=Math.min(64,options.beamWidth*4);
-  let remaining=budget-passes.reduce((n,p)=>n+p.search.visited,0);
+  let remaining=budget-reserve-passes.reduce((n,p)=>n+p.search.visited,0);
   // When the position gate removes routes and every map misses attacks,
   // revisit the affected frontiers with only the unused search budget.
   for(const [i,pass] of explored.entries()) {
@@ -377,6 +418,16 @@ export function searchV3(contacts,blocked,settings) {
     remaining-=retry.search.visited;
     if(missed(retry)<missed(pass))explored[i]=retry;
   }
+  if(sync&&explored.every(p=>missed(p)>knownBlocked)) {
+    const best=explored.reduce((a,b)=>missed(b)<missed(a)?b:a);
+    const available=budget-passes.reduce((n,p)=>n+p.search.visited,0);
+    if(available>0) {
+      const relaxed=mapRoutes(best.map,stage1.layers,blocked,{...options,synchronizePR:false},available);
+      relaxed.retry={reason:'EXACT_PR_NO_COMPLETE_RETAINED_ROUTE'};
+      passes.push(relaxed);
+      if(missed(relaxed)<missed(best))explored[explored.indexOf(best)]=relaxed;
+    }
+  }
   const chosen=choose(explored.flatMap(({beam,map})=>beam.map(state=>({state,map}))),options);
   const {map,nodes}=chosen.selected;
   const winner=explored.find(p=>p.map===map);
@@ -385,11 +436,17 @@ export function searchV3(contacts,blocked,settings) {
       n.finger==null?null:{interval:node.interval,structureId:n.brickId},
     confidence:n.finger==null?'NOT_EVALUATED':node.motion.unknown?'UNKNOWN':'PASS'})));
   const {truncatedAt}=winner.search;
-  return {results,maps:stage1.maps.map(publicMap),selectedMap:map.id,candidateCount:stage1.candidateCount,
-    decisionLayers:nodes.map(details),candidateLayers:winner.diagnostics,
+  return {results,maps:maps.map(publicMap),
+    ...(options.fullTrace&&!useIntegration&&{legacyFullSearch:passes.map((p,i)=>({passId:i,mapId:p.map.id,
+      layers:p.diagnostics,search:p.search,retry:p.retry??null})),selectedPass:passes.indexOf(winner)}),
+    ...(useIntegration&&{integration:{graph,patterns:integrationPatterns,lookups,requestedSynchronization:sync,
+      appliedSynchronization:sync&&!winner.retry?.reason?.startsWith('EXACT_PR'),
+      passes:options.fullTrace?passes.map((p,i)=>({passId:i,mapId:p.map.id,layers:p.diagnostics,
+        search:p.search,retry:p.retry??null})):null,selectedPass:passes.indexOf(winner)}}),selectedMap:map.id,candidateCount:stage1.candidateCount,
+    decisionLayers:nodes.map(details),candidateLayers:options.fullTrace?winner.diagnostics.map(({checks,frames,libraryLifecycle,...metadata})=>metadata):winner.diagnostics,
     mapSearch:[...passes.map(r=>({mapId:r.map.id,status:r.search.truncatedAt!=null?'SEARCH_BUDGET':
       r.search.pruned?'BEAM_LIMITED':'TRAVERSED',...r.search,repeatDomains:r.repeatDomains,...(r.retry&&{retry:r.retry})})),...unprocessed],
-    librarySearch:passes.map(p=>({mapId:p.map.id,retry:p.retry,layers:p.diagnostics.filter(l=>l.libraryLifecycle)})),
+    librarySearch:options.fullTrace?[]:passes.map(p=>({mapId:p.map.id,retry:p.retry,layers:p.diagnostics.filter(l=>l.libraryLifecycle)})),
     substitutions:nodes.map(n=>n.substitution).filter(Boolean),
     selection:{basis:chosen.basis,fallbackReason:chosen.fallbackReason,id:chosen.selected.id,comparisons:chosen.comparisons,alternatives:chosen.alternatives,
       configuration:{comparison:options.comparison??{},ablations:options.ablations??{},budget,width:options.beamWidth}},

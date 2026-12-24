@@ -1,3 +1,4 @@
+import {implementationTrace} from './implementation-trace.mjs';
 import {calculateExperimental} from '../fingering-v2/adapter.mjs';
 import {experimentalProfile,profileInfo} from '../fingering-v21/profile.mjs';
 import manifest from '../fingering-v2/data/manifest.json' with {type:'json'};
@@ -34,6 +35,8 @@ export function calculateV3(editor,score,locks={},options={}) {
     summary:{attacks:run.contacts.length,assignedAttacks:Object.values(run.contactAssignments).filter(f=>f!=null).length,status:run.search_status},
     policy:{skillBank:false,weights:null,fe10:'exact repeated three-layer windows inherited from v2.1.8',mode:'Beginner'},
     attacks,decisions,groups,motorCandidates,hands:run.diagnostics};
+  if(options.experimentalMode || options.fullTrace)
+    run.decisionTrace.implementation=implementationTrace(run.decisionTrace,run,score,options,options.handProfile??experimentalProfile);
   run.elapsed_ms=performance.now()-started;
   return run;
 }

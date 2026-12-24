@@ -141,7 +141,20 @@ def build_overlays(root):
     )
     import_script = replace_once(import_script, "score.editor.metricMap.sourceHash=sourceHash;",
         "score.editor.metricMap.sourceHash=sourceHash;if(run.decisionTrace)run.decisionTrace.sourceHash=sourceHash;")
-    main_script = replace_once(main_script, "center.append(developer);", "center.append(developer);" + EXPORTS)
+    if MODE == "experimental-v3":
+        main_script = replace_once(main_script, "const traceButton=button('Decision Trace JSON'", "const traceButton=button('Скачать полный отчёт'")
+        main_script = replace_once(main_script, "if(trace) download('play12-decision-trace.json',trace);",
+            """if(trace) {
+              const exported=trace.implementation
+                ? {...trace,editorOverlay:{manual:doc.manual??{},sourceHash:doc.sourceHash??null}}
+                : trace;
+              download(trace.implementation?'play12-fe30-full-report.json':'play12-decision-trace.json',exported);
+            }""")
+        main_script = replace_once(main_script, "developer.hidden=!dev;", "developer.hidden=false;")
+        main_script = replace_once(main_script, "developer.append(traceButton);center.append(developer);",
+            "developer.append(traceButton);developer.open=true;center.append(developer);")
+    else:
+        main_script = replace_once(main_script, "center.append(developer);", "center.append(developer);" + EXPORTS)
     main_script = replace_once(
         main_script, "worker.postMessage({score:current.score,config,locks:current.manual,transpose:delta});",
         f"worker.postMessage({{score:current.score,config,locks:current.manual,transpose:delta,{OPTIONS}}});"
@@ -182,6 +195,10 @@ def main():
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--baseline", action="store_true")
     parser.add_argument("--port", type=int)
+    parser.add_argument("--engine-mode", choices=["A","B","C","D"], default="D")
+    parser.add_argument("--max-states", type=int, default=250000, help="Бюджет на руку. Исчерпание явно отражается в отчёте.")
+    parser.add_argument("--global-pm-off", action="store_true")
+    parser.add_argument("--exact-pr-off", action="store_true")
     parser.add_argument("--revision", help=argparse.SUPPRESS)
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
@@ -196,7 +213,12 @@ def main():
     if len(REVISION) != 40 or any(c not in "abcdef0123456789" for c in REVISION):
         parser.error("Требуется SHA из 40 шестнадцатеричных знаков")
     ARCHIVE = f"https://codeload.github.com/reshetnyakr-creator/play12/tar.gz/{REVISION}"
-    OPTIONS = f"options:{{beamWidth:16,maxStates:250000,budgetPortions:[250000,250000,250000],commit:'{REVISION}'}}"
+    if args.max_states < 0:
+        parser.error("--max-states must be non-negative")
+    OPTIONS = f"options:{{beamWidth:16,maxStates:{args.max_states},commit:'{REVISION}'"
+    if MODE == "experimental-v3":
+        OPTIONS += f",experimentalMode:'{args.engine_mode}',fullTrace:true,globalPM:{str(not args.global_pm_off).lower()},exactPR:{str(not args.exact_pr_off).lower()}"
+    OPTIONS += "}"
     if args.checkout:
         root = args.checkout.resolve()
         revision = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
