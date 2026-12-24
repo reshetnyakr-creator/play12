@@ -366,7 +366,7 @@ function details(node,index) {
 export function searchV3(contacts,blocked,settings) {
   const options={...settings,beamWidth:settings.beamWidth??16};
   const graphBeforeMS=contacts.length&&integrated(options)?preparePosition(contacts,options):null;
-  const stage1=buildMaps(contacts,options.handProfile,{joint:options.ablations?.joint!==false});
+  const stage1=buildMaps(contacts,options.handProfile,{joint:options.ablations?.joint!==false,positionAnalysis:graphBeforeMS});
   if(!stage1.layers.length)return {results:[],maps:[],decisionLayers:[],search:{visited:0,peak:0,pruned:0,truncatedAt:null}};
   const useIntegration=integrated(options);
   const graph=graphBeforeMS;
@@ -439,7 +439,7 @@ export function searchV3(contacts,blocked,settings) {
   return {results,maps:maps.map(publicMap),
     ...(options.fullTrace&&!useIntegration&&{legacyFullSearch:passes.map((p,i)=>({passId:i,mapId:p.map.id,
       layers:p.diagnostics,search:p.search,retry:p.retry??null})),selectedPass:passes.indexOf(winner)}),
-    ...(useIntegration&&{integration:{graph,patterns:integrationPatterns,lookups,requestedSynchronization:sync,
+    ...(useIntegration&&{integration:{graph,recognized:stage1.recognized,patterns:integrationPatterns,lookups,requestedSynchronization:sync,
       appliedSynchronization:sync&&!winner.retry?.reason?.startsWith('EXACT_PR'),
       passes:options.fullTrace?passes.map((p,i)=>({passId:i,mapId:p.map.id,layers:p.diagnostics,
         search:p.search,retry:p.retry??null})):null,selectedPass:passes.indexOf(winner)}}),selectedMap:map.id,candidateCount:stage1.candidateCount,

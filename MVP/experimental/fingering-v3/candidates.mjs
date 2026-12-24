@@ -50,9 +50,11 @@ function obey(brick,lane,n,finger,state,position,options,template) {
 
 function planChoices({brick,i},lane,n,frame) {
   if(lane?.template)return [{finger:lane.template.fingers[i],template:lane.template}];
+  const prepared=new Set(brick.preparedPlans?.filter(p=>!lane?.last||p.fingers[i-1]===lane.last.finger)
+    .map(p=>p.fingers[i])??[]);
   const ranked=[...fingers].sort((a,b)=>{
     const z=f=>frame.maps.find(row=>row.finger===f)?.entries.find(entry=>entry.key===n.key)?.zone;
-    return (ranks[z(a)]??2)-(ranks[z(b)]??2)||a-b;
+    return (ranks[z(a)]??2)-(ranks[z(b)]??2)||Number(prepared.has(b))-Number(prepared.has(a))||a-b;
   });
   const open=(n.lock!=null?[n.lock]:ranked).map(finger=>({finger,template:null}));
   if(i!==0)return open;

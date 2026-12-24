@@ -37,12 +37,31 @@ export function preparePosition(contacts, options) {
 
 export function positionRoutes(stage, graph, options) {
   if (!graph) return stage.maps;
-  const [basis] = stage.maps;
+  const basis = stage.globalBasis ?? stage.maps[0];
   const primary = project(basis, graph.primary, graph, stage.layers, options.handProfile, 'global');
   const alternatives = graph.alternativeRoutes.filter(route =>
     route.segments.map(s=>[s.positionId,s.startLayer]).toString() !== graph.primary.map(s=>[s.positionId,s.startLayer]).toString());
   return [primary,...alternatives.map((route,i) => project(basis,route.segments,graph,stage.layers,options.handProfile,'alternative'+i)),
     ...stage.maps];
+}
+
+function specialistPlans(brick) {
+  const {notes,type}=brick;
+  const fingers=[1,2,3,4,5];
+  if(type==='MS18'||type==='MS01')return fingers.map(f=>notes.map(()=>f));
+  if(['MS02','MS03','MS04'].includes(type)) {
+    const direction=notes[0].hand==='R'?1:-1;
+    return fingers.map(seed=>notes.reduce((out,n,i)=>[
+      ...out,i?out.at(-1)+direction*Math.sign(n.key-notes[i-1].key):seed
+    ],[])).filter(sequence=>sequence.every(isFinger));
+  }
+  if(type==='MS08') {
+    const keys=[...new Set(notes.map(n=>n.key))];
+    if(keys.length===2)return fingers.flatMap(a=>fingers.filter(b=>a!==b&&
+      (Math.abs(keys[1]-keys[0])>2||b-a===Math.sign(keys[1]-keys[0])*(notes[0].hand==='R'?1:-1)))
+      .map(b=>notes.map(n=>n.key===keys[0]?a:b)));
+  }
+  return [];
 }
 
 export function preflight(map, profile, blocked) {
@@ -73,9 +92,15 @@ export function preflight(map, profile, blocked) {
     lookups.push({brickId:brick.id,ms:brick.type,hand:notes[0].hand,orderedKeys:notes.map(n=>n.key),
       attackIds:brick.attackIds,library, checks, intervalRows, computationalFallback:'AVAILABLE_WHEN_CONTEXT_REQUIRES',
       entry:notes[0].id,exit:notes.at(-1).id});
+    const plans=specialistPlans(brick).map(fingers=>({
+      id:brick.id+':specialist:'+fingers.join(''),fingers,
+      status:notes.some((n,i)=>blocked.has(n.id)||n.lock!=null&&n.lock!==fingers[i])?
+        'FAIL':'PENDING_CONTEXT'
+    }));
+    lookups.at(-1).specialistPlans=plans;
     templates=templates.filter((_,i)=>checks[i].outcome!=='FAIL');
     const edge=notes.some(n=>map.segments?.some(s=>s.attackIds.at(0)===n.id||s.attackIds.at(-1)===n.id));
-    return {...brick,templates, ...(brick.type==='MS18'&&edge&&{positionBoundaryRole:'POTENTIAL_TRANSITION'})};
+    return {...brick,templates,preparedPlans:plans.filter(p=>p.status!=='FAIL'), ...(brick.type==='MS18'&&edge&&{positionBoundaryRole:'POTENTIAL_TRANSITION'})};
   });
   return {map:{...map,bricks},lookups};
 }

@@ -240,7 +240,21 @@ export function buildMaps(contacts,profile,options={}) {
     const signature=bricks.map(b=>b.id).join('|')+';'+pm.positions.map(p=>p.attackIds[0]).join('|');
     if(!maps.some(m=>m.signature===signature))maps.push({id:hand+':map:'+maps.length,bias,signature,bricks,owners,pm});
   }
-  return {layers,maps,candidateCount:starts.flat(2).length+simultaneous.length};
+  let globalBasis=null,recognized=null;
+  if(options.positionAnalysis) {
+    const byId=new Map(options.positionAnalysis.primary.flatMap(segment=>
+      segment.attackIds.map(id=>[id,{id:segment.positionId}])));
+    const bricks=[...simultaneous,...lines.flatMap((line,i)=>
+      chooseMain(line,starts[i],{byId},frequency,'position',profile))]
+      .sort((a,b)=>a.notes[0].start.cmp(b.notes[0].start)||a.id.localeCompare(b.id));
+    const owners=ownerMap(bricks);
+    if(owners.size!==contacts.length)throw Error('Incomplete integrated brick ownership');
+    globalBasis={id:hand+':ms:global',bias:'global-position-informed',bricks,owners};
+    recognized=[...simultaneous,...starts.flat(2)].map(({notes,signature,templates,...candidate})=>({
+      ...candidate,libraryCandidateIds:templates.map(t=>t.id)
+    }));
+  }
+  return {layers,maps,globalBasis,recognized,candidateCount:starts.flat(2).length+simultaneous.length};
 }
 
 export const publicMap=map=>({id:map.id,strategy:map.bias,positions:map.pm.positions,
