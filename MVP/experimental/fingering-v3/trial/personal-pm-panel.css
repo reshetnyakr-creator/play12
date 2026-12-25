@@ -1,0 +1,26 @@
+.personal-pm {
+  display: block;
+  color: #172235;
+  background: #fff;
+  padding: .8rem;
+  border: 1px solid #d5dce7;
+  border-radius: .65rem;
+  max-width: 100%;
+  margin: .5rem 0;
+}
+.personal-pm[hidden] { display: none; }
+.personal-pm summary { cursor: pointer; font-weight: 650; }
+.pm-controls, .pm-timeline, .pm-legend { display: flex; gap: .4rem; margin: .45rem 0; }
+.pm-controls, .pm-legend { flex-wrap: wrap; }
+.pm-timeline, .pm-grid-scroll { overflow-x: auto; }
+.pm-timeline button { flex-shrink: 0; color: #172235; }
+.pm-timeline button[aria-pressed=true] { outline: 2px solid #283450; outline-offset: -2px; }
+.pm-legend span { border-radius: .25rem; padding: .12rem .45rem; }
+.pm-green { background: #cdeed9; }
+.pm-yellow { background: #ffe8a3; }
+.pm-red { background: #ffcbd0; }
+.pm-gray { background: #e4e6ed; }
+.pm-center { border-bottom: 3px solid #6746a0; }
+.personal-pm table { border-collapse: separate; border-spacing: 2px; width: max-content; }
+.personal-pm td, .personal-pm th { min-width: 2.5rem; text-align: center; padding: .18rem; white-space: nowrap; }
+.personal-pm th[scope=row] { text-align: left; position: sticky; left: 0; background: white; }

@@ -2,6 +2,7 @@ import {assessPose, white} from '../fingering-v2/model.mjs';
 import {layersFor} from '../fingering-v2/structures.mjs';
 import {keys, experimentalProfile} from '../fingering-v21/profile.mjs';
 import {exactPatterns} from './global-patterns.mjs';
+import {activity} from './position-heat.mjs';
 
 // MS × PM Registry §13. The mirror is a proposal generator, not evidence for LH.
 const bands = [['BASE', 0, 7], ['ADAPTATION', -1, 9], ['EXTENSION', -3, 9]];
@@ -16,12 +17,6 @@ function layerState(layers) {
     held = held.filter(n => n.end.cmp(layer[0].start) > 0).concat(layer);
     return held;
   });
-}
-
-function activity(notes) {
-  const heat = {};
-  for (const n of notes) heat[n.key] = (heat[n.key] ?? 0) + 1;
-  return heat;
 }
 
 function centralization(rows) {

@@ -125,6 +125,47 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 
+def build_pm_overlays(root):
+    import_script = (root / "MVP/editor/import.js").read_text(encoding="utf-8")
+    main_script = (root / "MVP/main/main.js").read_text(encoding="utf-8")
+    start = import_script.index("function calculate(score){")
+    end = import_script.index("async function prepare(){", start)
+    import_script = import_script[:start] + '''function calculate(score) {
+      return new Promise((resolve, reject) => {
+        const worker = new Worker('/MVP/experimental/fingering-v3/personal-pm-worker.mjs', {type:'module'});
+        const timer = setTimeout(() => { worker.terminate(); reject(Error('Превышено время расчёта PM')); }, 120000);
+        function finish(error, run) {
+          clearTimeout(timer);
+          worker.terminate();
+          if (error) reject(Error(error)); else resolve(run);
+        }
+        worker.onmessage = ({data}) => finish(data.error, data.run);
+        worker.onerror = event => finish(event.message);
+        worker.postMessage({score});
+      });
+    }
+''' + import_script[end:]
+    import_script = replace_once(import_script, "message(t('Расчёт аппликатуры…'));",
+                                 "message(t('Расчёт физических позиций…'));")
+    import_script = replace_once(import_script, "runs:[run],mode,manual", "runs:[run],mode:'personal-pm',manual")
+    start = import_script.index("  journal.engine=run;")
+    end = import_script.index("  return true;", start)
+    import_script = import_script[:start] + '''  journal.engine={status:'PM_COMPLETE',attacks:run.positionMap.canonicalAttacks};
+    $('warnings').textContent='';
+    message(t('Позиционная карта подготовлена.'));
+''' + import_script[end:]
+    main_script = replace_once(main_script, "developer.append(traceButton);center.append(developer);",
+        '''developer.append(traceButton);center.append(developer);
+        let syncPersonalPM = () => {};
+        import('/MVP/experimental/fingering-v3/trial/personal-pm-panel.mjs')
+          .then(({attachPersonalPM}) => {syncPersonalPM=attachPersonalPM(tools,()=>doc,download);syncPersonalPM();}).catch(error);''')
+    main_script = replace_once(main_script, "function sync(){if(!doc)", "function sync(){syncPersonalPM();if(!doc)")
+    start = main_script.index("async function updateZeroFingering(){")
+    end = main_script.index("\n}", start) + len("\n}")
+    main_script = main_script[:start] + "async function updateZeroFingering(){}" + main_script[end:]
+    return {"/MVP/editor/import.js": import_script.encode(), "/MVP/main/main.js": main_script.encode()}
+
+
 def build_overlays(root):
     import_script = (root / "MVP/editor/import.js").read_text(encoding="utf-8")
     main_script = (root / "MVP/main/main.js").read_text(encoding="utf-8")
@@ -193,7 +234,9 @@ def main():
     global MODE, REVISION, ARCHIVE, OPTIONS
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
-    parser.add_argument("--baseline", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--baseline", action="store_true")
+    mode.add_argument("--personal-pm", action="store_true")
     parser.add_argument("--port", type=int)
     parser.add_argument("--engine-mode", choices=["A","B","C","D"], default="D")
     parser.add_argument("--max-states", type=int, default=250000, help="Бюджет на руку. Исчерпание явно отражается в отчёте.")
@@ -210,6 +253,8 @@ def main():
         REVISION = subprocess.check_output(["git", "-C", str(args.checkout), "rev-parse", "HEAD"], text=True).strip()
     else:
         REVISION = Path(__file__).with_name("revision.txt").read_text().strip()
+    if args.personal_pm:
+        MODE = "personal-pm"
     if len(REVISION) != 40 or any(c not in "abcdef0123456789" for c in REVISION):
         parser.error("Требуется SHA из 40 шестнадцатеричных знаков")
     ARCHIVE = f"https://codeload.github.com/reshetnyakr-creator/play12/tar.gz/{REVISION}"
@@ -226,8 +271,9 @@ def main():
             parser.error("--checkout требует чистую копию закреплённого коммита")
     else:
         root = cached_checkout()
-    handler = functools.partial(PreviewHandler, directory=str(root), overlays=build_overlays(root))
-    with ThreadingHTTPServer(("127.0.0.1", args.port if args.port is not None else (8781 if args.baseline else 8780)), handler) as server:
+    overlays = build_pm_overlays(root) if args.personal_pm else build_overlays(root)
+    handler = functools.partial(PreviewHandler, directory=str(root), overlays=overlays)
+    with ThreadingHTTPServer(("127.0.0.1", args.port if args.port is not None else (8782 if args.personal_pm else 8781 if args.baseline else 8780)), handler) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"Play12 {MODE} — {url}\nОстановить сервер: Control+C.", flush=True)
         if not args.no_browser:
