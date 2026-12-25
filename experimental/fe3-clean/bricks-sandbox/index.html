@@ -1,0 +1,172 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Play12 — Кирпичики</title>
+<style>
+:root{--ink:#172a27;--line:#d5dedb;--green:#d2edda;--yellow:#ffebaf;--bg:#f4f7f6;--accent:#16664d}*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}main{max-width:1180px;padding:24px;margin:auto}h1{font-size:27px;margin:0}h2{font-size:19px;margin:0 0 12px}.muted{color:#60716b;font-size:13px}.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.between{justify-content:space-between}.panel{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}button,select,input{font:inherit}button,select,input[type=number]{border:1px solid #acbdb6;border-radius:7px;background:white;color:var(--ink);padding:7px 10px}button{cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:white;font-weight:650}button:disabled{opacity:.45;cursor:default}input[type=number]{width:75px}label{font-weight:600}.upload{border:1px dashed #91a99f;border-radius:10px;padding:15px;display:block;background:#f8fbf9}.upload input{max-width:100%;margin-left:8px;font-weight:400}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.metric{border:1px solid var(--line);border-radius:10px;padding:12px}.metric strong{display:block;font-size:23px}.scroll{overflow:auto;max-height:490px}table{border-collapse:collapse;width:100%;font-size:13px;text-align:left;white-space:nowrap}td,th{padding:8px 10px;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:#f4f8f6;z-index:1}.green{background:var(--green)}.yellow{background:var(--yellow)}.unknown{background:#fce4e4}.error{color:#b42318}.timeline{display:flex;gap:2px;overflow-x:auto;padding:8px 0;align-items:stretch}.block{min-width:55px;flex-shrink:0;border:1px solid #9ab8ac;border-radius:5px;padding:7px;text-align:center;background:#e6f4ec;cursor:pointer}.block.unknown{background:#fce4e4}.block.selected{outline:2px solid #2563eb}.block small{display:block}.tag{border:1px solid var(--line);padding:3px 7px;border-radius:5px;display:inline-block;margin:2px}.heat{display:grid;grid-template-columns:48px 1fr 35px;align-items:center;gap:5px;margin:4px 0}.bar{height:13px;background:#e0eae4;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#279469}.heatList{max-height:280px;overflow:auto}.more{display:grid;grid-template-columns:1fr 1fr;gap:12px}.more .panel{min-width:0}details summary{cursor:pointer;font-weight:600}.keyboard{display:flex;gap:3px;overflow:auto}.key{min-width:47px;text-align:center;border-radius:6px;border:1px solid var(--line);padding:8px 4px;flex:1}.key.black{border:2px solid #273c33}.key.center{outline:2px solid #2563eb}.focus{background:#e8f1ff}.hide{display:none!important}.warning{border-left:3px solid #d5a047;padding-left:9px;margin-top:8px}@media(max-width:700px){main{padding:12px}.more{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body><main>
+<header class="row between"><div><h1>Play12 — кирпичики</h1><div class="muted">FE v3 · чистая песочница · локальный расчёт</div></div><button id="export" disabled>Скачать отчёт JSON</button></header>
+<section class="panel"><div class="row"><label class="upload">Нотный файл <input id="file" type="file" accept=".mxl,.musicxml,.xml"></label><label>Профиль правой руки <input id="profileFile" type="file" accept=".json"></label></div><p id="status" aria-live="polite">Загрузи MusicXML или MXL.</p><div class="row"><label for="track">Нотный стан</label><select id="track" disabled></select><button class="primary" id="run" disabled>Разложить на кирпичики</button><span id="profileInfo" class="muted"></span></div><details style="margin-top:12px"><summary>Настройка сравнения маршрутов</summary><p class="muted">Экспериментальные веса, не утверждённые нормативы. Зелёная атака = 1 балл. Число смен, комфорт пальцев 2–3–4 и повторы влияют на выбор.</p><div class="row"><label>Цена смены <input id="move" type="number" value="2" min="0" max="100" step=".25"></label><label>Комфорт 2–3–4 <input id="mid" type="number" value=".25" min="0" max="10" step=".05"></label><label>Чёрные 2–3–4 <input id="black" type="number" value=".1" min="0" max="10" step=".05"></label><label>Повтор рисунка <input id="repeat" type="number" value=".4" min="0" max="10" step=".05"></label></div></details><div id="warnings" class="muted"></div></section>
+<div id="output" class="hide">
+<section class="panel"><h2>Позиционные маршруты</h2><div class="scroll"><table><thead><tr><th>Маршрут</th><th>Зелёные</th><th>Жёлтые</th><th>Комфорт 2–3–4</th><th>Позиций / смен</th><th>Повторы</th><th>Без решения</th></tr></thead><tbody id="routeTable"></tbody></table></div><div class="row" style="margin-top:12px"><label for="route">Показать маршрут</label><select id="route"></select></div><div id="metrics" class="grid" style="margin-top:12px"></div></section>
+<section class="panel"><h2>Кирпичики по времени</h2><div class="muted">Каждый блок — последовательный участок в одной позиции. Нажми на блок, чтобы увидеть его рамку и атаки.</div><div id="timeline" class="timeline"></div><div id="brickInfo"></div><div id="keyboard" class="keyboard"></div></section>
+<div class="more"><section class="panel"><h2>Тепловая карта</h2><div id="heat" class="heatList"></div></section><section class="panel"><h2>Повторяющиеся рисунки</h2><div id="reps" class="scroll"></div></section></div>
+<section class="panel"><h2>Карта нотного массива</h2><div class="scroll"><table><thead><tr><th>Группа</th><th>Такт</th><th>Время (доли)</th><th>Атаки</th><th>Удержания</th><th>Позиция</th><th>Комфорт</th><th>Кандидатов</th><th>Повтор</th></tr></thead><tbody id="groups"></tbody></table></div></section>
+</div><footer class="muted" style="padding:18px 0">Только позиционная модель. Окончательная аппликатура не назначается. Перенос рамки во время удержания на данном этапе не допускается. Отсутствие кандидата означает ограничение модели, а не физическую невозможность исполнения. Левую руку с этим профилем не рассчитываем. Все данные остаются на устройстве.</footer></main>
+<script>const DEFAULT_PROFILE = null; // Personal profile supplied separately, never committed to public repository.
+const PITCH=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"], F=[1,2,3,4,5], Ds=[-1,0,1];
+const name=n=>PITCH[n%12]+(Math.floor(n/12)-1);
+const black=n=>[1,3,6,8,10].includes(n%12);
+function validate(p){
+ if(!p||p.hand!=="right"||typeof p.name!=="string")throw Error("Нужен профиль правой руки с именем.");
+ for(const key of ["green","yellow"]){const a=p[key];if(!Array.isArray(a)||a.length!==2||!a.every(Number.isInteger)||a[0]>-1||a[1]<1||a[0]<-24||a[1]>24)throw Error("Некорректные границы "+key);}
+ if(p.yellow[0]>p.green[0]||p.yellow[1]<p.green[1])throw Error("Зелёная рамка должна находиться внутри жёлтой.");
+ for(let i=1;i<5;i++)for(let j=i+1;j<=5;j++){const a=p.pairs?.[String(i)+j];if(!Array.isArray(a)||a.length!==4||!a.every(x=>Number.isInteger(x)&&x>=0)||!(a[0]<=a[1]&&a[1]<=a[2]&&a[2]<=a[3]))throw Error("Некорректный диапазон пары "+i+"–"+j);}
+ if(p.measured!==undefined){if(!Array.isArray(p.measured))throw Error("Некорректные позиционные измерения.");for(const m of p.measured){if(!Number.isInteger(m.anchor)||!["green","yellow"].includes(m.zone)||!Array.isArray(m.notes)||!Array.isArray(m.fingers)||m.notes.length!==m.fingers.length||m.notes.length<2||m.notes.length>5||!m.notes.every((n,i)=>Number.isInteger(n)&&(!i||n>m.notes[i-1]))||!m.fingers.every((n,i)=>F.includes(n)&&(!i||n>m.fingers[i-1])))throw Error("Некорректное позиционное измерение.");}}
+ return p;
+}
+function within(n,r){return n>=r[0]&&n<=r[1]}
+function pair(p,f,g,d,green){const a=p.pairs[String(f)+g];return d>=a[green?1:0]&&d<=a[green?2:3]}
+function finger(p,n,f,c,green){if(!within(n,green?p.green:p.yellow))return false;if(f===3)return n===c;return f<3?pair(p,f,3,c-n,green):pair(p,3,f,n-c,green)}
+function map(p){return Array.from({length:p.yellow[1]-p.yellow[0]+1},(_,i)=>{const n=i+p.yellow[0];const g=F.filter(f=>Ds.some(c=>finger(p,n,f,c,true)));const y=F.filter(f=>!g.includes(f)&&Ds.some(c=>finger(p,n,f,c,false)));return {n,g,y}})}
+function simultaneous(p,notes,anchor=null){const ns=[...new Set(notes)].sort((a,b)=>a-b);if(!ns.length)return {zone:"empty",solutions:[]};if(ns.length>5||ns.some(n=>!within(n,p.yellow)))return {zone:"unknown",solutions:[]};
+ const measured=p.measured?.find(m=>m.anchor===anchor&&m.notes.length===ns.length&&m.notes.every((n,i)=>n===ns[i])&&(m.zone!=="green"||ns.every(n=>within(n,p.green))));if(measured)return {zone:measured.zone,measured:true,solutions:[{center:0,fingers:measured.fingers}]};
+ for(const green of [true,false]){
+ const solutions=[];
+ for(const c of Ds){function visit(a){if(a.length===ns.length){solutions.push({center:c,fingers:a});return}const k=a.length;for(const f of F){if(k&&f<=a[k-1])continue;if(!finger(p,ns[k],f,c,green))continue;if(!a.every((g,j)=>pair(p,g,f,ns[k]-ns[j],green)))continue;visit([...a,f])}}visit([])}
+ if(solutions.length)return {zone:green?"green":"yellow",solutions};
+ }return {zone:"unknown",solutions:[]};
+}
+</script><script>"use strict";
+const Q=1000000, round=x=>Math.round(x*Q)/Q;
+const child=(n,key)=>Array.from(n.children||[]).find(x=>x.localName===key);
+const kids=(n,key)=>Array.from(n.children||[]).filter(x=>x.localName===key);
+const val=(n,key,d="")=>child(n,key)?.textContent?.trim()??d;
+function xml(text){const d=new DOMParser().parseFromString(text,"application/xml");if(d.querySelector("parsererror"))throw Error("Некорректный XML.");return d}
+function parseScore(text){
+ const d=xml(text),root=d.documentElement;if(root.localName!=="score-partwise")throw Error("Поддерживается MusicXML score-partwise.");
+ const labels=new Map(kids(child(root,"part-list")||{},"score-part").map(x=>[x.getAttribute("id"),val(x,"part-name")]));
+ const tracks=new Map(),warnings=new Set();let id=0;
+ for(const part of kids(root,"part")){let division=1,base=0;const partId=part.getAttribute("id"),ties=new Map();
+  for(const measure of kids(part,"measure")){let cursor=0,max=0,last=new Map();
+   for(const node of Array.from(measure.children)){
+    const k=node.localName;
+    if(k==="attributes"){const v=Number(val(node,"divisions",division));if(v>0)division=v;continue}
+    if(k==="backup"||k==="forward"){cursor=round(cursor+(k==="backup"?-1:1)*Number(val(node,"duration",0))/division);max=Math.max(max,cursor);continue}
+    if(k!=="note")continue;
+    if(child(node,"grace")){warnings.add("Форшлаги без длительности не анализируются.");continue}
+    const duration=round(Number(val(node,"duration",0))/division),voice=val(node,"voice","1"),staff=val(node,"staff","1"),key=staff+"|"+voice;
+    if(!Number.isFinite(duration)||duration<0)throw Error("Некорректная длительность.");
+    const chord=!!child(node,"chord"),onset=chord?(last.get(key)??cursor):cursor;
+    if(!chord){last.set(key,onset);cursor=round(cursor+duration)}max=Math.max(max,cursor,onset+duration);
+    if(child(node,"rest"))continue;const pitch=child(node,"pitch");if(!pitch){warnings.add("Невысотные ноты пропущены.");continue}
+    const pitchClass={C:0,D:2,E:4,F:5,G:7,A:9,B:11}[val(pitch,"step")],midi=(Number(val(pitch,"octave"))+1)*12+pitchClass+Number(val(pitch,"alter",0));
+    if(!Number.isInteger(midi)||midi<21||midi>108){warnings.add("Ноты вне 88 клавиш или микроинтервалы пропущены.");continue}
+    const trackId=partId+":"+staff;if(!tracks.has(trackId))tracks.set(trackId,{id:trackId,label:(labels.get(partId)||partId)+" · стан "+staff,notes:[]});
+    const note={id:++id,t:round(base+onset),e:round(base+onset+duration),p:midi,measure:measure.getAttribute("number")||"",voice};
+    const types=new Set(kids(node,"tie").map(x=>x.getAttribute("type")));for(const a of kids(child(node,"notations")||{},"tied"))types.add(a.getAttribute("type"));
+    const tieKey=key+"|"+midi,prev=ties.get(tieKey);
+    if(types.has("stop")&&prev){prev.e=Math.max(prev.e,note.e);if(!types.has("start"))ties.delete(tieKey);continue}
+    if(types.has("stop")&&!prev)warnings.add("Один или несколько обрывов лиг обработаны как отдельные атаки.");
+    tracks.get(trackId).notes.push(note);if(types.has("start"))ties.set(tieKey,note);
+   }
+   base=round(base+max);
+  }
+ }
+ if(!tracks.size)throw Error("Не найдено нот на клавиатуре.");return {tracks:[...tracks.values()],warnings:[...warnings]};
+}
+async function unzipMxl(buffer){
+ const a=new Uint8Array(buffer),v=new DataView(buffer);let end=-1;
+ for(let i=a.length-22;i>=Math.max(0,a.length-65557);i--)if(v.getUint32(i,true)===0x06054b50&&i+22+v.getUint16(i+20,true)===a.length){end=i;break}
+ if(end<0)throw Error("Не найден каталог MXL.");const count=v.getUint16(end+10,true);let pos=v.getUint32(end+16,true);const entries=new Map();
+ for(let i=0;i<count;i++){if(pos+46>a.length||v.getUint32(pos,true)!==0x02014b50)throw Error("Повреждён MXL.");const flags=v.getUint16(pos+8,true),method=v.getUint16(pos+10,true),size=v.getUint32(pos+20,true),raw=v.getUint32(pos+24,true),nl=v.getUint16(pos+28,true),extra=v.getUint16(pos+30,true),comment=v.getUint16(pos+32,true),off=v.getUint32(pos+42,true);const path=new TextDecoder().decode(a.slice(pos+46,pos+46+nl));entries.set(path,{flags,method,size,raw,off});pos+=46+nl+extra+comment}
+ async function read(path){const z=entries.get(path);if(!z||z.flags&1||z.raw>20*1024*1024||z.off+30>a.length||v.getUint32(z.off,true)!==0x04034b50)throw Error("Недоступный файл в MXL: "+path);const st=z.off+30+v.getUint16(z.off+26,true)+v.getUint16(z.off+28,true);if(st+z.size>a.length)throw Error("Повреждён MXL.");const data=a.slice(st,st+z.size);let out;
+ if(z.method===0)out=data;else if(z.method===8){if(typeof DecompressionStream==="undefined")throw Error("Браузер не поддерживает MXL. Открой в Chrome или используй MusicXML.");out=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer())}else throw Error("Неподдерживаемое сжатие MXL.");if(out.length!==z.raw)throw Error("Неверная длина файла MXL.");return new TextDecoder().decode(out)}
+ let path;if(entries.has("META-INF/container.xml")){const d=xml(await read("META-INF/container.xml"));path=Array.from(d.getElementsByTagName("*")).find(n=>n.localName==="rootfile")?.getAttribute("full-path")}
+ path=path||[...entries.keys()].find(n=>/\.(musicxml|xml)$/i.test(n)&&!n.startsWith("META-INF/"));if(!path)throw Error("В MXL нет нотного файла.");return read(path);
+}
+function groupNotes(notes){
+ const sorted=[...notes].sort((a,b)=>a.t-b.t||a.p-b.p||a.id-b.id),groups=[];
+ for(const n of sorted){if(!groups.length||groups.at(-1).t!==n.t)groups.push({t:n.t,att:[],active:[],hold:[]});groups.at(-1).att.push(n)}
+ let active=[];for(let i=0;i<groups.length;i++){const g=groups[i];active=active.filter(n=>n.e>g.t+1e-8);g.hold=[...new Set(active.map(n=>n.p))].sort((a,b)=>a-b);active.push(...g.att);g.active=[...new Set(active.map(n=>n.p))].sort((a,b)=>a-b);const next=groups[i+1]?.t??Infinity;g.carry=[...new Set(active.filter(n=>n.e>next+1e-8).map(n=>n.p))].sort((a,b)=>a-b)}
+ return groups
+}
+function heat(notes){const h=new Map();for(const n of notes)h.set(n.p,(h.get(n.p)||0)+1);return [...h].sort((a,b)=>b[1]-a[1]||a[0]-b[0])}
+function signature(groups,i,len,relative){
+ const start=groups[i].t,anchor=Math.min(...groups[i].att.map(n=>n.p));return groups.slice(i,i+len).map(g=>[round(g.t-start),g.att.map(n=>[(relative?n.p-anchor:n.p),round(n.e-n.t)]).sort((a,b)=>a[0]-b[0]||a[1]-b[1])]);
+}
+function repeats(groups){
+ const seeds=new Map();for(let i=0;i<groups.length;i++){let len=0,n=0;while(i+len<groups.length&&n<4)n+=groups[i+len++].att.length;if(n<4)continue;const sig=JSON.stringify(signature(groups,i,len,true));if(!seeds.has(sig))seeds.set(sig,{len,starts:[]});seeds.get(sig).starts.push(i)}
+ const found=[];for(const seed of seeds.values()){if(seed.starts.length<2)continue;
+ // Extend one canonical seed against all non-overlapping occurrences. Keep maximal common pattern.
+ const first=seed.starts[0],others=seed.starts.filter(x=>x>=first+seed.len);if(!others.length)continue;
+ let len=seed.len,starts=[first,...others];while(starts.every((x,j)=>x+len<groups.length&&(j===0||x>=starts[j-1]+len+1))){const sig=JSON.stringify(signature(groups,first,len+1,true));if(!starts.every(x=>JSON.stringify(signature(groups,x,len+1,true))===sig))break;len++}
+ const nonoverlap=[];for(const x of starts)if(!nonoverlap.length||x>=nonoverlap.at(-1)+len)nonoverlap.push(x);if(nonoverlap.length<2)continue;
+ const p0=Math.min(...groups[first].att.map(n=>n.p));found.push({len,attacks:groups.slice(first,first+len).reduce((a,g)=>a+g.att.length,0),occ:nonoverlap.map(i=>({i,shift:Math.min(...groups[i].att.map(n=>n.p))-p0}))})
+ }
+ // Prefer long repeated material; retain disjoint occurrences for a simple non-conflicting repeat map.
+ found.sort((a,b)=>b.attacks-a.attacks||b.occ.length-a.occ.length||a.occ[0].i-b.occ[0].i);const claimed=new Set(),out=[];
+ for(const r of found){const occ=r.occ.filter(o=>Array.from({length:r.len},(_,j)=>o.i+j).every(i=>!claimed.has(i)));if(occ.length<2)continue;const baseline=occ[0].shift;const item={...r,id:out.length+1,occ:occ.map(o=>({i:o.i,shift:o.shift-baseline}))};out.push(item);for(const o of occ)for(let j=0;j<r.len;j++)claimed.add(o.i+j)}
+ return out;
+}
+function configs(p,g,c){
+ const ns=g.active.map(n=>n-c);if(!ns.length||ns.length>5||ns.some(n=>!within(n,p.yellow)))return [];
+ const result=[];
+ function add(fs,d,measured=false,forceZone=null){const green=forceZone?forceZone==="green":ns.every((n,i)=>finger(p,n,fs[i],d,true))&&fs.every((f,i)=>fs.slice(0,i).every((a,j)=>pair(p,a,f,ns[i]-ns[j],true)));
+ const fOf=new Map(g.active.map((n,i)=>[n,fs[i]])),greenN=green?g.att.length:0,mid=green?g.att.filter(n=>[2,3,4].includes(fOf.get(n.p))).length:0,blackMid=g.att.filter(n=>black(n.p)&&[2,3,4].includes(fOf.get(n.p))).length;
+ result.push({c,green:greenN,mid,blackMid,measured,fOf});
+ }
+ const measured=p.measured?.find(m=>m.anchor===c&&m.notes.length===ns.length&&m.notes.every((n,i)=>n===ns[i]));if(measured)add(measured.fingers,0,true,measured.zone);
+ for(const d of Ds){function visit(fs){if(fs.length===ns.length){add(fs,d);return}const k=fs.length;for(const f of F){if(k&&f<=fs[k-1]||!finger(p,ns[k],f,d,false)||!fs.every((a,j)=>pair(p,a,f,ns[k]-ns[j],false)))continue;visit([...fs,f])}}visit([])}
+ const uniq=new Map();for(const x of result){const k=[...x.fOf.values()].join(",");const prev=uniq.get(k);if(!prev||x.green>prev.green||x.green===prev.green&&x.measured)uniq.set(k,x)}return [...uniq.values()]
+}
+function candidates(p,groups){return groups.map(g=>{const lo=Math.max(21,Math.max(...g.active)-p.yellow[1]),hi=Math.min(108,Math.min(...g.active)-p.yellow[0]),out=[];for(let c=lo;c<=hi;c++)out.push(...configs(p,g,c));return out})}
+function bestRoute(groups,cs,weights,targets=new Map()){
+ let states=[{c:null,carry:new Map(),score:0,prev:null,step:null}];
+ for(let i=0;i<groups.length;i++){const g=groups[i],next=new Map();
+  for(const x of cs[i]){const matches=states.filter(s=>g.hold.every(n=>s.c===x.c&&s.carry.get(n)===x.fOf.get(n)));
+   for(const s of matches){const move=s.c!==null&&s.c!==x.c,match=targets.get(i)===x.c,score=s.score+x.green+weights.mid*x.mid+weights.black*x.blackMid+(match?weights.repeat*g.att.length:0)-(move?weights.move:0);
+    const carry=new Map(g.carry.map(n=>[n,x.fOf.get(n)])),key=x.c+"|"+[...carry.values()].join(","),z={c:x.c,carry,score,prev:s,step:{c:x.c,green:x.green,mid:x.mid,blackMid:x.blackMid,measured:x.measured,unknown:false}};if(!next.has(key)||next.get(key).score<score)next.set(key,z)
+   }
+  }
+  if(!next.size){const s=states.reduce((a,b)=>a.score>=b.score?a:b);next.set("unknown",{c:null,carry:new Map(),score:s.score-10000*g.att.length,prev:s,step:{c:null,green:0,mid:0,blackMid:0,unknown:true,reason:cs[i].length?"Нет совместимого продолжения удержаний":"Нет подходящей конфигурации в модели"}})}
+  states=[...next.values()]
+ }
+ let s=states.reduce((a,b)=>a.score>=b.score?a:b),score=s.score;const steps=[];while(s.step){steps.push(s.step);s=s.prev}steps.reverse();
+ const bricks=[];let green=0,mid=0,blackMid=0,unknown=0,total=0,moves=0,last=null;for(let i=0;i<steps.length;i++){const x=steps[i],g=groups[i],n=g.att.length;total+=n;green+=x.green;mid+=x.mid;blackMid+=x.blackMid;if(x.unknown)unknown+=n;
+ if(!bricks.length||bricks.at(-1).c!==x.c){if(last!==null&&x.c!==null&&last!==x.c)moves++;bricks.push({c:x.c,start:i,end:i,n:0,green:0,mid:0});}const b=bricks.at(-1);b.end=i;b.n+=n;b.green+=x.green;b.mid+=x.mid;if(x.c!==null)last=x.c;
+ }
+ return {steps,bricks,score,total,green,mid,blackMid,unknown,moves,positions:new Set(steps.map(x=>x.c).filter(x=>x!==null)).size}
+}
+function repeatTargets(reps,route){const out=new Map();for(const r of reps){const first=r.occ[0];for(const o of r.occ)for(let j=0;j<r.len;j++){const c=route.steps[first.i+j]?.c;if(c!==null&&c!==undefined)out.set(o.i+j,c+o.shift)}}return out}
+function agreement(reps,route){let yes=0,total=0;for(const r of reps){const first=r.occ[0];for(const o of r.occ.slice(1))for(let j=0;j<r.len;j++){total++;const a=route.steps[first.i+j]?.c,b=route.steps[o.i+j]?.c;if(a!==null&&b===a+o.shift)yes++}}return {yes,total}}
+function analyze(p,notes,weights){const groups=groupNotes(notes),reps=repeats(groups),cs=candidates(p,groups);if(!groups.length)throw Error("Нет атак.");const baseline=bestRoute(groups,cs,{...weights,repeat:0});const target=repeatTargets(reps,baseline);const routes=[{label:"С учётом повторов",...bestRoute(groups,cs,weights,target)},{label:"Без приоритета повторов",...baseline},{label:"Больше зелёных",...bestRoute(groups,cs,{...weights,move:0.25},target)}];routes.forEach(r=>r.repeat=agreement(reps,r));return {groups,reps,heat:heat(notes),routes,candidateCounts:cs.map(a=>new Set(a.map(x=>x.c)).size)}}
+</script><script>const el=id=>document.getElementById(id);
+let profile=DEFAULT_PROFILE,score=null,data=null,track=null,fileName="",activeRoute=0,activeBrick=0,usedWeights=null;
+function status(s,bad=false){el("status").textContent=s;el("status").className=bad?"error":""}
+function reset(){data=null;el("output").classList.add("hide");el("export").disabled=true}
+function info(){el("profileInfo").textContent=profile?profile.name+" · "+(profile.green[1]-profile.green[0])+"/"+(profile.yellow[1]-profile.yellow[0])+" полутонов":"Загрузи индивидуальный профиль";el("run").disabled=!profile||!score}
+const make=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt!==undefined)x.textContent=txt;if(cls)x.className=cls;return x};
+function cell(tr,value,cls){tr.append(make("td",value,cls))}
+el("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;reset();score=null;info();status("Читаю нотный массив…");try{if(f.size>20*1024*1024)throw Error("Файл больше 20 МБ.");const text=/\.mxl$/i.test(f.name)?await unzipMxl(await f.arrayBuffer()):await f.text();score=parseScore(text);fileName=f.name;el("track").replaceChildren();for(const t of score.tracks){const o=make("option",t.label+" · "+t.notes.length+" атак");o.value=t.id;el("track").append(o)}el("track").disabled=false;status(f.name+" — "+score.tracks.length+" нотных станов. Выбери стан правой руки.");el("warnings").textContent=score.warnings.join(" ");}catch(err){status(err.message,true)}info()};
+el("profileFile").onchange=async e=>{try{profile=validate(JSON.parse(await e.target.files[0].text()));reset();status("Индивидуальный профиль загружен.");info()}catch(err){status(err.message,true)}};
+el("track").onchange=()=>reset();
+function weights(){const w={};for(const k of ["move","mid","black","repeat"]){w[k]=Number(el(k).value);if(!Number.isFinite(w[k])||w[k]<0||w[k]>100)throw Error("Некорректный вес: "+k)}return w}
+el("run").onclick=()=>{reset();el("run").disabled=true;status("Считаю тепловую карту, повторы и позиции…");setTimeout(()=>{try{track=score.tracks.find(x=>x.id===el("track").value);usedWeights=weights();data=analyze(profile,track.notes,usedWeights);activeRoute=0;activeBrick=0;renderAll();status("Готово: "+track.notes.length+" атак, "+data.groups.length+" групп.");}catch(err){status(err.message,true)}finally{info()}},20)};
+const pc=(n,d)=>d?Math.round(n/d*100)+"%":"—";
+function metric(label,value){const d=make("div",undefined,"metric");d.append(make("div",label,"muted"),make("strong",value));return d}
+function renderAll(){el("output").classList.remove("hide");el("export").disabled=false;const table=el("routeTable"),sel=el("route");table.replaceChildren();sel.replaceChildren();
+ for(const [i,r] of data.routes.entries()){const tr=make("tr");for(const v of [r.label,pc(r.green,r.total),pc(r.total-r.green-r.unknown,r.total),pc(r.mid,r.total),r.positions+" / "+r.moves,r.repeat.yes+" / "+r.repeat.total,r.unknown])cell(tr,v);table.append(tr);const o=make("option",r.label);o.value=i;sel.append(o)}sel.value=0;
+ const h=el("heat");h.replaceChildren();for(const [n,count] of data.heat){const line=make("div",undefined,"heat"),bar=make("div",undefined,"bar"),inner=make("i");inner.style.width=count/data.heat[0][1]*100+"%";bar.append(inner);line.append(make("span",name(n)),bar,make("span",count));h.append(line)}
+ const re=el("reps");re.replaceChildren();if(!data.reps.length)re.append(make("p","Повторов от четырёх атак не найдено.","muted"));for(const r of data.reps){const d=make("div");d.append(make("strong","R"+r.id+" · "+r.attacks+" атак"),make("div",r.occ.map(o=>"группа "+(o.i+1)+(o.shift?" (сдвиг "+(o.shift>0?"+":"")+o.shift+")":" (точный)")).join("; "),"muted"));re.append(d)}renderRoute();
+}
+el("route").onchange=()=>{activeRoute=Number(el("route").value);activeBrick=0;renderRoute()};
+function renderRoute(){const r=data.routes[activeRoute];el("metrics").replaceChildren(metric("Комфортные атаки",pc(r.green,r.total)),metric("Комфорт 2–3–4",pc(r.mid,r.total)),metric("Уникальные позиции",r.positions),metric("Смены позиции",r.moves));
+ const time=el("timeline");time.replaceChildren();for(const [i,b] of r.bricks.entries()){const x=make("button",undefined,"block"+(b.c===null?" unknown":"")+(i===activeBrick?" selected":""));x.style.width=Math.max(65,Math.min(190,b.n*6))+"px";x.append(make("strong",b.c===null?"?":name(b.c)),make("small",b.n+" атак"));x.onclick=()=>{activeBrick=i;renderRoute();el("groups").querySelector('[data-group="'+b.start+'"]')?.scrollIntoView({block:"nearest"})};time.append(x)}
+ const pat=new Map();for(const p of data.reps)for(const o of p.occ)for(let j=0;j<p.len;j++)pat.set(o.i+j,"R"+p.id+(o.shift?" Δ"+o.shift:""));const body=el("groups");body.replaceChildren();const b=r.bricks[activeBrick];
+ for(const [i,g] of data.groups.entries()){const s=r.steps[i],tr=make("tr");tr.dataset.group=i;if(b&&i>=b.start&&i<=b.end)tr.className="focus";cell(tr,i+1);cell(tr,g.att[0].measure);cell(tr,g.t);cell(tr,g.att.map(n=>name(n.p)).join(" + "));cell(tr,g.hold.map(name).join(", ")||"—");cell(tr,s.c===null?"—":name(s.c));cell(tr,s.unknown?s.reason:s.green===g.att.length?"Зелёная":"Жёлтая",s.unknown?"unknown":s.green===g.att.length?"green":"yellow");cell(tr,data.candidateCounts[i]);cell(tr,pat.get(i)||"—");body.append(tr)}showBrick(r,b)
+}
+function showBrick(r,b){const k=el("keyboard");k.replaceChildren();if(!b)return;el("brickInfo").textContent="Кирпичик "+(activeBrick+1)+": группы "+(b.start+1)+"–"+(b.end+1)+", "+b.n+" атак, "+b.green+" зелёных, "+b.mid+" комфортных 2–3–4.";if(b.c===null)return;
+ const used=new Map();for(let i=b.start;i<=b.end;i++)for(const n of data.groups[i].att)used.set(n.p,(used.get(n.p)||0)+1);
+ for(const d of map(profile)){const midi=b.c+d.n;if(midi<21||midi>108)continue;const div=make("div",undefined,"key "+(within(d.n,profile.green)?"green":"yellow")+(black(midi)?" black":"")+(d.n===0?" center":""));div.append(make("strong",name(midi)),make("div",d.g.join("·")||d.y.join("·")||"—"),make("small",used.get(midi)?used.get(midi)+" атак":""));k.append(div)}
+}
+el("export").onclick=()=>{if(!data)return;const r=data.routes[activeRoute];const payload={source:fileName,track:track.label,profile:{name:profile.name,green:profile.green,yellow:profile.yellow},experimentalWeights:usedWeights,warnings:score.warnings,heat:data.heat,repeats:data.reps,routes:data.routes.map(({steps,...summary})=>summary),selectedRoute:r.label,groups:data.groups.map((g,i)=>({time:g.t,attacks:g.att.map(n=>({pitch:n.p,end:n.e,measure:n.measure})),holds:g.hold,position:r.steps[i].c,green:r.steps[i].green,mid:r.steps[i].mid,diagnostic:r.steps[i].reason??null,candidatePositions:data.candidateCounts[i]}))};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"})),a=make("a");a.href=url;a.download="Play12-bricks-report.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
+info();
+</script></body></html>
