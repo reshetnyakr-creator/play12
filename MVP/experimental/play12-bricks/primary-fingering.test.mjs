@@ -11,7 +11,7 @@ import {assignPrimaryFingering,auditPrimaryFingering} from './primary-fingering.
 const library=primaryLibrary();
 const model={reach:(c,n,f)=>c==null?null:'GREEN',pose:()=>({ok:true,zone:'GREEN'})};
 const reject=(key,finger)=>({...model,reach:(c,n,f)=>n===key&&f===finger?null:model.reach(c,n,f)});
-function setup(items,{hand='R',cuts=[],centers,physical=model,chosen,lib=library}={}){
+function setup(items,{hand='R',cuts=[],centers,physical=model,chosen,lib=library,rules}={}){
   let id=0;
   const groups=items.map((keys,t)=>({t,att:[keys].flat().map(entry=>({
     id:++id,p:entry.key??entry,e:t+(entry.duration??1),voice:entry.voice??'1'
@@ -31,7 +31,7 @@ function setup(items,{hand='R',cuts=[],centers,physical=model,chosen,lib=library
   const preliminary=analyzeBrickTransitions({hand,groups:ms.groups,routes:ms.routes,
     frame:{outer:[-15,15],reachableOffsets:Array.from({length:31},(_,i)=>i-15)}});
   const transitions=beginnerTransitionMap(preliminary);
-  const settings={ms,transitions,physical,library:lib};
+  const settings={ms,transitions,physical,library:lib,rules};
   const primary=assignPrimaryFingering(settings);
   const before=JSON.stringify(primary);
   const audit=auditPrimaryFingering({...settings,primary:Object.freeze(primary)});
@@ -238,4 +238,83 @@ test('MS07 cannot use dynamic frames to override an occupied higher-priority fin
   assert.equal(arp.chosen,null);
   assert(arp.attempts.some(t=>t.check.filter==='F02'&&t.check.reasons.some(x=>x.code==='FINGER_BUSY')));
   assert.equal(r.audit.summary.byCategory.PHYSICAL.findings,0);
+});
+
+const heldSpecialProfile={
+  hand:'right',green:[-5,4],yellow:[-7,5],
+  pairs:{12:[2,2,9,11],13:[2,2,11,12],14:[2,2,14,14],15:[2,5,12,14],23:[2,2,4,5],
+    24:[2,4,5,7],25:[4,5,9,9],34:[2,2,4,5],35:[2,4,7,7],45:[2,2,2,4]}
+};
+const heldRules={octave:true,dynamicMS07:true,dynamicHolds:true};
+
+test('held octave admits a joint pose and exact release in both hands; baseline still rejects',()=>{
+  for(const hand of ['R','L']){
+    const mirror=n=>hand==='R'?n:132-n;
+    const items=[[{key:mirror(59),duration:4},mirror(64),{key:mirror(71),duration:4}],
+      mirror(62),mirror(64),mirror(62),mirror(64)];
+    const physical=makePrimaryGeometry({...heldSpecialProfile,hand:hand==='R'?'right':'left'},hand);
+    const chosen=[['MS05',0,0],['MS08',1,4]];
+    const opts={centers:[66],hand,physical,chosen};
+    const base=setup(items,{...opts,rules:{...heldRules,dynamicHolds:false}});
+    assert.deepEqual(fingers(base).slice(3),[null,null,null,null]);
+    const fixed=setup(items,{...opts,rules:heldRules});
+    assert.deepEqual(fingers(fixed).slice(3),[2,3,2,3]);
+    const accepted=fixed.primary.decisions.at(-1).attempts.find(a=>a.check.ok);
+    assert(accepted.check.poses.some(p=>p.evidence==='HELD_CONTACT_JOINT_MODEL'));
+    assert(accepted.check.poses.some(p=>p.evidence==='AT_SUPPORT_RELEASE'));
+    assert.equal(fixed.audit.summary.byCategory.PHYSICAL.findings,0);
+    assert.equal(fixed.primary.attacks[6].positionCenter,66);
+  }
+});
+
+test('unsupported neutral reach stays rejected and real pair limits remain in force',()=>{
+  const geometry=makePrimaryGeometry(heldSpecialProfile,'R');
+  const pair=[{key:59,finger:1},{key:64,finger:3},{key:71,finger:5}];
+  const support=pair.filter(n=>n.finger!==3);
+  assert(!geometry.pose(66,pair).ok);
+  assert.equal(geometry.pose(66,pair,{support}).zone,'YELLOW');
+  const tooSmall=makePrimaryGeometry({...heldSpecialProfile,pairs:{...heldSpecialProfile.pairs,35:[2,4,6,6]}},'R');
+  assert(!tooSmall.pose(66,pair,{support}).ok);
+  assert(!geometry.pose(66,[{key:59,finger:1},{key:64,finger:5},{key:71,finger:3}],{support}).ok);
+});
+
+test('MS05 SE02 needs exact personal evidence and remains a separate selection',()=>{
+  const items=[[62,64,74],69];
+  const chosen=[['MS05',0,0],['MS12',1,1]];
+  const profile=capability=>({...heldSpecialProfile,specialExecution:{SE02:capability}});
+  const confirmed={confirmed:true,hand:'right',keys:[[62,64]]};
+  const rules={...heldRules,specialExecution:true};
+  const opts={chosen,rules,cuts:[1],centers:[69,70]};
+  const unknown=setup(items,{...opts,physical:makePrimaryGeometry(profile(undefined),'R')});
+  const required=unknown.primary.specialExecution[0];
+  const candidate=required.options.find(o=>o.code==='SE02'&&o.state==='NEEDS_VERIFICATION');
+  assert(candidate.reasons.some(r=>r.code==='INDIVIDUAL_DOUBLE_THUMB_UNCONFIRMED'));
+  const denied=setup(items,{...opts,physical:makePrimaryGeometry(profile({...confirmed,confirmed:false}),'R')});
+  assert(denied.primary.specialExecution[0].rejected.some(r=>r.reason==='INDIVIDUAL_DOUBLE_THUMB_DENIED'));
+  const result=setup(items,{...opts,physical:makePrimaryGeometry(profile(confirmed),'R')});
+  const group=result.primary.specialExecution[0];
+  const option=group.options.find(o=>o.code==='SE02'&&o.state==='VERIFIED');
+  assert.deepEqual(option.attacks.map(a=>[a.key,a.finger]),[[62,1],[64,1],[74,5]]);
+  assert.deepEqual(fingers(result).slice(0,3),[null,null,null]);
+  assert.equal(result.audit.boundaryCategories.AWAITING_ADAPTATION,1);
+  const primaryBefore=JSON.stringify(result.primary);
+  const selected=auditPrimaryFingering({...result.settings,primary:result.primary,selections:{[group.structureId]:option.id}});
+  assert.equal(selected.boundaryCategories.CONFIRMED_SPECIAL,1);
+  assert.equal(selected.summary.assigned,1);
+  assert.equal(JSON.stringify(result.primary),primaryBefore);
+  const unapproved=auditPrimaryFingering({...unknown.settings,primary:unknown.primary,selections:{[group.structureId]:candidate.id}});
+  assert(unapproved.selectionResults[0].selectionRejected);
+  assert.equal(unapproved.boundaryCategories.CONFIRMED_SPECIAL,0);
+});
+
+test('SE01 proposes separate provisional timings, never silently accepts unconfirmed timing or rewrites canonical ties',()=>{
+  const result=setup([[62,64,74],69],{chosen:[['MS05',0,0],['MS12',1,1]],
+    centers:[69],physical:makePrimaryGeometry(heldSpecialProfile,'R'),rules:{...heldRules,specialExecution:true}});
+  const group=result.primary.specialExecution[0];
+  const drafts=group.options.filter(o=>o.code==='SE01');
+  assert(drafts.length);
+  assert(drafts.every(o=>o.state==='NEEDS_VERIFICATION'&&o.validation.ok&&
+    o.reasons.some(r=>r.code==='ARPEGGIATION_ORDER_AND_TIMING_UNCONFIRMED')));
+  assert(drafts.every(o=>new Set(o.attacks.map(a=>a.onset)).size===3));
+  assert(result.primary.attacks.slice(0,3).every(n=>n.onset===0&&n.end===1&&n.finger==null));
 });

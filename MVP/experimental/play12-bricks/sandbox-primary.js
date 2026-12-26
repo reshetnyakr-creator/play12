@@ -1,22 +1,27 @@
 const Primary=globalThis.Play12BrickPrimary;
 let primaryResult=null, primaryAudit=null, primaryIssues=new Map();
+let primarySettings=null, primarySelections={};
 const primaryFingerToggle=()=>el('principalFingers').checked;
 const primaryIssueToggle=()=>el('principalIssues').checked;
 const primaryCategory={PHYSICAL:'Физическое нарушение',PEDAGOGY:'Педагогическое отклонение',COMFORT:'Жёлтая зона',
   UNASSIGNED:'Без назначения',SPECIAL_EXECUTION:'Требуется особое исполнение',TRANSITION:'Переход требует проверки'};
 function analyzePrimary() {
   trReport=Primary.beginnerTransitionMap(trReport);
-  const settings={ms:msReport,transitions:trReport,physical:Primary.makePrimaryGeometry(profile,msReport.hand),
+  primarySelections={};
+  primarySettings={ms:msReport,transitions:trReport,physical:Primary.makePrimaryGeometry(profile,msReport.hand),
     library:Primary.library,patterns:data.reps};
-  primaryResult=Primary.assignPrimaryFingering(settings);
-  primaryAudit=Primary.auditPrimaryFingering({...settings,primary:primaryResult});
+  primaryResult=Primary.assignPrimaryFingering(primarySettings);
+  refreshPrimaryAudit();
+  el('principalDetail').textContent='Выберите атаку на нотной карте.';
+  el('principalLookup').value='';
+}
+function refreshPrimaryAudit(){
+  primaryAudit=Primary.auditPrimaryFingering({...primarySettings,primary:primaryResult,selections:primarySelections});
   primaryIssues=new Map();
   for(const f of primaryAudit.findings)for(const id of f.attackIds){
     if(!primaryIssues.has(id))primaryIssues.set(id,[]);
     primaryIssues.get(id).push(f);
   }
-  el('principalDetail').textContent='Выберите атаку на нотной карте.';
-  el('principalLookup').value='';
   renderPrimarySummary();
 }
 function renderPrimarySummary(){
@@ -35,11 +40,48 @@ function showPrimaryAttack(id,scrollToPanel=false){
   box.replaceChildren(make('strong','Атака '+id+' · '+name(n.key)+' · '+n.brickId+' · '+n.type),
     make('p',n.finger==null?'Без назначения · '+n.reason:'Палец '+n.finger+' · '+n.zone+' · '+n.source),
     make('p',issues.map(i=>primaryCategory[i.category]).filter((v,i,a)=>a.indexOf(v)===i).join(' · ')||'Замечаний нет.'));
+  const special=primaryResult.specialExecution.find(s=>s.structureId===n.structureId);
+  if(special)renderSpecialExecution(box,special,n.id);
   const json=make('details');json.open=true;
-  json.append(make('summary','Фильтры, кандидаты и замечания'),make('pre',JSON.stringify({attack:n,decision,issues},null,2)));
+  json.append(make('summary','Фильтры, кандидаты и замечания'),make('pre',JSON.stringify({attack:n,decision,issues,special},null,2)));
   box.append(json);
   el('principalLookup').value=id;
   if(scrollToPanel)box.scrollIntoView({block:'nearest'});
+}
+function renderSpecialExecution(box,special,attackId){
+  const warning=make('p',special.warning);
+  warning.className='specialWarning';
+  warning.setAttribute('role','status');
+  box.append(warning);
+  const selection=primaryAudit.selectionResults.find(s=>s.structureId===special.structureId);
+  const labels={VERIFIED:'Проверено по модели',NEEDS_VERIFICATION:'Требует проверки',REJECTED:'Отклонено'};
+  for(const option of special.options.filter(o=>o.state!=='REJECTED')){
+    const row=make('div');
+    row.className='specialOption';
+    row.append(make('strong',option.code+' · '+labels[option.state]),
+      make('p',option.attacks.map(a=>name(a.key)+' ('+a.finger+')').join(' → ')));
+    if(option.state==='VERIFIED'){
+      const chosen=selection?.status==='SPECIAL_SELECTED'&&selection.requested===option.id;
+      const button=make('button',chosen?'Отменить выбор':'Выбрать вариант');
+      button.onclick=()=>{
+        if(chosen)delete primarySelections[special.structureId];
+        else primarySelections[special.structureId]=option.id;
+        refreshPrimaryAudit();
+        if(primaryAudit.selectionResults.some(s=>s.selectionRejected)){
+          delete primarySelections[special.structureId];
+          refreshPrimaryAudit();
+          showPrimaryAttack(attackId);
+          el('principalDetail').append(make('p','Вариант несовместим с выбранными адаптациями.'));
+          return;
+        }
+        renderScore(data.routes[activeRoute]);
+        showPrimaryAttack(attackId);
+      };
+      row.append(button);
+    }
+    box.append(row);
+  }
+  if(!special.options.some(o=>o.state==='VERIFIED'))box.append(make('p','Проверенных вариантов пока нет.'));
 }
 function renderPrimaryNotes(svg,scroll){
   if(activeRoute!==0||!primaryResult)return;
@@ -58,6 +100,13 @@ function renderPrimaryNotes(svg,scroll){
     const x=Number(rect.getAttribute('x')),y=Number(rect.getAttribute('y'));
     const w=Number(rect.getAttribute('width'));
     const problems=primaryIssues.get(n.id)??[];
+    const special=primaryResult.specialExecution.find(s=>s.structureId===n.structureId);
+    if(special){
+      rect.setAttribute('data-special-execution','true');
+      rect.append(sv('title',{},special.warning));
+      labels.append(sv('text',{x:x+2,y:y+13,fill:'#fff',stroke:'#9d3e12','stroke-width':2,
+        'paint-order':'stroke','font-size':12,'font-weight':700,'data-special-marker':'true'},'!'));
+    }
     rect.setAttribute('tabindex','0');
     rect.setAttribute('role','button');
     rect.setAttribute('data-attack',String(n.id));

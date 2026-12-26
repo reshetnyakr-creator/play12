@@ -1,4 +1,5 @@
 import {crossLibrary, primaryBlack, primaryColors} from "./beginner-transitions.mjs";
+import {buildSpecialExecution} from './special-execution.mjs';
 const basicFingers=[1,2,3,4,5];
 const centralFinger=f=>f>=2&&f<=4;
 const primaryEpsilon=1e-8;
@@ -34,7 +35,7 @@ function makePrimaryContext(ms, transitionReport, physical, rules) {
     if(!byBoundary.has(n.id))byBoundary.set(n.id,[]);
     byBoundary.get(n.id).push(b);
   }
-  return {hand:ms.hand,route,transitionRoute,physical,notes,bricks,groupActive,affected,neighbors,byBoundary,rules,
+  return {hand:ms.hand,route,transitionRoute,physical,notes,bricks,groups:ms.groups,groupActive,affected,neighbors,byBoundary,rules,
     dynamicCenters:new Map(),arpInterfaces:[],
     assigned:new Map(),decisions:[],byStructure:new Map()};
 }
@@ -55,10 +56,9 @@ function candidateElements(structure, ctx) {
   });
 }
 
-function octaveViolations(ctx,index,active) {
+function octaveViolations(ctx,index,active,thumbPair=null,sounding=ctx.groupActive[index]) {
   if(!ctx.rules.octave)return [];
   const fingers=new Map(active.map(a=>[a.note.id,a.finger]));
-  const sounding=ctx.groupActive[index];
   const probes=new Map();
   for(const note of sounding){
     if(!probes.has(note.pitch))probes.set(note.pitch,[]);
@@ -70,7 +70,7 @@ function octaveViolations(ctx,index,active) {
     const top=probes.get(key+12);
     if(!top)continue;
     const endpoints=[...bottom.map(n=>[n,[low]]),...top.map(n=>[n,[high]])];
-    const inner=sounding.filter(n=>n.pitch>key&&n.pitch<key+12).map(n=>[n,[2,3,4]]);
+    const inner=sounding.filter(n=>n.pitch>key&&n.pitch<key+12).map(n=>[n,thumbPair?.includes(n.pitch)?[1,2,3,4]:[2,3,4]]);
     for(const [n,expected] of [...endpoints,...inner]){
       const actual=fingers.get(n.id);
       if(actual!=null&&!expected.includes(actual))reasons.push(compactReason('BEGINNER_OCTAVE_REQUIRED',{
@@ -82,14 +82,15 @@ function octaveViolations(ctx,index,active) {
   return reasons;
 }
 
-function primaryPose(ctx,index,active,center=ctx.dynamicCenters.get(index)??ctx.bricks[index]?.c) {
+function primaryPose(ctx,index,active,center=ctx.dynamicCenters.get(index)??ctx.bricks[index]?.c,{thumbPair=null,sounding=ctx.groupActive[index],time=ctx.groups[index].time,releaseWitness=null}={}) {
   if(center==null)return {ok:false,reasons:[compactReason('NO_POSITION_CENTER')]};
   const keyed=new Map();
   const used=new Map();
   const reasons=[];
   for(const {note,finger} of active){
     const prev=keyed.get(note.pitch), occupied=used.get(finger);
-    if(occupied!==undefined&&occupied!==note.pitch)
+    if(occupied!==undefined&&occupied!==note.pitch&&
+        !(finger===1&&thumbPair?.includes(occupied)&&thumbPair.includes(note.pitch)))
       reasons.push(compactReason('FINGER_BUSY',{finger,keys:[occupied,note.pitch]}));
     if((prev&&prev.finger!==finger) || (prev&&prev.note.time!==note.time))
       reasons.push(compactReason('KEY_ALREADY_HELD',{key:note.pitch,attackIds:[prev.note.id,note.id]}));
@@ -97,11 +98,68 @@ function primaryPose(ctx,index,active,center=ctx.dynamicCenters.get(index)??ctx.
     used.set(finger,note.pitch);
   }
   if(reasons.length)return {ok:false,reasons};
-  const octave=octaveViolations(ctx,index,active);
+  const octave=octaveViolations(ctx,index,active,thumbPair,sounding);
   if(octave.length)return {ok:false,reasons:octave};
   const pairs=[...keyed].sort((a,b)=>a[0]-b[0]).map(([key,{finger}])=>({key,finger}));
-  const pose=ctx.physical.pose(center,pairs);
+  const support=ctx.rules.dynamicHolds?heldSupports(active,time):[];
+  const pose=ctx.physical.pose(center,pairs,{support,thumbPair,releaseWitness});
   return {...pose,group:index,members:active.map(a=>({attackId:a.note.id,key:a.note.pitch,finger:a.finger}))};
+}
+
+function heldSupports(active,time) {
+  return active.filter(({note})=>note.time<time-primaryEpsilon&&note.end>time+primaryEpsilon)
+    .map(({note,finger})=>({attackId:note.id,key:note.pitch,finger,onset:note.time,end:note.end}));
+}
+
+function primaryBoundPose(ctx,index,locally,center) {
+  const active=bindActive(ctx,index,locally);
+  const pose=primaryPose(ctx,index,active,center);
+  if(pose.ok||!ctx.rules.dynamicHolds||index===0||ctx.bricks[index]!==ctx.bricks[index-1]||
+      ctx.dynamicCenters.has(index)||ctx.dynamicCenters.has(index-1))return pose;
+  const time=ctx.groups[index].time;
+  const prior=bindActive(ctx,index-1,locally);
+  const support=heldSupports(prior,ctx.groups[index-1].time)
+    .filter(contact=>Math.abs(contact.end-time)<=primaryEpsilon);
+  if(!support.length)return pose;
+  const before=primaryPose(ctx,index-1,prior);
+  // A discrete witness immediately before release must still work
+  // immediately afterwards without moving the nominal center.
+  if(!before.witnessKeys?.length)return pose;
+  const releaseWitness={support,witnessKeys:before.witnessKeys,group:index-1,time};
+  return primaryPose(ctx,index,active,center,{releaseWitness});
+}
+
+function attackReach(ctx,n,finger,locally,center=n.brick?.c) {
+  if(ctx.physical.reach(center,n.pitch,finger))return null;
+  if(ctx.rules.dynamicHolds){
+    const pose=primaryBoundPose(ctx,n.group,locally,center);
+    if(pose.evidence==='HELD_CONTACT_JOINT_MODEL'||pose.evidence==='AT_SUPPORT_RELEASE')return null;
+    if(!pose.ok&&heldSupports(bindActive(ctx,n.group,locally),n.time).length)return {deferred:true};
+  }
+  return compactReason(center==null?'NO_POSITION_CENTER':'FINGER_KEY_OUTSIDE_FRAME',
+    {id:n.id,key:n.pitch,finger,center,model:ctx.physical.describeReach?.(center,n.pitch,finger)});
+}
+
+function heldTrajectoryFailures(poses) {
+  const failures=[];
+  let previous=null, witnesses=[], dynamic=false;
+  for(const pose of poses){
+    if(!pose.witnessKeys?.length){previous=null;continue;}
+    const modelled=['HELD_CONTACT_JOINT_MODEL','AT_SUPPORT_RELEASE'].includes(pose.evidence);
+    const sameSupport=previous&&pose.group===previous.group+1&&pose.center===previous.center&&
+      (pose.releaseWitness||pose.support.some(s=>previous.support.some(p=>p.attackId===s.attackId)));
+    witnesses=sameSupport?witnesses.filter(key=>pose.witnessKeys.includes(key)):pose.witnessKeys;
+    dynamic=modelled||Boolean(sameSupport&&dynamic);
+    if(!witnesses.length&&dynamic){
+      failures.push(compactReason('NO_COMMON_HELD_TRAJECTORY_WITNESS',{
+        from:previous.group,to:pose.group,fromKeys:previous.witnessKeys,toKeys:pose.witnessKeys,
+        support:pose.support
+      }));
+      witnesses=pose.witnessKeys;
+    }
+    previous=pose;
+  }
+  return failures;
 }
 
 function boundaryCheck(ctx,boundary,tentative) {
@@ -260,8 +318,8 @@ function checkPrimary(ctx, bindings, links = [], arpeggio=false) {
   const reach=[],busy=[],same=[];
   for(const [id,finger] of bindings){
     const n=ctx.notes.get(id);
-    if(!arpeggio&&!ctx.physical.reach(n.brick?.c,n.pitch,finger))reach.push(compactReason(n.brick?.c==null?'NO_POSITION_CENTER':'FINGER_KEY_OUTSIDE_FRAME',{id,key:n.pitch,finger,center:n.brick?.c,
-      model:ctx.physical.describeReach?.(n.brick?.c,n.pitch,finger)}));
+    const failure=!arpeggio&&attackReach(ctx,n,finger,locally);
+    if(failure&&!failure.deferred)reach.push(failure);
     if(ctx.assigned.has(id)&&ctx.assigned.get(id).finger!==finger)
       same.push(compactReason('ASSIGNMENT_IMMUTABLE',{id,finger,existing:ctx.assigned.get(id).finger}));
     for(const index of ctx.affected.get(id)){
@@ -282,13 +340,15 @@ function checkPrimary(ctx, bindings, links = [], arpeggio=false) {
   const zones=new Map(bindings.map(([id])=>[id,'GREEN']));
   const poses=[];
   const selectedPoses=trajectory?new Map(trajectory.path.flatMap(phase=>phase.poses.map(p=>[p.group,p]))):null;
-  for(const group of affected){
+  for(const group of [...affected].sort((a,b)=>a-b)){
     const active=bindActive(ctx,group,locally);
-    const pose=selectedPoses?.get(group)??primaryPose(ctx,group,active);
+    const pose=selectedPoses?.get(group)??primaryBoundPose(ctx,group,locally);
     poses.push(pose);
     if(!pose.ok)return {ok:false,filter:'F03',reasons:pose.reasons,poses};
     if(pose.zone==='YELLOW')for(const {note} of active)if(locally.has(note.id))zones.set(note.id,'YELLOW');
   }
+  const continuity=heldTrajectoryFailures(poses);
+  if(continuity.length)return {ok:false,filter:'F03',reasons:continuity,poses};
   if(same.length)return {ok:false,filter:'F04',reasons:same,poses};
   const checked={...ctx,specializedLinks:new Set([...(ctx.specializedLinks??[]),...links]),
     dynamicCenters:new Map(ctx.dynamicCenters)};
@@ -519,7 +579,77 @@ function specializedChoice(ctx,s,plans,reuse) {
   return {winner:null,trace,rule:'NO_APPLICABLE_CANDIDATE'};
 }
 
-export function assignPrimaryFingering({ms,transitions,physical,library,patterns=[],rules={octave:true,dynamicMS07:true}}) {
+function boundaryAudit(ctx,boundary,tentative,specialWaiting=new Set(),selected=new Set()) {
+  const check=boundaryCheck(ctx,boundary,tentative);
+  const describe=id=>{
+    const n=ctx.notes.get(id);
+    return {id,key:n.pitch,finger:tentative.get(id)??ctx.assigned.get(id)?.finger??null,
+      onset:n.time,end:n.end,brickId:n.brick?.id,structureId:ctx.byStructure.get(id)?.id,
+      specialSelected:selected.has(id)};
+  };
+  const outgoing=boundary.outgoingAttacks.map(n=>describe(n.id));
+  const incoming=boundary.incomingAttacks.map(n=>describe(n.id));
+  const holds=boundary.holds.map(n=>({...n,...describe(n.attackId)}));
+  const contacts=[...outgoing,...incoming,...holds];
+  const missing=contacts.filter(n=>n.finger==null);
+  const category=missing.some(n=>specialWaiting.has(n.id))?'AWAITING_ADAPTATION':
+    missing.length?'UNCHECKABLE_MISSING_ASSIGNMENT':
+    check.state==='APPLICABLE'?(contacts.some(n=>n.specialSelected)?'CONFIRMED_SPECIAL':'CONFIRMED_STANDARD'):
+    check.state==='REJECTED'?'INCOMPATIBLE':'UNCHECKABLE_UNVERIFIED';
+  return {...check,category,hand:ctx.hand,routeId:ctx.route.id,
+    fromPosition:boundary.fromPosition,toPosition:boundary.toPosition,
+    fromBrickId:boundary.fromBrickId,toBrickId:boundary.toBrickId,
+    outgoing,incoming,holds,missing:missing.map(n=>n.id),mechanismChecks:boundary.mechanisms,
+    outgoingTime:boundary.lastAttackTime,incomingTime:boundary.boundaryTime,combinations:boundary.combinations,
+    verificationScope:'EXISTING_TRANSITION_MODEL'};
+}
+
+function specialVerification(ctx,attacks,thumbPair,{stageIds=attacks.map(a=>a.id),until,provisional=false}={}){
+  const own=new Set(stageIds);
+  const overlays=attacks.map(a=>({note:{...ctx.notes.get(a.id),time:a.onset,end:a.end},finger:a.finger}));
+  const context=[...ctx.notes.values()].filter(n=>!own.has(n.id));
+  const first=Math.min(...stageIds.map(id=>ctx.notes.get(id).time));
+  const end=Math.max(...attacks.map(a=>a.end));
+  const failures=[],pending=[],poses=[],boundaries=[];
+  const timeline=new Map(ctx.groups.flatMap((g,i)=>g.time>=first-primaryEpsilon&&g.time<=end+primaryEpsilon?[[g.time,i]]:[]));
+  for(const a of attacks)timeline.set(a.onset,ctx.notes.get(a.id).group);
+  for(const [time,index] of [...timeline].sort((a,b)=>a[0]-b[0])){
+    if(until!=null&&time>until+primaryEpsilon)continue;
+    const contacts=overlays.filter(a=>a.note.time<=time+primaryEpsilon&&a.note.end>time+primaryEpsilon);
+    if(!contacts.length)continue;
+    const sounding=context.filter(n=>n.time<=time+primaryEpsilon&&n.end>time+primaryEpsilon);
+    const missing=sounding.filter(n=>!ctx.assigned.has(n.id));
+    if(missing.length)pending.push({code:'NEIGHBOR_ASSIGNMENT_MISSING',time,attackIds:missing.map(n=>n.id)});
+    const active=[...contacts,...sounding.flatMap(n=>ctx.assigned.has(n.id)?[{note:n,finger:ctx.assigned.get(n.id).finger}]:[])];
+    // The thumb exception belongs only to two contacts of this selected chord.
+    const pair=thumbPair?.every(key=>contacts.some(a=>a.note.pitch===key&&a.finger===1))?thumbPair:null;
+    const pose=primaryPose(ctx,index,active,undefined,{thumbPair:pair,sounding:[...sounding,...contacts.map(a=>a.note)],time});
+    if(!pose.ok)failures.push(...pose.reasons.map(reason=>({...reason,time,group:index})));
+    const newNotes=contacts.filter(a=>Math.abs(a.note.time-time)<=primaryEpsilon);
+    if(pose.ok&&pose.evidence!=='HELD_CONTACT_JOINT_MODEL')for(const {note,finger} of newNotes){
+      if(!pair?.includes(note.pitch)&&!ctx.physical.reach(ctx.bricks[index]?.c,note.pitch,finger))
+        failures.push({code:'FINGER_KEY_OUTSIDE_FRAME',id:note.id,key:note.pitch,finger,time});
+    }
+    poses.push({time,...pose});
+  }
+  if(until==null){
+    const map=new Map(attacks.map(a=>[a.id,a.finger]));
+    const relevant=ctx.transitionRoute.boundaries.filter(b=>
+      [...b.outgoingAttacks,...b.incomingAttacks,...b.holds.map(h=>({id:h.attackId}))].some(n=>own.has(n.id)));
+    for(const b of relevant){
+      const row=boundaryAudit(ctx,b,map);
+      boundaries.push(row);
+      if(row.category==='INCOMPATIBLE')failures.push({code:'SPECIAL_BOUNDARY_INCOMPATIBLE',boundaryId:b.id});
+      else if(row.category!=='CONFIRMED_STANDARD')pending.push({code:'SPECIAL_BOUNDARY_UNVERIFIED',boundaryId:b.id,category:row.category});
+      if(provisional)pending.push({code:'DRAFT_TIMING_REQUIRES_BOUNDARY_REVIEW',boundaryId:b.id});
+    }
+    const neighbors=new Set(stageIds.flatMap(id=>ctx.neighbors.get(id)??[]).filter(id=>id!=null&&!own.has(id)));
+    for(const id of neighbors)if(!ctx.assigned.has(id))pending.push({code:'NEIGHBOR_ASSIGNMENT_MISSING',attackIds:[id]});
+  }
+  return {ok:!failures.length,failures,pending,poses,boundaries};
+}
+
+export function assignPrimaryFingering({ms,transitions,physical,library,patterns=[],rules={octave:true,dynamicMS07:true,dynamicHolds:true,specialExecution:true}}) {
   const start=performance.now();
   const ctx=makePrimaryContext(ms,transitions,physical,rules);
   ctx.specializedLinks=new Set();
@@ -554,9 +684,14 @@ export function assignPrimaryFingering({ms,transitions,physical,library,patterns
           details.trace?.length===0?'NO_APPROVED_TEMPLATE_OR_FALLBACK':'NO_APPLICABLE_CANDIDATE'});
     }
   }
+  const specialStructures=sequence.filter(s=>s.type==='MS05'&&s.attackIds.every(id=>status.get(id)?.kind==='SPECIAL_EXECUTION'));
+  const specialExecution=rules.specialExecution?buildSpecialExecution({
+    structures:specialStructures,groups:ctx.groups,hand:ctx.hand,byId:id=>ctx.notes.get(id),isBlack:primaryBlack,
+    verify:(...args)=>specialVerification(ctx,...args),thumbEvidence:keys=>physical.thumbEvidence?.(keys)??'UNKNOWN'
+  }):[];
   return {schema:'play12.bricks.primary/1',hand:ctx.hand,routeId:ctx.route.id,structureIds:sequence.map(s=>s.id),
     decisions:ctx.decisions,specializedLinks:[...ctx.specializedLinks],
-    rules,dynamicCenters:[...ctx.dynamicCenters],arpInterfaces:ctx.arpInterfaces,
+    rules,specialExecution,dynamicCenters:[...ctx.dynamicCenters],arpInterfaces:ctx.arpInterfaces,
     attacks:[...ctx.notes.values()].map(n=>{
       const s=ctx.byStructure.get(n.id);
       return {id:n.id,key:n.pitch,onset:n.time,end:n.end,duration:n.end-n.time,hand:ctx.hand,line:n.line,
@@ -565,12 +700,32 @@ export function assignPrimaryFingering({ms,transitions,physical,library,patterns
     }),elapsedMs:performance.now()-start};
 }
 
-export function auditPrimaryFingering({ms,transitions,physical,primary}) {
+export function auditPrimaryFingering({ms,transitions,physical,primary,selections={}}) {
   const start=performance.now();
   const ctx=makePrimaryContext(ms,transitions,physical,primary.rules??{});
   ctx.dynamicCenters=new Map(primary.dynamicCenters??[]);
   ctx.specializedLinks=new Set(primary.specializedLinks);
   for(const n of primary.attacks)if(n.finger!=null)ctx.assigned.set(n.id,n);
+  for(const [id,s] of Object.entries(ctx.route.candidates)){
+    if(primary.structureIds.includes(id))for(const attackId of s.attackIds)ctx.byStructure.set(attackId,s);
+  }
+  const groups=primary.specialExecution??[];
+  const requested=groups.flatMap(s=>s.options.filter(o=>o.id===selections[s.structureId]&&o.state==='VERIFIED'));
+  const overlay=new Map(ctx.assigned);
+  for(const option of requested)for(const a of option.attacks)overlay.set(a.id,a);
+  const selectionChecks=new Map(requested.map(o=>[o.id,
+    specialVerification({...ctx,assigned:overlay},o.attacks,o.evidence.pair)]));
+  const validOptions=requested.filter(o=>selectionChecks.get(o.id).ok&&!selectionChecks.get(o.id).pending.length);
+  const chosen=validOptions.length===requested.length?validOptions:[];
+  const selected=new Map(chosen.flatMap(o=>o.attacks.map(a=>[a.id,a.finger])));
+  const waiting=new Set(groups.filter(g=>g.status!=='SPECIAL_UNAVAILABLE').flatMap(g=>g.attackIds)
+    .filter(id=>!selected.has(id)));
+  const selectionResults=groups.map(s=>{
+    const id=selections[s.structureId]??null;
+    const applied=chosen.some(o=>o.id===id);
+    return {structureId:s.structureId,requested:id,status:applied?'SPECIAL_SELECTED':s.status,
+      ...(id&&!applied?{selectionRejected:'UNVERIFIED_OR_INCOMPATIBLE_SELECTION_SET',check:selectionChecks.get(id)}:{})};
+  });
   const findings=[];
   const log=(category,rule,ids,data={})=>findings.push({category,rule,hand:primary.hand,routeId:primary.routeId,
     attackIds:[...new Set(ids)],actual:data});
@@ -581,17 +736,21 @@ export function auditPrimaryFingering({ms,transitions,physical,primary}) {
       continue;
     }
     const center=n.type==='MS07'?ctx.dynamicCenters.get(n.group)??n.positionCenter:n.positionCenter;
-    if(!physical.reach(center,n.key,n.finger))log('PHYSICAL','F01',[n.id],
+    const failure=attackReach(ctx,ctx.notes.get(n.id),n.finger,new Map(),center);
+    if(failure&&!failure.deferred)log('PHYSICAL','F01',[n.id],
       {key:n.key,finger:n.finger,center,model:physical.describeReach?.(center,n.key,n.finger)});
   }
+  const auditPoses=[];
   for(const [i,notes] of ctx.groupActive.entries()){
     const active=notes.flatMap(note=>ctx.assigned.has(note.id)?[{note,finger:ctx.assigned.get(note.id).finger}]:[]);
     if(!active.length)continue;
-    const p=primaryPose(ctx,i,active);
+    const p=primaryBoundPose(ctx,i,new Map());
+    auditPoses.push(p);
     if(!p.ok)log('PHYSICAL',p.reasons.some(r=>r.code==='BEGINNER_OCTAVE_REQUIRED')?'§37 F03':'F02–F03',
       active.map(a=>a.note.id),{group:i,reasons:p.reasons});
     else if(p.zone==='YELLOW')log('COMFORT','§16 П3',active.map(a=>a.note.id),{group:i,zone:p.zone,expected:'GREEN_PREFERRED'});
   }
+  for(const failure of heldTrajectoryFailures(auditPoses))log('PHYSICAL','F03',failure.support.map(s=>s.attackId),failure);
   for(const id of primary.structureIds){
     const s=ctx.route.candidates[id];
     const notes=s.attackIds.map(id=>ctx.assigned.get(id)).filter(Boolean);
@@ -621,9 +780,10 @@ export function auditPrimaryFingering({ms,transitions,physical,primary}) {
     }
   }
   const boundaryChecks=ctx.transitionRoute.boundaries.map(b=>{
-    const check=boundaryCheck(ctx,b,new Map());
-    if(check.state!=='APPLICABLE')log('TRANSITION','§§16–17',[...b.outgoingAttacks,...b.incomingAttacks].map(n=>n.id),
-      {...check,boundaryId:b.id,outgoing:b.fromPosition,incoming:b.toPosition});
+    const check=boundaryAudit(ctx,b,selected,waiting,new Set(selected.keys()));
+    if(!check.category.startsWith('CONFIRMED'))log('TRANSITION','§§16–17',
+      [...b.outgoingAttacks,...b.incomingAttacks,...b.holds.map(h=>({id:h.attackId}))].map(n=>n.id),
+      {...check,boundaryId:b.id});
     return check;
   });
   const arpInterfaces=(primary.arpInterfaces??[]).map(pair=>arpInterfaceCheck(ctx,pair,new Map()));
@@ -642,7 +802,12 @@ export function auditPrimaryFingering({ms,transitions,physical,primary}) {
   const count=fn=>Object.fromEntries([...new Set(allocated.map(fn))].map(k=>[k,allocated.filter(a=>fn(a)===k).length]));
   const problemAttacks=new Set(findings.flatMap(f=>f.attackIds)).size;
   const libraryAttacks=allocated.filter(n=>n.source?.endsWith('_LIBRARY')).length;
-  return {schema:'play12.bricks.primary-audit/1',mode:'READ_ONLY',findings:diagnostics,boundaryChecks,arpInterfaces,
+  const boundaryCategories=Object.fromEntries(['CONFIRMED_STANDARD','CONFIRMED_SPECIAL','AWAITING_ADAPTATION',
+    'UNCHECKABLE_MISSING_ASSIGNMENT','INCOMPATIBLE','UNCHECKABLE_UNVERIFIED'].map(category=>
+    [category,boundaryChecks.filter(b=>b.category===category).length]));
+  return {schema:'play12.bricks.primary-audit/1',mode:'READ_ONLY',findings:diagnostics,boundaryChecks,boundaryCategories,
+    legacyProblemBoundaries:boundaryChecks.filter(b=>b.state!=='APPLICABLE').length,
+    arpInterfaces,selectionResults,
     summary:{total,assigned:allocated.length,unassigned:total-allocated.length,coverage:total?allocated.length/total:0,
       byStructure:count(a=>a.type),byFinger:count(a=>a.finger),byZone:count(a=>a.zone),
       bySource:count(a=>a.source??'UNKNOWN'),library:libraryAttacks,

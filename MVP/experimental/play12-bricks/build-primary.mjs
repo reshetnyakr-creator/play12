@@ -14,7 +14,7 @@ const hook=(old,now)=>{
   if(html.split(old).length!==2)throw Error('Missing or ambiguous sandbox hook: '+old);
   html=html.replace(old,()=>now);
 };
-const core=['beginner-transitions.mjs','primary-geometry.mjs','primary-fingering.mjs'].map(name=>
+const core=['beginner-transitions.mjs','primary-geometry.mjs','special-execution.mjs','primary-fingering.mjs'].map(name=>
   file(name).replace(/^import .*;\n/gm,'').replace(/^export /gm,'')).join('\n');
 const library=JSON.stringify(primaryLibrary()).replaceAll('<','\\u003c');
 hook('</script><script>const el=', '</script><script>globalThis.Play12BrickPrimary=(()=>{'+core+
@@ -26,6 +26,8 @@ hook('info();\n</script></body></html>',file('sandbox-primary.js')+'\ninfo();\n<
 hook('</style></head>',`
 #principalDetail pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;background:#f4f7fa;padding:10px}
 .scoreNote[role=button]{cursor:pointer}
+.specialWarning{padding:10px;border-left:4px solid #b65b0f;background:#fff2db}
+.specialOption{margin-block:8px}
 </style></head>`);
 hook('<div id="positionLegend"', '<label><input id="principalFingers" type="checkbox" checked> Пальцы</label><label><input id="principalIssues" type="checkbox" checked> Замечания</label><div id="positionLegend"');
 hook('<div class="more"><section', `<section class="panel"><h2>Первичная аппликатура</h2>
@@ -34,7 +36,7 @@ hook('<div class="more"><section', `<section class="panel"><h2>Первична�
 <div id="principalDetail" aria-live="polite"></div></section><div class="more"><section`);
 hook('analyzeMS();analyzeTR();activeRoute=0;', 'analyzeMS();analyzeTR();analyzePrimary();activeRoute=0;');
 hook('renderTRLane(axis,scroll,l,scale);scroll.scrollLeft=', 'renderTRLane(axis,scroll,l,scale);renderPrimaryNotes(g,scroll);scroll.scrollLeft=');
-hook('transitions:trReport};const url=', 'transitions:trReport,primary:primaryResult,audit:primaryAudit};const url=');
+hook('transitions:trReport};const url=', 'transitions:trReport,primary:primaryResult,audit:primaryAudit,specialSelections:primarySelections};const url=');
 hook('a.download="Play12-bricks-tr-report.json"', 'a.download="Play12-bricks-primary-report.json"');
 hook("  DISTANCE_ABOVE_FOUR_SEMITONES:'Расстояние больше 4 полутонов',","  DISTANCE_ABOVE_FOUR_SEMITONES:'Расстояние больше 4 полутонов',\n  DISTANCE_ABOVE_TWO_SEMITONES:'Расстояние больше 2 полутонов',\n  NO_APPROVED_CROSSING_COLOR_ROW:'Нет утверждённой строки для цветов клавиш',\n  NO_APPROVED_BEGINNER_COMBINATION:'Нет утверждённой комбинации Beginner',");
 const scripts=s=>[...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].slice(0,4).map(m=>m[1]);

@@ -34,7 +34,7 @@ export function makePrimaryGeometry(profile,hand) {
     return offsets.some(d=>reachAt(n,finger,d,true))?'GREEN':
       offsets.some(d=>reachAt(n,finger,d,false)) || profile.measured?.some(m=>m.anchor===center&&m.notes.some((note,i)=>note===n&&m.fingers[i]===finger))?'YELLOW':null;
   };
-  function pose(center,pairs) {
+  function pose(center,pairs,{support=[],releaseWitness=null,thumbPair=null}={}) {
     const contacts=pairs.map(({key,finger})=>({key,finger,offset:relative(center,key)})).sort((a,b)=>a.offset-b.offset);
     if(contacts.some(c=>!inZone(c.offset,false)))return {ok:false,reasons:[{code:'KEY_OUTSIDE_FRAME',
       center,contacts,allowedOuter:profile.yellow}]};
@@ -47,6 +47,7 @@ export function makePrimaryGeometry(profile,hand) {
       return {ok:true,zone:'GREEN',evidence:'CONTROL_RIGHT_SEQUENTIAL_NEUTRAL_§6'};
     const reasons=[];
     for(const [i,a] of contacts.entries())for(const b of contacts.slice(i+1)){
+      if(thumbPair?.includes(a.key)&&thumbPair.includes(b.key)&&a.finger===1&&b.finger===1)continue;
       const actual=b.offset-a.offset;
       const limits=profile.pairs[String(a.finger)+b.finger];
       if(!limits)reasons.push({code:'SIMULTANEOUS_FINGER_ORDER',keys:[a.key,b.key],fingers:[a.finger,b.finger]});
@@ -55,15 +56,37 @@ export function makePrimaryGeometry(profile,hand) {
     }
     if(reasons.length)return {ok:false,reasons};
     const checks=offsets.map(anchor=>({anchor,inaccessible:contacts.filter(c=>!reachAt(c.offset,c.finger,anchor,false))}));
-    if(checks.every(x=>x.inaccessible.length))return {ok:false,reasons:[{code:'NO_SHARED_CENTER_OFFSET',center,checks}]};
+    const noStaticPose=checks.every(x=>x.inaccessible.length);
+    let jointEvidence={};
+    if(support.length||releaseWitness){
+      const [min,max]=profile.yellow;
+      const coordinates=releaseWitness
+        ?releaseWitness.witnessKeys.map(key=>relative(center,key))
+        :Array.from({length:max-min+1},(_,i)=>min+i);
+      const witnesses=coordinates.filter(anchor=>contacts.every(c=>reachAt(c.offset,c.finger,anchor,false)));
+      jointEvidence={center,contacts,support,releaseWitness,witnessKeys:witnesses.map(n=>center+n*sign)};
+      if(witnesses.length&&noStaticPose)return {ok:true,zone:'YELLOW',
+        evidence:releaseWitness?'AT_SUPPORT_RELEASE':'HELD_CONTACT_JOINT_MODEL',...jointEvidence};
+    }
+    if(noStaticPose)return {ok:false,reasons:[{code:'NO_SHARED_CENTER_OFFSET',center,checks},
+      ...(support.length||releaseWitness?[{code:'NO_HELD_CONTACT_JOINT_POSE',...jointEvidence}]:[])]};
     const green=offsets.some(anchor=>contacts.every(c=>reachAt(c.offset,c.finger,anchor,true))&&
-      contacts.every((a,i)=>contacts.slice(i+1).every(b=>span(a.finger,b.finger,b.offset-a.offset,true))));
-    return {ok:true,zone:green?'GREEN':'YELLOW',evidence:'PROFILE_MODEL'};
+      contacts.every((a,i)=>contacts.slice(i+1).every(b=>
+        (thumbPair?.includes(a.key)&&thumbPair.includes(b.key)&&a.finger===b.finger)||span(a.finger,b.finger,b.offset-a.offset,true))));
+    return {ok:true,zone:green?'GREEN':'YELLOW',evidence:'PROFILE_MODEL',...jointEvidence};
   }
   const describeReach=(center,key,finger)=>({center,key,finger,relativeKey:center==null?null:relative(center,key),
     allowedOuter:profile.yellow,allowedGreen:profile.green,centerOffsets:offsets,
     finger3Pair:finger===3?null:profile.pairs[finger<3?finger+'3':'3'+finger],
     sequentialEvidence:hasNeutralAccess(profile,hand,center==null?null:relative(center,key),finger)
       ?'CONTROL_RIGHT_SEQUENTIAL_NEUTRAL_§6':null});
-  return {reach,pose,describeReach};
+  const thumbEvidence=keys=>{
+    const capability=profile.specialExecution?.SE02;
+    if(capability?.hand!== (hand==='R'?'right':'left')||capability.hand!==profile.hand)return 'UNKNOWN';
+    if(capability.confirmed===false)return 'DENIED';
+    return capability?.confirmed===true&&capability.hand===profile.hand&&
+      (capability.keys?.some(pair=>pair.length===2&&pair[0]===keys[0]&&pair[1]===keys[1]))
+      ?'CONFIRMED':'UNKNOWN';
+  };
+  return {reach,pose,describeReach,thumbEvidence};
 }
