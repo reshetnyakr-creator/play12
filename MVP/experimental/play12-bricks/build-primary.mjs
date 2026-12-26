@@ -14,7 +14,7 @@ const hook=(old,now)=>{
   if(html.split(old).length!==2)throw Error('Missing or ambiguous sandbox hook: '+old);
   html=html.replace(old,()=>now);
 };
-const core=['beginner-transitions.mjs','primary-geometry.mjs','special-execution.mjs','primary-fingering.mjs'].map(name=>
+const core=['beginner-transitions.mjs','primary-geometry.mjs','tr01-comfort.mjs','special-execution.mjs','primary-fingering.mjs'].map(name=>
   file(name).replace(/^import .*;\n/gm,'').replace(/^export /gm,'')).join('\n');
 const library=JSON.stringify(primaryLibrary()).replaceAll('<','\\u003c');
 hook('</script><script>const el=', '</script><script>globalThis.Play12BrickPrimary=(()=>{'+core+

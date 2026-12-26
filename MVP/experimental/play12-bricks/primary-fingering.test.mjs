@@ -318,3 +318,21 @@ test('SE01 proposes separate provisional timings, never silently accepts unconfi
   assert(drafts.every(o=>new Set(o.attacks.map(a=>a.onset)).size===3));
   assert(result.primary.attacks.slice(0,3).every(n=>n.onset===0&&n.end===1&&n.finger==null));
 });
+
+test('TR01 chooses a feasible yellow landing with better continuation before the static green tiebreak',()=>{
+  const physical={
+    reach:(_center,key,finger)=>key===60?(finger===2?'GREEN':null):key===68?(finger===3?'GREEN':null):
+      finger===3?'GREEN':finger===4?'YELLOW':null,
+    pose:(_center,contacts)=>({ok:true,zone:contacts.some(c=>c.key===69&&c.finger===4)?'YELLOW':'GREEN'}),
+    transitionWitnesses:center=>[center]
+  };
+  const options={cuts:[1],centers:[60,68],physical,chosen:[['MS12',0,0],['MS01',1,2],['MS12',3,3]]};
+  const fixed=setup([60,69,69,68],options);
+  const old=setup([60,69,69,68],{...options,rules:{octave:true,dynamicMS07:true,dynamicHolds:true}});
+  assert.deepEqual(fingers(old),[2,3,3,3]);
+  assert.deepEqual(fingers(fixed),[2,4,4,3]);
+  assert.equal(fixed.primary.attacks[1].zone,'YELLOW');
+  const step=fixed.primary.decisions.find(d=>d.attackIds.includes(2)).preferences.find(x=>x.criterion==='TR01_DYNAMIC_COMFORT');
+  assert.equal(step.status,'GEOMETRIC_PREFERENCE');
+  assert.equal(fixed.audit.boundaryChecks[0].tr01.pairs[0].comfort,'UNVERIFIED');
+});

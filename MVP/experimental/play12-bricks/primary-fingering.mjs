@@ -1,5 +1,6 @@
 import {crossLibrary, primaryBlack, primaryColors} from "./beginner-transitions.mjs";
 import {buildSpecialExecution} from './special-execution.mjs';
+import {compareTR01,describeTR01} from './tr01-comfort.mjs';
 const basicFingers=[1,2,3,4,5];
 const centralFinger=f=>f>=2&&f<=4;
 const primaryEpsilon=1e-8;
@@ -197,6 +198,86 @@ function boundaryCheck(ctx,boundary,tentative) {
     reasons:['TRANSFER_AFTER_RELEASE','TIMING_NOT_PHYSICALLY_CONFIRMED']};
   return {id:boundary.id,state:'REJECTED',reasons:['NO_APPLICABLE_TRANSITION'],library,
     mechanismChecks:boundary.mechanisms};
+}
+
+function tr01Evidence(ctx,boundary,tentative,check) {
+  const {center:fromCenter}=boundary.fromPosition,{center:toCenter}=boundary.toPosition;
+  const get=id=>tentative.get(id)??ctx.assigned.get(id)?.finger;
+  if(boundary.mechanisms.TR01.status!=='POTENTIAL'||fromCenter==null||toCenter==null||fromCenter===toCenter)return null;
+  const left=bindActive(ctx,boundary.fromGroup,tentative),right=bindActive(ctx,boundary.toGroup,tentative);
+  const witnesses=(center,active)=>ctx.physical.transitionWitnesses?.(center,
+    active.map(p=>({key:p.note.pitch,finger:p.finger})))??[];
+  const neighboring=(note,axis)=>{
+    const repeats=[];
+    let next=ctx.notes.get(ctx.neighbors.get(note.id)?.[axis]);
+    while(next&&next.brick===note.brick&&next.pitch===note.pitch&&next.group!==note.group){
+      repeats.push(next.id);
+      next=ctx.notes.get(ctx.neighbors.get(next.id)?.[axis]);
+    }
+    if(!next||next.brick!==note.brick||next.group===note.group)
+      return repeats.length?{id:repeats[0],finger:get(repeats[0])??null,repeats,coordination:'SAME_KEY'}:null;
+    const id=next.id,finger=get(id);
+    const candidates=finger==null?basicFingers.filter(f=>{
+      if(!ctx.physical.reach(next.brick.c,next.pitch,f))return false;
+      const hypothesized=new Map(tentative).set(id,f);
+      return ctx.affected.get(id).every(group=>primaryBoundPose(ctx,group,hypothesized).ok);
+    }):[finger];
+    const expected=Math.sign(next.pitch-note.pitch)*(ctx.hand==='L'?-1:1);
+    const directionOf=f=>!expected?'SAME_KEY':f===note.finger?'REUSE_OTHER_KEY':
+      Math.sign(f-note.finger)===expected?'ALIGNED':'AGAINST_DIRECTION';
+    const outcomes=[...new Set(candidates.map(directionOf))];
+    return {id,key:next.pitch,finger:finger??null,candidates,repeats,
+      coordination:outcomes.length===1?outcomes[0]:null};
+  };
+  const lastRelease=Math.max(...ctx.groupActive[boundary.fromGroup].map(n=>n.end));
+  const release={lastRelease,nextOnset:boundary.boundaryTime,notatedGap:boundary.boundaryTime-lastRelease,
+    unit:'SCORE_QUARTER_NOTES'};
+  const rows=[];
+  for(const a of boundary.outgoingAttacks)for(const b of boundary.incomingAttacks){
+    const from={...ctx.notes.get(a.id),finger:get(a.id)??null};
+    const to={...ctx.notes.get(b.id),finger:get(b.id)??null};
+    rows.push(describeTR01({from,to,centers:[fromCenter,toCenter],hand:ctx.hand,holds:boundary.holds,release,
+      leftWitness:from.finger==null?[]:witnesses(fromCenter,left),
+      rightWitness:to.finger==null?[]:witnesses(toCenter,right),
+      neighbors:[from.finger==null?null:neighboring(from,0),to.finger==null?null:neighboring(to,1)]}));
+  }
+  return {id:boundary.id,mechanism:check.selected??null,state:check.state,reasons:check.reasons??[],pairs:rows};
+}
+
+function traceTR01(ctx,bindings,check) {
+  if(!ctx.rules.dynamicTR01)return check;
+  const tentative=new Map(bindings);
+  const boundaries=new Set(bindings.flatMap(([id])=>ctx.byBoundary.get(id)??[]));
+  const tr01=[...boundaries].flatMap(b=>{
+    const verified=check.transitions?.find(t=>t.id===b.id)??boundaryCheck(ctx,b,tentative);
+    const evidence=tr01Evidence(ctx,b,tentative,verified);
+    return evidence?[evidence]:[];
+  });
+  return tr01.length?{...check,tr01}:check;
+}
+
+// Compare a complete free boundary only. Polyphonic boundary pairs and
+// differences in transition mechanism stay with the approved legacy policy.
+function rankTR01(options) {
+  const compare=(a,b)=>{
+    const left=a.check.tr01??[],right=b.check.tr01??[];
+    if(!left.length||left.length!==right.length)return 0;
+    let preferred=false;
+    for(const t of left){
+      const other=right.find(r=>r.id===t.id);
+      if(t.mechanism!=='TR01'||other?.mechanism!=='TR01'||t.pairs.length!==1||other.pairs.length!==1)return 0;
+      const order=compareTR01(t.pairs[0],other.pairs[0]);
+      if(order==null||order>0)return 0;
+      preferred ||= order<0;
+    }
+    return preferred?-1:0;
+  };
+  const rejected=new Map();
+  for(const x of options){
+    const dominating=options.filter(y=>y!==x&&compare(y,x)<0);
+    if(dominating.length)rejected.set(x,dominating.map(y=>y.p.bindings));
+  }
+  return {remaining:options.filter(x=>!rejected.has(x)),rejected};
 }
 
 function bindActive(ctx,group,locally) {
@@ -498,7 +579,7 @@ function freeChoice(ctx,s,notes,reuse) {
   const row=notes[0];
   const attempts=basicFingers.map(finger=>{
     const p=plan('INDIVIDUAL_FREE',notes.map(n=>[n.id,finger]),{finger});
-    return {p,check:checkPrimary(ctx,p.bindings)};
+    return {p,check:traceTR01(ctx,p.bindings,checkPrimary(ctx,p.bindings))};
   });
   let options=attempts.filter(x=>x.check.ok);
   const filters=['F01','F02','F03','F04'].map((name,i,list)=>{
@@ -530,6 +611,13 @@ function freeChoice(ctx,s,notes,reuse) {
   };
   const green=x=>Number(notes.every(n=>x.check.zones[n.id]==='GREEN'));
   const knownGreen=x=>Number(sameKey(x.p.evidence.finger)&&comfortable(notes,x.p.evidence.finger)&&green(x));
+  if(ctx.rules.dynamicTR01&&options.some(a=>a.check.tr01?.length)){
+    const ranked=rankTR01(options);
+    if(ranked.remaining.length)options=ranked.remaining;
+    steps.push({criterion:'TR01_DYNAMIC_COMFORT',status:ranked.rejected.size&&ranked.remaining.length?'GEOMETRIC_PREFERENCE':'COMFORT_UNDETERMINED_KEEP_EXISTING_PREFERENCES',
+      remaining:options.map(a=>a.p.evidence.finger),
+      excluded:[...ranked.rejected].map(([a,by])=>({finger:a.p.evidence.finger,by}))});
+  }
   if(s.type==='MS01'||s.type==='MS12')choose('ESTABLISHED_COMFORTABLE_KEY_FINGER',knownGreen);
   choose('GREEN_BEFORE_YELLOW',green);
   if(options.length>1&&options.some(x=>x.p.evidence.finger===winnerFromReuse)) {
@@ -555,7 +643,7 @@ function specializedChoice(ctx,s,plans,reuse) {
     const candidates=plans.filter(p=>p.tier===tier);
     const pass=[];
     for(const p of candidates){
-      const check=checkPrimary(ctx,p.bindings,p.links,ctx.rules.dynamicMS07&&s.type==='MS07');
+      const check=traceTR01(ctx,p.bindings,checkPrimary(ctx,p.bindings,p.links,ctx.rules.dynamicMS07&&s.type==='MS07'));
       trace.push({p,check});
       if(!check.ok)continue;
       pass.push({p,check});
@@ -579,7 +667,7 @@ function specializedChoice(ctx,s,plans,reuse) {
   return {winner:null,trace,rule:'NO_APPLICABLE_CANDIDATE'};
 }
 
-function boundaryAudit(ctx,boundary,tentative,specialWaiting=new Set(),selected=new Set()) {
+function boundaryAudit(ctx,boundary,tentative,specialWaiting=new Set(),selected=new Set(),includeTR01=true) {
   const check=boundaryCheck(ctx,boundary,tentative);
   const describe=id=>{
     const n=ctx.notes.get(id);
@@ -601,7 +689,8 @@ function boundaryAudit(ctx,boundary,tentative,specialWaiting=new Set(),selected=
     fromBrickId:boundary.fromBrickId,toBrickId:boundary.toBrickId,
     outgoing,incoming,holds,missing:missing.map(n=>n.id),mechanismChecks:boundary.mechanisms,
     outgoingTime:boundary.lastAttackTime,incomingTime:boundary.boundaryTime,combinations:boundary.combinations,
-    verificationScope:'EXISTING_TRANSITION_MODEL'};
+    verificationScope:'EXISTING_TRANSITION_MODEL',
+    ...(ctx.rules.dynamicTR01&&includeTR01?{tr01:tr01Evidence(ctx,boundary,tentative,check)}:{})};
 }
 
 function specialVerification(ctx,attacks,thumbPair,{stageIds=attacks.map(a=>a.id),until,provisional=false}={}){
@@ -637,7 +726,7 @@ function specialVerification(ctx,attacks,thumbPair,{stageIds=attacks.map(a=>a.id
     const relevant=ctx.transitionRoute.boundaries.filter(b=>
       [...b.outgoingAttacks,...b.incomingAttacks,...b.holds.map(h=>({id:h.attackId}))].some(n=>own.has(n.id)));
     for(const b of relevant){
-      const row=boundaryAudit(ctx,b,map);
+      const row=boundaryAudit(ctx,b,map,undefined,undefined,false);
       boundaries.push(row);
       if(row.category==='INCOMPATIBLE')failures.push({code:'SPECIAL_BOUNDARY_INCOMPATIBLE',boundaryId:b.id});
       else if(row.category!=='CONFIRMED_STANDARD')pending.push({code:'SPECIAL_BOUNDARY_UNVERIFIED',boundaryId:b.id,category:row.category});
@@ -649,7 +738,7 @@ function specialVerification(ctx,attacks,thumbPair,{stageIds=attacks.map(a=>a.id
   return {ok:!failures.length,failures,pending,poses,boundaries};
 }
 
-export function assignPrimaryFingering({ms,transitions,physical,library,patterns=[],rules={octave:true,dynamicMS07:true,dynamicHolds:true,specialExecution:true}}) {
+export function assignPrimaryFingering({ms,transitions,physical,library,patterns=[],rules={octave:true,dynamicMS07:true,dynamicHolds:true,specialExecution:true,dynamicTR01:true}}) {
   const start=performance.now();
   const ctx=makePrimaryContext(ms,transitions,physical,rules);
   ctx.specializedLinks=new Set();

@@ -88,5 +88,10 @@ export function makePrimaryGeometry(profile,hand) {
       (capability.keys?.some(pair=>pair.length===2&&pair[0]===keys[0]&&pair[1]===keys[1]))
       ?'CONFIRMED':'UNKNOWN';
   };
-  return {reach,pose,describeReach,thumbEvidence};
+  function transitionWitnesses(center,contacts) {
+    if(center==null||!contacts.length)return [];
+    return offsets.filter(anchor=>contacts.every(({key,finger})=>reachAt(relative(center,key),finger,anchor,false)))
+      .map(anchor=>center+anchor*sign);
+  }
+  return {reach,pose,describeReach,thumbEvidence,transitionWitnesses};
 }
