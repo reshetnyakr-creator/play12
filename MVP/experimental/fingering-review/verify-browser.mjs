@@ -18,7 +18,7 @@ try{
   page.on('worker',worker=>workers.push(worker.url()));
   function frame(p=page){return p.frameLocator('#field');}
   const fieldReady=async(p=page)=>{
-    await frame(p).locator('#play12-score svg').waitFor({timeout:30000});
+    await frame(p).locator('#play12-score svg').waitFor({timeout:95000});
     assert(await frame(p).locator('#play12-score g[data-event-id]').count()>0);
   };
   await page.goto(root);
@@ -118,7 +118,7 @@ try{
   for(const piece of manifest){
     await page.locator('#composition').selectOption(piece.id);
     await page.waitForFunction(title=>document.querySelector('#status').textContent.startsWith(title+' ·')&&
-      document.querySelector('#status').textContent.includes('атак'),piece.title,{timeout:35000});
+      document.querySelector('#status').textContent.includes('атак'),piece.title,{timeout:110000}).catch(async error=>{console.error(piece.title,await page.locator('#status').textContent(),errors);throw error;});
     await fieldReady();
     assert.equal(await page.locator('#attack option').count(),piece.count);
     console.log('PASS canonical field adapter',piece.title,piece.count);
@@ -138,10 +138,15 @@ try{
   console.log('PASS SE review state, yellow navigation, missing LH data');
   assert.deepEqual(workers,[]);
   assert.deepEqual(errors,[]);
-  await page.setViewportSize({width:820,height:1180});
-  await page.locator('#hand').selectOption('R');await page.locator('#composition').selectOption('happy');
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('64 атак'));
-  await fieldReady();
-  if(process.env.PLAY12_SCREENSHOTS!=='0')await page.screenshot({path:join(output,'review-tablet.png'),fullPage:false,animations:'disabled'});
+  const tablet=await browser.newContext({viewport:{width:820,height:1180},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  await tablet.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+  const touch=await tablet.newPage();
+  await touch.goto(root);
+  await touch.waitForFunction(()=>document.querySelector('#status').textContent.includes('64 атак'));
+  await fieldReady(touch);
+  const action=frame(touch).locator('#play12-score g[data-event-id]').first();
+  await action.tap({force:true});
+  assert.match(await touch.locator('#diagnostics').textContent(),/#\d+/);
+  if(process.env.PLAY12_SCREENSHOTS!=='0')await touch.screenshot({path:join(output,'review-tablet.png'),fullPage:false,animations:'disabled'});
   console.log('PASS tablet viewport 820×1180 in '+browser.browserType().name());
 }finally{await browser.close();}

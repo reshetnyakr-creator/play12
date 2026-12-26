@@ -243,7 +243,7 @@ async function mountField(number){
   if(number!==loadNumber)return;
   const frame=$('field');
   frame.src='/ru/MVP/main/?composition='+encodeURIComponent(doc.id);
-  for(let i=0;i<320;i++){
+  for(let i=0;i<750;i++){
     await new Promise(resolve=>setTimeout(resolve,80));
     if(number!==loadNumber)return;
     const win=frame.contentWindow;
@@ -275,7 +275,7 @@ async function mountField(number){
     controller.playback.setPracticeSettings({
       practiceLeftHandEnabled:ref.bundle.report.primary.hand==='L',practiceRightHandEnabled:ref.bundle.report.primary.hand==='R'
     });
-    refreshField();
+    drawMarks();
     return;
   }
   throw Error('Штатный проигрыватель Play12 не успел загрузиться.');
@@ -335,11 +335,15 @@ async function openPack(pack,number,{trusted=false}={}){
   selected=ref.notes.keys().next().value;
   $('scope').value='attack';$('version').value='original';
   setNoteOptions();
-  disableSection(false);
   $('special').replaceChildren(...[...ref.special.values()].map(s=>option(s.structureId+' · '+s.attackIds.length+' атаки',s.structureId)));
-  renderYellow();renderSpecial();renderState();
+  renderStats();
+  status('Открываю игровое поле · '+pack.title);
   await mountField(number);
-  if(number===loadNumber)status(pack.title+' · '+ref.notes.size+' атак · '+(pack.report.primary.hand==='R'?'правая рука':'левая рука'));
+  if(number===loadNumber){
+    disableSection(false);
+    renderYellow();renderSpecial();renderState();
+    status(pack.title+' · '+ref.notes.size+' атак · '+(pack.report.primary.hand==='R'?'правая рука':'левая рука'));
+  }
 }
 async function openChoice(){
   const number=++loadNumber;
