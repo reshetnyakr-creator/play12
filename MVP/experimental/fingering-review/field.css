@@ -1,0 +1,13 @@
+/* Overlay decorations are text badges, outside the original note fills. */
+g[data-event-id] .expert-layer{font:700 8px system-ui,sans-serif;pointer-events:none;paint-order:stroke;stroke:#fff;stroke-width:2px}
+g[data-event-id] .layer-PP{fill:#4c3580}
+g[data-event-id] .layer-MS{fill:#523677}
+g[data-event-id] .layer-TR{fill:#494b8b}
+g[data-event-id] .layer-Comfort[data-zone=GREEN]{fill:#086440}
+g[data-event-id] .layer-Comfort[data-zone=YELLOW]{fill:#805000}
+g[data-event-id] .layer-SE{fill:#963a09}
+g[data-event-id] .layer-Review{fill:#643c87}
+g[data-event-id][data-expert-selected=true]>rect:first-of-type{stroke:#312147;stroke-width:2}
+body.review-hide-play12 g[data-event-id]>:not(.expert-layer),
+body.review-hide-play12 .play12-fermata-trails,
+body.review-hide-play12 .play12-count{visibility:hidden}

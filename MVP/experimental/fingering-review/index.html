@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Play12 Fingering Review</title>
+  <link rel="stylesheet" href="/assets/play12-buttons.css">
+  <link rel="stylesheet" href="review.css">
+  <script src="/MVP/editor/core.js" defer></script>
+  <script src="/MVP/editor/mxl.js" defer></script>
+  <script src="review.mjs" type="module"></script>
+</head>
+<body>
+  <header>
+    <div><h1>Play12 Fingering Review</h1><p id="status" role="status">Загрузка контрольных расчётов…</p></div>
+    <div class="controls">
+      <label>Композиция <select id="composition"></select></label>
+      <label>Рука <select id="hand"><option value="R">Правая</option><option value="L">Левая</option></select></label>
+      <label>Аппликатура <select id="version"><option value="original">FE Original</option><option value="expert">Expert Review</option></select></label>
+    </div>
+  </header>
+  <main>
+    <section class="field" aria-label="Игровое поле">
+      <div id="layers" class="controls" aria-label="Слои игрового поля"></div>
+      <iframe id="field" title="Оригинальное игровое поле Play12" allow="autoplay; midi"></iframe>
+      <button id="large" type="button" aria-pressed="false">Развернуть поле</button>
+    </section>
+    <aside id="workspace">
+      <section>
+        <h2>Проверка</h2>
+        <div id="statistics"></div>
+        <div class="controls">
+          <label>Атака <select id="attack"></select></label>
+          <label>Выделение <select id="scope">
+            <option value="attack">Атака</option><option value="group">Многозвучие</option>
+            <option value="structure">Структура MS</option><option value="brick">Кирпичик</option>
+            <option value="range">Фрагмент</option>
+          </select></label>
+          <label id="end-label" hidden>До атаки <select id="end"></select></label>
+        </div>
+        <p id="selected"></p>
+        <div id="fragment-fingers"></div>
+        <div id="fingers" class="controls" aria-label="Экспертное назначение пальцев"></div>
+        <div class="controls">
+          <button type="button" id="undo">Отменить</button>
+          <button type="button" id="reset">Восстановить FE Original</button>
+        </div>
+        <form id="assessment">
+          <label>Физическая оценка <select id="physical"></select></label>
+          <label>Педагогическая оценка <select id="pedagogy"></select></label>
+          <label>Комментарий <textarea id="comment" rows="3" maxlength="10000"></textarea></label>
+          <label class="check"><input type="checkbox" id="checked"> Фрагмент проверен</label>
+          <button class="accent" type="submit">Сохранить оценку</button>
+        </form>
+        <div id="reviews"></div>
+      </section>
+      <section>
+        <h2>Диагностика FE</h2>
+        <div id="diagnostics"></div>
+      </section>
+      <section>
+        <h2>Жёлтые назначения</h2>
+        <label>Группировка <select id="group">
+          <option value="reason">Причина</option><option value="finger">Палец</option>
+          <option value="pose">Конфигурация</option><option value="holds">Удержания</option>
+          <option value="structure">Структура MS</option><option value="transition">Переход</option>
+        </select></label>
+        <div class="controls">
+          <button type="button" id="yellow-prev">Предыдущее</button>
+          <button type="button" id="yellow-next">Следующее</button>
+        </div>
+        <label>Группа <select id="yellow-group"></select></label>
+        <label>Вхождение <select id="yellow-attack"></select></label>
+        <button type="button" id="yellow-jump">Показать вхождение</button>
+      </section>
+      <section>
+        <h2>Special Execution</h2>
+        <label>Многозвучие <select id="special"></select></label>
+        <div id="special-panel"></div>
+      </section>
+      <section>
+        <h2>Импорт и экспорт</h2>
+        <p>Для нового материала загрузите исходный MusicXML/MXL и соответствующий JSON-отчёт Play12-Bricks Primary.</p>
+        <label>Нотный файл <input type="file" id="source" accept=".musicxml,.xml,.mxl"></label>
+        <label>Отчёт Primary <input type="file" id="primary" accept=".json,application/json"></label>
+        <button type="button" id="register">Открыть расчёт</button>
+        <label>Загрузить экспертную разметку <input type="file" id="import" accept=".json,application/json"></label>
+        <button class="accent" type="button" id="export">Экспорт результатов JSON</button>
+        <button type="button" id="reference">Экспорт исходного расчёта</button>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>
