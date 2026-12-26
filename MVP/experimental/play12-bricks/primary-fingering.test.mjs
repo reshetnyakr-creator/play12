@@ -180,3 +180,62 @@ test('neutral 2 and 4 pass full F01–F04 with idle third finger; held third fin
   assert(blocked.check.reasons.some(r=>r.code==='PRACTICAL_PAIR_SPAN'));
   assert.equal(held.audit.summary.byCategory.PHYSICAL.findings,0);
 });
+
+test('§37 is universal for MS05 octaves, including a retained octave with interior melody',()=>{
+  const falseChord={fingers:[1,2,4],rank:0,provenance:{rowId:'TEST_NON_BEGINNER_OCTAVE'}};
+  const lib={...library,chords:{...library.chords,'R:9:0:3:12':[falseChord]}};
+  const triple=setup([[57,60,69]],{lib});
+  assert.deepEqual(fingers(triple),[1,2,5]);
+  assert(triple.primary.decisions[0].attempts.some(t=>t.p.source==='CHORD_LIBRARY'&&
+    t.check.reasons.some(r=>r.code==='BEGINNER_OCTAVE_REQUIRED'&&r.actual===4)));
+  assert.deepEqual(fingers(setup([[57,60,64,69]])),[1,2,3,5]);
+  const [low,inner,high]=fingers(setup([[57,60,69]],{hand:'L'}));
+  assert.deepEqual([low,high],[5,1]);
+  assert([2,3,4].includes(inner));
+  const held=setup([
+    [{key:57,duration:4},{key:69,duration:4}],
+    {key:60,voice:'2'},{key:64,voice:'2'},{key:60,voice:'2'}
+  ]);
+  assert.deepEqual(fingers(held).slice(0,2),[1,5]);
+  assert(fingers(held).slice(2).every(f=>[2,3,4].includes(f)));
+  const ascending=setup([60,72]);
+  assert(ascending.primary.attacks.every(n=>n.finger!=null));
+  assert.notDeepEqual(fingers(ascending),[1,5],'sequential octave must not force 1–5');
+  const corrupted=structuredClone(triple.primary);
+  corrupted.attacks.at(-1).finger=4;
+  const prior=JSON.stringify(corrupted);
+  assert(auditPrimaryFingering({...triple.settings,primary:corrupted}).findings.some(f=>f.rule==='§37 F03'));
+  assert.equal(JSON.stringify(corrupted),prior);
+});
+
+test('MS07 full library trajectory starts and ends inside bricks and leaves actual positions fixed',()=>{
+  const pitches=[75,76,81,84,88,93,96,100,105,108,107];
+  const physical=makePrimaryGeometry(controlRightSequentialAccess(measuredRightNeutralProfile),'R');
+  const testCase=setup(pitches,{cuts:[4,7],centers:[81,93,104],physical,
+    chosen:[['MS12',0,0],['MS07',1,9],['MS12',10,10]]});
+  const {primary,audit,settings}=testCase;
+  const arp=primary.decisions.find(d=>d.type==='MS07');
+  assert.deepEqual(arp.attackIds,[2,3,4,5,6,7,8,9,10]);
+  assert.deepEqual(fingers(testCase).slice(1,10),[3,1,2,3,1,2,3,1,2]);
+  assert.equal(arp.chosen.source,'ARPEGGIO_LIBRARY');
+  assert(arp.attempts[0].check.trajectory.some(p=>p.entry?.distance===5));
+  assert(audit.boundaryChecks.some(b=>b.selected==='MS07_LIBRARY_TRANSITION'));
+  assert(audit.arpInterfaces.length===2);
+  assert(audit.arpInterfaces.every(b=>b.state==='APPLICABLE'));
+  const staticOnly=assignPrimaryFingering({...settings,rules:{octave:true,dynamicMS07:false}});
+  assert(staticOnly.attacks.slice(1,10).every(n=>n.finger==null));
+  assert.deepEqual(primary.attacks.slice(1,10).map(n=>n.positionCenter),[81,81,81,93,93,93,104,104,104]);
+  assert.equal(audit.summary.byCategory.PHYSICAL.findings,0);
+});
+
+test('MS07 cannot use dynamic frames to override an occupied higher-priority finger',()=>{
+  const r=setup([[{key:46,duration:9,voice:'2'},{key:47,duration:9,voice:'2'}],
+    60,64,67,72,76,79,84],{cuts:[4,6],centers:[64,76,82],
+    chosen:[['MS10',0,0],['MS07',1,7]]});
+  const first=r.primary.decisions[0],arp=r.primary.decisions[1];
+  assert.equal(first.type,'MS10');
+  assert.deepEqual(fingers(r).slice(0,2),[1,2]);
+  assert.equal(arp.chosen,null);
+  assert(arp.attempts.some(t=>t.check.filter==='F02'&&t.check.reasons.some(x=>x.code==='FINGER_BUSY')));
+  assert.equal(r.audit.summary.byCategory.PHYSICAL.findings,0);
+});
