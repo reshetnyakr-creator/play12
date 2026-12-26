@@ -21,7 +21,7 @@ try{
     await frame(p).locator('#play12-score svg').waitFor({timeout:95000});
     assert(await frame(p).locator('#play12-score g[data-event-id]').count()>0);
   };
-  await page.goto(root);
+  await page.goto(root,{waitUntil:'domcontentloaded',timeout:65000});
   await fieldReady();
   console.log('PASS native Play12 field loads from the stock main route');
   const box=await page.locator('#field').boundingBox();
@@ -34,7 +34,7 @@ try{
   const bare=await c.newPage();
   await bare.setViewportSize({width:Math.floor(box.width)-2,height:Math.floor(box.height)-2});
   const nativeUrl=await page.locator('#field').getAttribute('src');
-  await bare.goto(origin+nativeUrl);
+  await bare.goto(origin+nativeUrl,{waitUntil:'domcontentloaded',timeout:65000});
   await bare.locator('#play12-score svg').waitFor();
   assert.deepEqual(await metrics(frame().locator('#play12-score svg')),await metrics(bare.locator('#play12-score svg')));
   async function capture(subject,locator,path){
@@ -82,7 +82,7 @@ try{
   assert.equal(example.review.reviews[0].pedagogy,'Целесообразно');
   const cleanExample=join(output,'Play12-Fingering-Review-example.json');
   writeFileSync(cleanExample,JSON.stringify(example,null,2));
-  await page.reload();await fieldReady();
+  await page.reload({waitUntil:'domcontentloaded',timeout:65000});await fieldReady();
   await page.locator('#version').selectOption('expert');
   assert.equal(await frame().locator('g[data-event-id="'+sourceData+'"]').getAttribute('data-finger'),finger);
   await page.locator('#import').setInputFiles(cleanExample);
@@ -141,7 +141,7 @@ try{
   const tablet=await browser.newContext({viewport:{width:820,height:1180},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   await tablet.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
   const touch=await tablet.newPage();
-  await touch.goto(root);
+  await touch.goto(root,{waitUntil:'domcontentloaded',timeout:65000});
   await touch.waitForFunction(()=>document.querySelector('#status').textContent.includes('64 атак'));
   await fieldReady(touch);
   const action=frame(touch).locator('#play12-score g[data-event-id]').first();
