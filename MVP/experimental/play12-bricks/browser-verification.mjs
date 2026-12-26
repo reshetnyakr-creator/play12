@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+const [html, source] = process.argv.slice(2);
+const {chromium} = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+const supply = process.env.CHROMIUM_MODULE;
+const browser = await chromium.launch(supply ? await (async () => {
+  const {default: portable} = await import(supply);
+  return {executablePath:await portable.executablePath(),args:portable.args};
+})() : {});
+try {
+  const page = await browser.newPage({acceptDownloads:true,viewport:{width:1360,height:1000}});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(pathToFileURL(resolve(html)).href);
+  await page.locator('#file').setInputFiles(source);
+  await page.locator('#run').click();
+  await page.locator('#msList button').first().waitFor();
+  assert(await page.locator('.msLane [data-ms]').count() > 0);
+  assert(await page.locator('.msLane [data-nested=MS01]').count() > 0);
+  const colors = () => page.locator('.scoreNote').evaluateAll(notes=>notes.map(n=>[n.getAttribute('fill'),n.dataset.group]));
+  const positions = await colors();
+  const before = await page.locator('.msLane [data-ms]').evaluateAll(nodes=>nodes.map(n=>n.outerHTML));
+  await page.locator('#msNext').click();
+  assert.equal(await page.locator('#msIndex').inputValue(),'2');
+  const after = await page.locator('.msLane [data-ms]').evaluateAll(nodes=>nodes.map(n=>n.outerHTML));
+  assert.notDeepEqual(after,before);
+  assert.deepEqual(await colors(),positions);
+  await page.locator('#msVisible').uncheck();
+  assert.equal(await page.locator('.msLane').count(),0);
+  assert.deepEqual(await colors(),positions);
+  await page.locator('#msVisible').check();
+  await page.locator('#route').selectOption('1');
+  assert.equal(await page.locator('#msIndex').inputValue(),'1');
+  const saved = page.waitForEvent('download');
+  await page.locator('#export').click();
+  const file = await saved;
+  const x=JSON.parse(readFileSync(await file.path()));
+  assert.equal(file.suggestedFilename(),'Play12-bricks-ms-report.json');
+  assert.equal(x.noteStructures.processedAttacks,64);
+  assert.equal(x.noteStructures.selectedPartition.routeId,'route-2');
+  assert.equal(x.noteStructures.routes.length,x.routes.length);
+  assert.deepEqual(x.noteStructures.routes.map(route => route.bricks.map(({id,...brick})=>brick)),x.routes.map(r=>r.bricks));
+  assert(!JSON.stringify(x.noteStructures).includes('"fingers"'));
+  assert.deepEqual(errors,[]);
+  console.log('PASS: offline MXL import, both visual layers, nested MS01, alternates, route switch, JSON, preserved boundaries/colors');
+} finally {await browser.close();}
