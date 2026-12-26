@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {runInNewContext} from 'node:vm';
+import {beginnerTransitionMap} from './beginner-transitions.mjs';
+import {makePrimaryGeometry} from './primary-geometry.mjs';
+import {primaryLibrary} from './primary-library.mjs';
+import {assignPrimaryFingering,auditPrimaryFingering} from './primary-fingering.mjs';
+
+const [base,input,output]=process.argv.slice(2);
+if(!output)throw Error('Usage: node study-primary.mjs Play12-Bricks.html tr.json primary.json');
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+const baseline=readFileSync(base,'utf8');
+const bytes=readFileSync(input);
+const incoming=JSON.parse(bytes);
+assert.equal(sha(baseline),incoming.source.stageOneHtmlSha256);
+const script=[...baseline.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
+const profile=runInNewContext(script+'\nDEFAULT_PROFILE;');
+const ms=incoming.noteStructures;
+assert.equal(ms.profile,profile.name);
+assert.equal(ms.hand,'R');
+const previous=JSON.stringify(incoming);
+const transitions=beginnerTransitionMap(incoming.transitions);
+const physical=makePrimaryGeometry(profile,ms.hand);
+const library=primaryLibrary();
+const settings={ms,transitions,physical,library,patterns:incoming.stageOne.patterns};
+const primary=assignPrimaryFingering(settings);
+const assignment=JSON.stringify(primary);
+const audit=auditPrimaryFingering({...settings,primary});
+assert.equal(JSON.stringify(primary),assignment,'Audit changed the primary result');
+assert.equal(JSON.stringify(incoming),previous,'Changed one of the preceding stages');
+const stable=x=>JSON.stringify(x,(key,value)=>key==='elapsedMs'?undefined:value);
+assert.equal(stable(primary),stable(assignPrimaryFingering(settings)));
+assert.equal(primary.attacks.length,ms.processedAttacks);
+assert.equal(primary.routeId,ms.routes[0].id);
+assert.equal(new Set(primary.attacks.map(n=>n.id)).size,ms.processedAttacks);
+assert(primary.attacks.every(n=>n.decision>0));
+const report={...incoming,previousTransitionSchema:incoming.transitions.schema,transitions,primary,audit,
+  verification:{trReportSha256:sha(bytes),noReassignment:true,unchangedEarlierInputs:true}};
+writeFileSync(output,JSON.stringify(report));
+console.log(JSON.stringify({attacks:ms.processedAttacks,route:primary.routeId,assignmentMs:primary.elapsedMs,
+  auditMs:audit.elapsedMs,summary:audit.summary}));
