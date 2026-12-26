@@ -5,7 +5,7 @@ import {libraryReferences} from './library-references.mjs';
 import {analyzeBrickTransitions} from './transitions.mjs';
 import {beginnerTransitionMap,crossLibrary,substitutionRows} from './beginner-transitions.mjs';
 import {primaryLibrary} from './primary-library.mjs';
-import {makePrimaryGeometry} from './primary-geometry.mjs';
+import {makePrimaryGeometry,controlRightSequentialAccess,sequentialFrameDisplay} from './primary-geometry.mjs';
 import {assignPrimaryFingering,auditPrimaryFingering} from './primary-fingering.mjs';
 
 const library=primaryLibrary();
@@ -128,4 +128,55 @@ test('actual profile detects spans, preserves yellow and requires a common cente
   const impossible=physics.pose(64,[{key:57,finger:1},{key:68,finger:5}]);
   assert.equal(impossible.reasons[0].actual,11);
   assert.deepEqual(impossible.reasons[0].allowed,[1,7]);
+});
+
+const measuredRightNeutralProfile={
+  hand:'right', name:'Контрольный индивидуальный профиль',
+  green:[-5,4],yellow:[-7,5],pairs:{
+    12:[2,2,9,11],13:[2,2,11,12],14:[2,2,14,14],15:[2,5,12,14],23:[2,2,4,5],
+    24:[2,4,5,7],25:[4,5,9,9],34:[2,2,4,5],35:[2,4,7,7],45:[2,2,2,4]
+  }
+};
+
+test('§6 control RH neutral key is green for 2–3–4 and changes no other key or joint pose',()=>{
+  const profile=measuredRightNeutralProfile;
+  const approved=controlRightSequentialAccess(profile);
+  const before=makePrimaryGeometry(profile,'R');
+  const after=makePrimaryGeometry(approved,'R');
+  const zone=(model,offset)=>[1,2,3,4,5].map(f=>model.reach(64,64+offset,f));
+  assert.deepEqual(zone(before,0),[null,null,'GREEN',null,null]);
+  assert.deepEqual(zone(after,0),[null,'GREEN','GREEN','GREEN',null]);
+  for(let offset=-12;offset<=12;offset++)if(offset!==0)assert.deepEqual(zone(after,offset),zone(before,offset));
+  for(let low=57;low<=69;low++)for(let high=low+1;high<=69;high++)
+    for(let f=1;f<=5;f++)for(let g=1;g<=5;g++){
+      const pose=[{key:low,finger:f},{key:high,finger:g}];
+      assert.deepEqual(after.pose(64,pose),before.pose(64,pose));
+    }
+  assert.deepEqual(zone(makePrimaryGeometry({...profile},'R'),0),zone(before,0));
+  assert.deepEqual(zone(makePrimaryGeometry(approved,'L'),0),zone(makePrimaryGeometry(profile,'L'),0));
+  const rows=[{n:-1,g:[1,2,3],y:[]},{n:0,g:[3],y:[]},{n:1,g:[3,4],y:[]}];
+  assert.deepEqual(sequentialFrameDisplay(approved,rows),[rows[0],{n:0,g:[2,3,4],y:[]},rows[2]]);
+  assert.equal(sequentialFrameDisplay({...profile},rows),rows);
+});
+
+test('neutral 2 and 4 pass full F01–F04 with idle third finger; held third finger still blocks at F03',()=>{
+  const profile=controlRightSequentialAccess(measuredRightNeutralProfile);
+  const physical=makePrimaryGeometry(profile,'R');
+  const solo=setup([64],{physical,centers:[64]});
+  const checks=solo.primary.decisions[0].attempts;
+  for(const finger of [2,3,4]){
+    const trial=checks.find(x=>x.p.evidence.finger===finger);
+    assert(trial.check.ok);
+    assert.equal(trial.check.poses[0].evidence,'CONTROL_RIGHT_SEQUENTIAL_NEUTRAL_§6');
+  }
+  assert.equal(solo.audit.summary.byZone.GREEN,1);
+  const held=setup([{key:65,duration:2},64],{
+    cuts:[1],centers:[64,64],physical:{...physical,reach:(center,key,finger)=>
+      key===65&&finger!==3?null:physical.reach(center,key,finger)}
+  });
+  assert.equal(held.primary.attacks[0].finger,3);
+  const blocked=held.primary.decisions[1].attempts.find(x=>x.p.evidence.finger===2);
+  assert.equal(blocked.check.filter,'F03');
+  assert(blocked.check.reasons.some(r=>r.code==='PRACTICAL_PAIR_SPAN'));
+  assert.equal(held.audit.summary.byCategory.PHYSICAL.findings,0);
 });

@@ -18,8 +18,10 @@ const core=['beginner-transitions.mjs','primary-geometry.mjs','primary-fingering
   file(name).replace(/^import .*;\n/gm,'').replace(/^export /gm,'')).join('\n');
 const library=JSON.stringify(primaryLibrary()).replaceAll('<','\\u003c');
 hook('</script><script>const el=', '</script><script>globalThis.Play12BrickPrimary=(()=>{'+core+
-  '\nreturn {beginnerTransitionMap,makePrimaryGeometry,assignPrimaryFingering,auditPrimaryFingering,library:'+
+  '\nreturn {beginnerTransitionMap,makePrimaryGeometry,controlRightSequentialAccess,sequentialFrameDisplay,assignPrimaryFingering,auditPrimaryFingering,library:'+
   library+'};})();</script><script>const el=');
+hook('let profile=DEFAULT_PROFILE,','let profile=globalThis.Play12BrickPrimary.controlRightSequentialAccess(DEFAULT_PROFILE),');
+hook('for(const d of map(profile)){','for(const d of globalThis.Play12BrickPrimary.sequentialFrameDisplay(profile,map(profile))){');
 hook('info();\n</script></body></html>',file('sandbox-primary.js')+'\ninfo();\n</script></body></html>');
 hook('</style></head>',`
 #principalDetail pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;background:#f4f7fa;padding:10px}

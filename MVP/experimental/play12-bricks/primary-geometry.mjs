@@ -1,3 +1,22 @@
+const controlRightNeutral = Symbol('Play12 §6, 26.12.2026');
+const neutralGreenFingers = [2,3,4];
+
+// Opt in only at the trusted built-in control profile entry point.
+export function controlRightSequentialAccess(profile) {
+  if(profile.hand!=='right')throw Error('Control measurement belongs to the right hand');
+  return {...profile,[controlRightNeutral]:true};
+}
+
+function hasNeutralAccess(profile,hand,offset,finger) {
+  return hand==='R'&&profile[controlRightNeutral]===true&&offset===0&&
+    neutralGreenFingers.includes(finger);
+}
+
+export function sequentialFrameDisplay(profile,rows) {
+  if(!hasNeutralAccess(profile,'R',0,3))return rows;
+  return rows.map(row=>row.n===0?{...row,g:[...neutralGreenFingers]}:row);
+}
+
 // The stage-1 profile contract and the same three fixed center offsets.
 export function makePrimaryGeometry(profile,hand) {
   const sign=hand==='L'?-1:1;
@@ -11,6 +30,7 @@ export function makePrimaryGeometry(profile,hand) {
     if(center==null)return null;
     const n=relative(center,key);
     if(!inZone(n,false))return null;
+    if(hasNeutralAccess(profile,hand,n,finger))return 'GREEN';
     return offsets.some(d=>reachAt(n,finger,d,true))?'GREEN':
       offsets.some(d=>reachAt(n,finger,d,false)) || profile.measured?.some(m=>m.anchor===center&&m.notes.some((note,i)=>note===n&&m.fingers[i]===finger))?'YELLOW':null;
   };
@@ -21,6 +41,10 @@ export function makePrimaryGeometry(profile,hand) {
     const measured=profile.measured?.find(m=>m.anchor===center&&m.notes.length===contacts.length&&contacts.every(
       (c,i)=>c.offset===m.notes[i]&&c.finger===m.fingers[i]));
     if(measured)return {ok:true,zone:measured.zone.toUpperCase(),evidence:'MEASURED_CONFIGURATION'};
+    // The evidence is for an isolated sequential contact. A real second
+    // contact (simultaneous attack or hold) uses the unchanged joint model.
+    if(contacts.length===1&&hasNeutralAccess(profile,hand,contacts[0].offset,contacts[0].finger))
+      return {ok:true,zone:'GREEN',evidence:'CONTROL_RIGHT_SEQUENTIAL_NEUTRAL_§6'};
     const reasons=[];
     for(const [i,a] of contacts.entries())for(const b of contacts.slice(i+1)){
       const actual=b.offset-a.offset;
@@ -38,6 +62,8 @@ export function makePrimaryGeometry(profile,hand) {
   }
   const describeReach=(center,key,finger)=>({center,key,finger,relativeKey:center==null?null:relative(center,key),
     allowedOuter:profile.yellow,allowedGreen:profile.green,centerOffsets:offsets,
-    finger3Pair:finger===3?null:profile.pairs[finger<3?finger+'3':'3'+finger]});
+    finger3Pair:finger===3?null:profile.pairs[finger<3?finger+'3':'3'+finger],
+    sequentialEvidence:hasNeutralAccess(profile,hand,center==null?null:relative(center,key),finger)
+      ?'CONTROL_RIGHT_SEQUENTIAL_NEUTRAL_§6':null});
   return {reach,pose,describeReach};
 }
